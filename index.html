@@ -28,6 +28,19 @@
     .card-shadow { box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05); }
     .modal-backdrop { background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(3px); }
 
+    /* Dynamic White-Label Brand Color Theme (Adapts all primary buttons/headers to the company's chosen brand color) */
+    :root {
+      --brand-primary: #0f766e;
+      --brand-primary-dark: #115e59;
+      --brand-primary-darker: #134e4a;
+    }
+    .bg-teal-700 { background-color: var(--brand-primary) !important; }
+    .hover\:bg-teal-800:hover, .bg-teal-800 { background-color: var(--brand-primary-dark) !important; }
+    .bg-teal-900 { background-color: var(--brand-primary-darker) !important; }
+    .border-teal-700 { border-color: var(--brand-primary) !important; }
+    .text-teal-700, .text-teal-800 { color: var(--brand-primary) !important; }
+    .text-teal-900, .text-teal-950 { color: var(--brand-primary-darker) !important; }
+
     /* National Interactive Map Styles */
     .perach-map-fullscreen {
       position: fixed !important;
@@ -194,7 +207,7 @@
       </div>
 
       <!-- PANEL A: CREATE NEW WORKSPACE -->
-      <form id="setupPanel-create" onsubmit="TenantEngine.submitCreateOrg(event)" class="space-y-4">
+      <form autocomplete="off" id="setupPanel-create" onsubmit="TenantEngine.submitCreateOrg(event)" class="space-y-4">
         <div class="space-y-1.5">
           <label class="block text-xs font-extrabold text-slate-800">1. בחר את תחום הפעילות של העסק:</label>
           <div id="setupTemplatesGrid" class="grid grid-cols-2 gap-2"></div>
@@ -204,7 +217,7 @@
           <div class="text-xs font-extrabold text-slate-800">2. מיתוג אישי (שם חברה, לוגו וצבע):</div>
           <div>
             <label for="setupCompanyNameInput" class="block text-[11px] font-bold text-slate-600 mb-1">שם החברה / העסק *</label>
-            <input id="setupCompanyNameInput" required placeholder="למשל: א.א. תחזוקה / סופר-קלין / משלוחים אקספרס" class="w-full bg-white border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-2.5 text-sm font-extrabold text-slate-900 outline-none" />
+            <input name="mo_v3_setupCompanyNameInput" autocomplete="off" data-lpignore="true" id="setupCompanyNameInput" required placeholder="למשל: א.א. תחזוקה / סופר-קלין / משלוחים אקספרס" class="w-full bg-white border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-2.5 text-sm font-extrabold text-slate-900 outline-none" />
           </div>
 
           <div class="flex items-center gap-3 pt-1">
@@ -235,15 +248,15 @@
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <div>
             <label for="setupManagerNameInput" class="block text-[11px] font-bold text-slate-600 mb-1">שם המנהל:</label>
-            <input id="setupManagerNameInput" placeholder="השם שלך" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
+            <input name="mo_v3_setupManagerNameInput" autocomplete="off" data-lpignore="true" id="setupManagerNameInput" placeholder="השם שלך" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
           </div>
           <div>
             <label for="setupRegionNameInput" class="block text-[11px] font-bold text-slate-600 mb-1">אזור פעילות ראשון:</label>
-            <input id="setupRegionNameInput" placeholder="למשל: מרכז / כל הארץ" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
+            <input name="mo_v3_setupRegionNameInput" autocomplete="off" data-lpignore="true" id="setupRegionNameInput" placeholder="למשל: מרכז / כל הארץ" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
           </div>
           <div>
             <label for="setupManagerPinInput" class="block text-[11px] font-bold text-slate-600 mb-1">קוד מנהל (4+ ספרות):</label>
-            <input id="setupManagerPinInput" type="text" inputmode="numeric" value="1234" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-extrabold text-center tracking-widest text-slate-900 outline-none" />
+            <input name="mo_v3_setupManagerPinInput" autocomplete="off" data-lpignore="true" id="setupManagerPinInput" type="text" inputmode="numeric" value="1234" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-extrabold text-center tracking-widest text-slate-900 outline-none" />
           </div>
         </div>
 
@@ -253,14 +266,14 @@
       </form>
 
       <!-- PANEL B: JOIN EXISTING TEAM -->
-      <form id="setupPanel-join" onsubmit="TenantEngine.submitJoinOrg(event)" class="hidden space-y-3.5">
+      <form autocomplete="off" id="setupPanel-join" onsubmit="TenantEngine.submitJoinOrg(event)" class="hidden space-y-3.5">
         <div class="bg-sky-50 border border-sky-200 rounded-2xl p-3 text-xs text-sky-950 leading-relaxed font-semibold">
           קיבלת ממנהל החברה <b>קוד הזמנה לצוות</b> (לדוגמה <code class="bg-white px-1.5 py-0.5 rounded border border-sky-200">MO-7K4P9X</code>)?
           הזן אותו כאן כדי להתחבר מיד ללוגו, למשימות ולסנכרון החי של החברה שלך.
         </div>
         <div>
           <label for="setupJoinCodeInput" class="block text-xs font-extrabold text-slate-700 mb-1.5 text-center">קוד הזמנה של החברה:</label>
-          <input id="setupJoinCodeInput" dir="ltr" required placeholder="MO-XXXXXX" class="w-full text-center uppercase tracking-[0.25em] text-xl font-extrabold bg-slate-50 border-2 border-slate-300 focus:border-teal-600 rounded-xl py-3 outline-none" />
+          <input name="mo_v3_setupJoinCodeInput" autocomplete="off" data-lpignore="true" id="setupJoinCodeInput" dir="ltr" required placeholder="MO-XXXXXX" class="w-full text-center uppercase tracking-[0.25em] text-xl font-extrabold bg-slate-50 border-2 border-slate-300 focus:border-teal-600 rounded-xl py-3 outline-none" />
           <p id="setupJoinError" class="hidden text-center text-xs font-extrabold text-rose-600 mt-1.5"></p>
         </div>
         <button type="submit" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-extrabold text-sm py-3.5 rounded-2xl shadow transition">
@@ -280,7 +293,7 @@
         <div>
           <span data-brand-full-title class="inline-block text-[11px] font-extrabold bg-teal-50 text-teal-800 border border-teal-200 px-3 py-0.5 rounded-full mb-1">MultiOrder</span>
           <h2 class="text-xl font-extrabold text-slate-900">נא להתחבר</h2>
-          <p class="text-xs text-slate-500 mt-1">בחר תפקיד והזן קוד גישה כדי לפתוח את מסך הקריאות</p>
+          <p class="text-xs text-slate-500 mt-1">בחר תפקיד והזן קוד גישה כדי להיכנס למערכת</p>
         </div>
       </div>
 
@@ -304,10 +317,10 @@
         בחר תפקיד והזן קוד כניסה לצפייה ועדכון משימות
       </div>
 
-      <form onsubmit="submitGateLogin(event)" class="space-y-3">
+      <form autocomplete="off" onsubmit="submitGateLogin(event)" class="space-y-3">
         <div>
           <label for="gatePinInput" class="block text-xs font-extrabold text-slate-700 mb-1.5">הזן קוד כניסה:</label>
-          <input id="gatePinInput" type="password" inputmode="numeric" autocomplete="off" oninput="onGatePinTyping()" placeholder="••••" class="w-full text-center tracking-[0.5em] text-2xl font-extrabold bg-slate-50 border-2 border-slate-300 focus:border-teal-600 rounded-xl py-3 outline-none" />
+          <input name="mo_v3_gatePinInput" data-lpignore="true" id="gatePinInput" type="password" inputmode="numeric" autocomplete="off" oninput="onGatePinTyping()" placeholder="••••" class="w-full text-center tracking-[0.5em] text-2xl font-extrabold bg-slate-50 border-2 border-slate-300 focus:border-teal-600 rounded-xl py-3 outline-none" />
           <p id="gatePinError" class="hidden text-center text-xs font-extrabold text-rose-600 mt-1.5">❌ קוד שגוי, נא להתחבר שוב</p>
         </div>
         <button type="submit" class="w-full bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white font-extrabold text-sm py-3 rounded-xl shadow transition">
@@ -342,13 +355,13 @@
   <div id="urgentLeadAlertBanner" class="hidden max-w-4xl mx-auto px-4 pt-3">
     <div class="bg-rose-700 text-white rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2.5 shadow-lg border-2 border-rose-300">
       <div class="text-xs sm:text-sm leading-relaxed">
-        <strong id="urgentLeadAlertTitle" class="block font-extrabold">🚨 קריאה דחופה נכנסה לראש הצוות!</strong>
+        <strong id="urgentLeadAlertTitle" class="block font-extrabold">🚨 משימה דחופה נכנסה!</strong>
         <span id="urgentLeadAlertDesc"></span>
       </div>
       <div class="flex flex-wrap items-center gap-1.5 shrink-0">
         <div id="urgentLeadWhatsAppButtons" class="flex flex-wrap items-center gap-1.5">
           <button type="button" id="urgentLeadWhatsAppBtn" class="bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-extrabold px-3 py-1.5 rounded-xl transition">
-            💬 וואטסאפ למנהל אזור
+            💬 שלח בוואטסאפ
           </button>
         </div>
         <button type="button" onclick="dismissUrgentLeadAlert()" class="bg-white/20 hover:bg-white/30 text-white text-xs font-extrabold px-2.5 py-1.5 rounded-xl transition">
@@ -362,7 +375,7 @@
   <div id="waAutoBanner" class="hidden max-w-4xl mx-auto px-4 pt-3">
     <div class="bg-emerald-700 text-white rounded-2xl p-3 flex items-center justify-between gap-3 shadow-md border border-emerald-400/40">
       <div class="text-xs leading-relaxed">
-        <strong class="block font-extrabold" id="waAutoBannerTitle">💬 נקלטה קריאה מווצאפ ושובצה במקום המתאים!</strong>
+        <strong class="block font-extrabold" id="waAutoBannerTitle">💬 נקלט מווצאפ ושובץ במקום המתאים!</strong>
         <span id="waAutoBannerDesc"></span>
       </div>
       <button onclick="document.getElementById('waAutoBanner').classList.add('hidden')" class="shrink-0 bg-white/20 hover:bg-white/30 text-white text-xs font-extrabold px-2.5 py-1.5 rounded-xl transition">
@@ -389,7 +402,7 @@
     <div class="bg-amber-50 border border-amber-300 text-amber-950 rounded-2xl p-3.5 flex items-center justify-between gap-3 shadow-sm">
       <div class="text-xs leading-relaxed">
         <strong class="block text-amber-900">⚠️ נדרשת הקמת טבלת סנכרון חד-פעמית ב-Supabase</strong>
-        <span id="cloudWarningMsg">כדי שכל המוסדות, האזורים והקריאות יסתנכרנו אונליין בין כל המכשירים, הרץ את פקודת ה-SQL ב-Supabase.</span>
+        <span id="cloudWarningMsg">כדי שכל הנתונים יסתנכרנו אונליין בין כל המכשירים, הרץ את פקודת ה-SQL ב-Supabase.</span>
       </div>
       <button onclick="openSqlModal()" class="shrink-0 bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold px-3 py-2 rounded-xl shadow-sm">הצג SQL</button>
     </div>
@@ -414,7 +427,7 @@
             <h2 id="teacherHeroTitle" class="text-base sm:text-lg font-extrabold leading-tight"><span data-lbl-tasks>משימות</span> ומעקב</h2>
             <p id="teacherHeroSub" class="text-xs text-sky-100 mt-1 leading-relaxed">מעקב שקוף בזמן אמת אחר כל ה<span data-lbl-tasks>משימות</span> והסטטוסים</p>
           </div>
-          <button type="button" onclick="openMyInstitutionsModal()" title="הצמדת המוסד שלי לפתיחה ישירה" class="shrink-0 bg-white/15 hover:bg-white/25 border border-white/25 text-white text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl transition flex items-center gap-1">
+          <button type="button" onclick="openMyInstitutionsModal()" title="הצמדה לפתיחה ישירה" class="shrink-0 bg-white/15 hover:bg-white/25 border border-white/25 text-white text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl transition flex items-center gap-1">
             <span>⭐</span>
             <span id="teacherHeroPinBtnText">ה<span data-lbl-site>אתר</span> שלי</span>
           </button>
@@ -444,7 +457,7 @@
             <select id="teacherTownFilter" onchange="renderTeacherView()" class="w-full bg-slate-100 border border-slate-300 text-slate-900 text-xs font-bold rounded-xl px-2.5 py-2 outline-none"></select>
           </div>
         </div>
-        <input id="teacherSearchInput" oninput="debounceUi('teacherSearch', renderTeacherView)" placeholder="🔍 חיפוש מהיר לפי שם, כתובת, יישוב או פירוט..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-xs font-bold text-slate-800 outline-none focus:border-teal-600" />
+        <input name="mo_v3_teacherSearchInput" autocomplete="off" data-lpignore="true" id="teacherSearchInput" oninput="debounceUi('teacherSearch', renderTeacherView)" placeholder="🔍 חיפוש מהיר לפי שם, כתובת, יישוב או פירוט..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-xs font-bold text-slate-800 outline-none focus:border-teal-600" />
       </div>
 
       <!-- Status Filter Row for Building Manager -->
@@ -528,7 +541,7 @@
 
       <!-- Search Bar -->
       <div class="relative">
-        <input id="techSearchInput" oninput="debounceUi('techSearch', renderTechView)" placeholder="🔍 חיפוש מהיר לפי שם, כתובת, יישוב, אזור או פירוט..." class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 card-shadow outline-none focus:border-teal-500" />
+        <input name="mo_v3_techSearchInput" autocomplete="off" data-lpignore="true" id="techSearchInput" oninput="debounceUi('techSearch', renderTechView)" placeholder="🔍 חיפוש מהיר לפי שם, כתובת, יישוב, אזור או פירוט..." class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 card-shadow outline-none focus:border-teal-500" />
       </div>
 
       <div id="techTicketsList" class="space-y-3"></div>
@@ -634,7 +647,7 @@
 
       <!-- Search Input -->
       <div>
-        <input id="leadSearchInput" oninput="debounceUi('leadSearch', renderLeadView)" placeholder="🔍 חיפוש לפי שם, כתובת, עיר, אזור או פירוט..." class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 card-shadow outline-none focus:border-teal-500" />
+        <input name="mo_v3_leadSearchInput" autocomplete="off" data-lpignore="true" id="leadSearchInput" oninput="debounceUi('leadSearch', renderLeadView)" placeholder="🔍 חיפוש לפי שם, כתובת, עיר, אזור או פירוט..." class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 card-shadow outline-none focus:border-teal-500" />
       </div>
 
       <div id="leadTicketsList" class="space-y-3"></div>
@@ -644,7 +657,7 @@
     <section id="view-admin" class="hidden space-y-4">
       <div class="bg-white rounded-2xl p-4 card-shadow border border-slate-200/80 flex items-center justify-between flex-wrap gap-2">
         <div>
-          <h2 class="text-base font-extrabold text-slate-900">ריכוז משימות וקריאות • <span data-brand-name>MultiOrder</span></h2>
+          <h2 class="text-base font-extrabold text-slate-900">ריכוז <span data-lbl-tasks>משימות</span> • <span data-brand-name>MultiOrder</span></h2>
           <p class="text-xs text-slate-500"><span id="admRegionCount">1</span> אזורים • <span id="admGardenCount">0</span> <span data-lbl-sites>אתרים</span> פעילים</p>
         </div>
         <div class="flex flex-wrap gap-2">
@@ -709,10 +722,10 @@
             <span class="w-9 h-9 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center text-lg shrink-0">🗺️</span>
             <div class="min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
-                <h3 class="text-sm sm:text-base font-extrabold leading-tight">מפת שליטה ארצית • אזורים, מוסדות וקריאות</h3>
+                <h3 class="text-sm sm:text-base font-extrabold leading-tight">מפת שליטה • אזורים, <span data-lbl-sites>יעדים</span> ו<span data-lbl-tasks>משימות</span></h3>
                 <span id="adminMapStatsBadge" class="text-[10px] font-extrabold bg-amber-300 text-slate-950 px-2 py-0.5 rounded-full">טוען מפה...</span>
               </div>
-              <p class="text-[11px] text-teal-100/90 font-medium truncate">חלוקת שטחים בצבעים בהירים לפי מנהלי האזור • לחץ על מוסד לפרטים, Waze וטיפול ישיר</p>
+              <p class="text-[11px] text-teal-100/90 font-medium truncate">חלוקת שטחים בצבעים בהירים לפי <span data-lbl-managers>מנהלים</span> • לחץ על <span data-lbl-site>יעד</span> לפרטים ו-Waze</p>
             </div>
           </div>
 
@@ -759,7 +772,7 @@
           <!-- Clickable Area Manager Color Legend -->
           <div class="space-y-1">
             <div class="flex items-center justify-between text-[10px] font-bold text-slate-500 px-0.5">
-              <span>👔 חלוקת אזורים לפי מנהלי אזור (לחץ על מנהל להתמקדות באזור שלו):</span>
+              <span>👔 חלוקת אזורים לפי <span data-lbl-managers>מנהלים</span> (לחץ להתמקדות):</span>
               <span id="adminMapUnmappedHint" class="hidden text-amber-700 font-extrabold"></span>
             </div>
             <div id="adminMapManagerLegend" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
@@ -774,7 +787,7 @@
           <div id="adminMapLoadingOverlay" class="absolute inset-0 z-10 bg-slate-50/90 backdrop-blur-xs flex flex-col items-center justify-center gap-2 text-center p-4">
             <div class="text-3xl animate-bounce">🗺️</div>
             <div class="text-sm font-extrabold text-teal-900">טוען את מפת האתרים והאזורים...</div>
-            <p class="text-[11px] text-slate-500 font-semibold">מצייר אזורי מנהלים ומוסדות לפי צבעים</p>
+            <p class="text-[11px] text-slate-500 font-semibold">מצייר אזורים ו<span data-lbl-sites>יעדים</span> לפי צבעים</p>
           </div>
 
           <!-- Subtle Floating Quick Summary Pill (Bottom Right) -->
@@ -823,17 +836,17 @@
       </div>
 
       <div id="pinUnlockRoleInfo" class="bg-amber-50/80 border border-amber-200 rounded-xl px-3 py-2 text-[11px] font-bold text-amber-950 text-center">
-        מצב מנהלי אזור: גישה מלאה לעריכת כל הנתונים, הגדרות ושינוי קודים
+        גישה מלאה לעריכת כל הנתונים, הגדרות ושינוי קודים
       </div>
 
-      <form onsubmit="submitPinUnlock(event)" class="space-y-3">
+      <form autocomplete="off" onsubmit="submitPinUnlock(event)" class="space-y-3">
         <div id="pinUnlockAlreadySavedBox" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2.5 text-xs font-extrabold text-emerald-900 text-center leading-relaxed">
           ✅ התפקיד שמור במכשיר זה — אין צורך להזין קוד שוב
         </div>
 
         <div id="pinUnlockInputWrap">
           <label class="block text-xs font-bold text-slate-700 mb-1.5 text-center">הקלד קוד גישה:</label>
-          <input id="pinUnlockInput" type="password" inputmode="numeric" autocomplete="off" oninput="onPinUnlockTyping()" placeholder="••••" class="w-full text-center tracking-[0.5em] text-2xl font-extrabold bg-slate-50 border-2 border-slate-300 focus:border-teal-600 rounded-xl py-3 outline-none" />
+          <input name="mo_v3_pinUnlockInput" data-lpignore="true" id="pinUnlockInput" type="password" inputmode="numeric" autocomplete="off" oninput="onPinUnlockTyping()" placeholder="••••" class="w-full text-center tracking-[0.5em] text-2xl font-extrabold bg-slate-50 border-2 border-slate-300 focus:border-teal-600 rounded-xl py-3 outline-none" />
           <p id="pinUnlockError" class="hidden text-center text-xs font-extrabold text-rose-600 mt-1.5">❌ קוד שגוי, נסה שוב</p>
         </div>
 
@@ -857,7 +870,7 @@
           <span class="w-9 h-9 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center text-lg">🔑</span>
           <div>
             <h3 class="text-base font-extrabold text-slate-900">ניהול ושינוי קודי גישה</h3>
-            <p class="text-[11px] text-slate-500">זמין למנהלי אזור בלבד • מסתנכרן לכל המכשירים</p>
+            <p class="text-[11px] text-slate-500">זמין ל<span data-lbl-managers>מנהלים</span> בלבד • מסתנכרן לכל המכשירים</p>
           </div>
         </div>
         <button onclick="closeChangePinModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center">✕</button>
@@ -887,14 +900,14 @@
         <span class="font-extrabold text-teal-800 bg-teal-50 border border-teal-200 px-2.5 py-0.5 rounded-lg tracking-widest" id="cpCurrentPinDisplay">1234</span>
       </div>
 
-      <form onsubmit="submitChangePin(event)" class="space-y-3">
+      <form autocomplete="off" onsubmit="submitChangePin(event)" class="space-y-3">
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">קוד חדש (לפחות 4 ספרות):</label>
-          <input id="cpNewInput" type="text" inputmode="numeric" required minlength="4" placeholder="הזן קוד חדש" class="w-full text-center tracking-widest text-base font-extrabold bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 outline-none focus:border-teal-600" />
+          <input name="mo_v3_cpNewInput" autocomplete="off" data-lpignore="true" id="cpNewInput" type="text" inputmode="numeric" required minlength="4" placeholder="הזן קוד חדש" class="w-full text-center tracking-widest text-base font-extrabold bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 outline-none focus:border-teal-600" />
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">אימות קוד חדש:</label>
-          <input id="cpConfirmInput" type="text" inputmode="numeric" required minlength="4" placeholder="הקלד שוב קוד חדש" class="w-full text-center tracking-widest text-base font-extrabold bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 outline-none focus:border-teal-600" />
+          <input name="mo_v3_cpConfirmInput" autocomplete="off" data-lpignore="true" id="cpConfirmInput" type="text" inputmode="numeric" required minlength="4" placeholder="הקלד שוב קוד חדש" class="w-full text-center tracking-widest text-base font-extrabold bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 outline-none focus:border-teal-600" />
         </div>
 
         <p id="cpFeedbackMsg" class="hidden text-center text-xs font-extrabold"></p>
@@ -941,7 +954,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-1 bg-white p-0.5 rounded-xl border border-slate-200 text-[11px] font-extrabold">
               <button type="button" onclick="setShoppingGroupMode('category')" id="sgm-category" class="px-2.5 py-1.5 rounded-lg bg-purple-700 text-white transition">🏪 לפי קטגוריה</button>
-              <button type="button" onclick="setShoppingGroupMode('institution')" id="sgm-institution" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 transition">🏫 לפי מוסד</button>
+              <button type="button" onclick="setShoppingGroupMode('institution')" id="sgm-institution" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 transition">📍 לפי <span data-lbl="siteShort">יעד</span></button>
             </div>
             <div class="flex items-center gap-1.5">
               <button type="button" onclick="shareShoppingListWhatsApp()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-[11px] font-extrabold py-1.5 px-2.5 rounded-xl shadow-xs transition">
@@ -954,14 +967,14 @@
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-1.5">
-            <input id="shopListSearchInput" oninput="debounceUi('shopSearch', renderShoppingList)" placeholder="🔍 חפש פריט, מוסד, יישוב או קטגוריה..." class="w-full bg-white border border-slate-300 focus:border-purple-600 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-900 outline-none" />
+            <input name="mo_v3_shopListSearchInput" autocomplete="off" data-lpignore="true" id="shopListSearchInput" oninput="debounceUi('shopSearch', renderShoppingList)" placeholder="🔍 חפש פריט, יעד, יישוב או קטגוריה..." class="w-full bg-white border border-slate-300 focus:border-purple-600 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-900 outline-none" />
             <select id="shopStatusFilter" onchange="renderShoppingList()" class="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-extrabold text-slate-800 outline-none">
               <option value="ALL">הכל</option>
               <option value="TO_BUY">🛒 לקנות בלבד</option>
-              <option value="BOUGHT">✅ נקנה (למסירה למוסד)</option>
-              <option value="LINKED">🔗 משויך לקריאה</option>
-              <option value="UNLINKED">⚠️ לא משויך לקריאה</option>
-              <option value="UNROUTED">📦 ללא מוסד (מלאי כללי)</option>
+              <option value="BOUGHT">✅ מוכן למסירה</option>
+              <option value="LINKED">🔗 משויך למשימה</option>
+              <option value="UNLINKED">⚠️ לא משויך למשימה</option>
+              <option value="UNROUTED">📦 כללי (ללא יעד)</option>
             </select>
           </div>
         </div>
@@ -978,11 +991,11 @@
         </div>
 
         <!-- ADD MODE A: SINGLE ITEM -->
-        <form id="shopSingleForm" onsubmit="submitSingleShoppingItem(event)" class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-3">
+        <form autocomplete="off" id="shopSingleForm" onsubmit="submitSingleShoppingItem(event)" class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-3">
           <div class="grid grid-cols-1 sm:grid-cols-[1fr_92px] gap-2">
             <div class="relative">
               <label class="block text-[11px] font-bold text-slate-700 mb-1">שם הפריט / החומר לקנייה *</label>
-              <input id="shopSingleName" autocomplete="off" required oninput="onShopSingleNameTyping()" onfocus="renderShopSingleNameSuggestions()" placeholder="הזן שם פריט / ציוד / חבילה..." class="w-full bg-white border border-slate-300 focus:border-purple-600 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-slate-900 outline-none" />
+              <input name="mo_v3_shopSingleName" data-lpignore="true" id="shopSingleName" autocomplete="off" required oninput="onShopSingleNameTyping()" onfocus="renderShopSingleNameSuggestions()" placeholder="הזן שם פריט / ציוד / חבילה..." class="w-full bg-white border border-slate-300 focus:border-purple-600 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-slate-900 outline-none" />
               <div id="shopSingleNameSuggestions" class="hidden mt-1 bg-white border-2 border-purple-200 rounded-xl shadow-lg max-h-40 overflow-y-auto p-1 space-y-1"></div>
             </div>
             <div>
@@ -1007,12 +1020,12 @@
           <!-- Route to Institution Picker -->
           <div class="bg-white border border-purple-200 rounded-xl p-2.5 space-y-2">
             <div class="flex items-center justify-between gap-2">
-              <label class="text-xs font-extrabold text-purple-950">🏫 ניתוב למוסד:</label>
+              <label class="text-xs font-extrabold text-purple-950">📍 ניתוב ל<span data-lbl="siteShort">יעד</span>:</label>
               <span id="shopSingleGardenMatchCount" class="text-[10px] font-bold text-slate-500"></span>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
               <select id="shopSingleRegionFilter" onchange="populateShopSingleGardenOptions()" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none"></select>
-              <input id="shopSingleGardenSearch" oninput="debounceUi('shopSingleGSearch', populateShopSingleGardenOptions, 100)" placeholder="🔍 חפש שם מוסד / יישוב / כתובת..." class="bg-slate-50 border border-slate-300 focus:border-purple-600 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
+              <input name="mo_v3_shopSingleGardenSearch" autocomplete="off" data-lpignore="true" id="shopSingleGardenSearch" oninput="debounceUi('shopSingleGSearch', populateShopSingleGardenOptions, 100)" placeholder="🔍 חפש שם, יישוב או כתובת..." class="bg-slate-50 border border-slate-300 focus:border-purple-600 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
             </div>
             <select id="shopSingleGardenSelect" onchange="updateShopSingleTicketMatchPreview()" class="w-full bg-purple-50/70 border border-purple-300 rounded-xl px-3 py-2 text-xs font-extrabold text-slate-900 outline-none"></select>
           </div>
@@ -1020,20 +1033,20 @@
           <!-- Smart Open-Ticket Matching Preview Box -->
           <div id="shopSingleTicketMatchBox" class="bg-white border border-teal-200 rounded-xl p-2.5 space-y-2">
             <div class="flex items-center justify-between gap-2">
-              <label for="shopSingleTicketSelect" class="text-xs font-extrabold text-teal-950">🔗 שיוך אוטומטי לקריאה פתוחה:</label>
+              <label for="shopSingleTicketSelect" class="text-xs font-extrabold text-teal-950">🔗 שיוך אוטומטי ל<span data-lbl="taskShort">משימה</span> פתוחה:</label>
               <span id="shopSingleTicketMatchBadge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">הקלד פריט לבדיקה</span>
             </div>
             <select id="shopSingleTicketSelect" class="w-full bg-teal-50/70 border border-teal-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none">
               <option value="__AUTO__">🔍 זיהוי אוטומטי בעת הוספה</option>
             </select>
             <p id="shopSingleTicketMatchHint" class="text-[11px] text-slate-500 font-semibold leading-snug">
-              המערכת מחפשת קריאה פתוחה מתאימה. אם לא תימצא קריאה פתוחה — תישאל אם לפתוח קריאה חדשה ולנתב אליה את הפריט.
+              המערכת מחפשת משימה פתוחה מתאימה. אם לא תימצא — תישאל אם לפתוח חדשה ולנתב אליה את הפריט.
             </p>
           </div>
 
           <div>
             <label class="block text-[11px] font-bold text-slate-700 mb-1">הערה / מידה / דגם (אופציונלי):</label>
-            <input id="shopSingleNotes" placeholder="למשל: אורך 70 מ״מ עם 3 מפתחות / צבע לבן..." class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 outline-none" />
+            <input name="mo_v3_shopSingleNotes" autocomplete="off" data-lpignore="true" id="shopSingleNotes" placeholder="הערה / מידה / פרטים (אופציונלי)..." class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 outline-none" />
           </div>
 
           <button type="submit" class="w-full bg-purple-700 hover:bg-purple-800 active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm py-3 rounded-xl shadow transition">
@@ -1044,17 +1057,17 @@
         <!-- ADD MODE B: BULK PASTE LIST WITH SMART INSTITUTION ROUTING -->
         <div id="shopBulkPanel" class="hidden space-y-3">
           <div class="bg-sky-50 border border-sky-200 rounded-2xl p-3 text-xs text-sky-950 space-y-1.5">
-            <div class="font-extrabold text-sky-900">💡 אפשר להדביק רשימת קניות שלמה ולנתב כל פריט למוסד שלו!</div>
+            <div class="font-extrabold text-sky-900">💡 אפשר להדביק רשימה שלמה ולנתב כל פריט ל<span data-lbl="siteShort">יעד</span> שלו!</div>
             <p class="text-[11px] font-semibold leading-relaxed">
-              כתוב פריט בכל שורה. אפשר לרשום גם <b>כמות</b> ו<b>שם מוסד</b> באותה שורה (למשל <code class="bg-white px-1 rounded border border-sky-200">גן שקד - 2 ברז ניל</code>) או כותרת של שם מוסד מעל הפריטים שלו — והמערכת תנתב אותם אוטומטית.
+              כתוב פריט בכל שורה. אפשר לרשום גם <b>כמות</b> ו<b>שם יעד/לקוח</b> באותה שורה או כותרת מעל הפריטים — והמערכת תנתב אותם אוטומטית.
             </p>
           </div>
 
           <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2.5">
             <div class="space-y-1.5">
-              <label class="block text-[11px] font-extrabold text-slate-700">🏫 מוסד ברירת מחדל (אם כל הרשימה היא לאותו מוסד):</label>
+              <label class="block text-[11px] font-extrabold text-slate-700">📍 <span data-lbl="siteShort">יעד</span> ברירת מחדל (אם כל הרשימה לאותו יעד):</label>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                <input id="shopBulkDefaultSearch" oninput="debounceUi('shopBulkDefSearch', populateShopBulkDefaultGardenOptions, 100)" placeholder="🔍 סנן מוסד ברירת מחדל..." class="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
+                <input name="mo_v3_shopBulkDefaultSearch" autocomplete="off" data-lpignore="true" id="shopBulkDefaultSearch" oninput="debounceUi('shopBulkDefSearch', populateShopBulkDefaultGardenOptions, 100)" placeholder="🔍 סנן ברירת מחדל..." class="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
                 <select id="shopBulkDefaultGarden" onchange="reanalyzeBulkShoppingText()" class="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-extrabold text-slate-900 outline-none"></select>
               </div>
             </div>
@@ -1074,7 +1087,7 @@
           <!-- Parsed Bulk Preview & Per-Item Institution Routing -->
           <div id="shopBulkPreviewWrapper" class="hidden space-y-2.5">
             <div class="flex items-center justify-between px-1">
-              <span class="text-xs font-extrabold text-slate-800">🎯 בדיקת פריטים וניתוב למוסדות (<span id="shopBulkParsedCount">0</span>):</span>
+              <span class="text-xs font-extrabold text-slate-800">🎯 בדיקת פריטים וניתוב ל<span data-lbl-sites>יעדים</span> (<span id="shopBulkParsedCount">0</span>):</span>
               <span id="shopBulkUnroutedBadge" class="hidden text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-full"></span>
             </div>
             <div id="shopBulkPreviewList" class="space-y-2 max-h-64 overflow-y-auto pr-0.5"></div>
@@ -1099,8 +1112,8 @@
         <div class="flex items-center gap-2">
           <span class="w-9 h-9 rounded-xl bg-purple-100 text-purple-800 flex items-center justify-center text-lg">🏫</span>
           <div>
-            <h3 class="text-base sm:text-lg font-extrabold text-slate-900">ניתוב פריט קנייה למוסד</h3>
-            <p class="text-[11px] text-slate-500">בחר לאיזה מוסד לשייך את הפריט (או מלאי כללי לרכב)</p>
+            <h3 class="text-base sm:text-lg font-extrabold text-slate-900">ניתוב פריט ל<span data-lbl="siteShort">יעד</span></h3>
+            <p class="text-[11px] text-slate-500">בחר לאיזה <span data-lbl="siteShort">יעד</span> לשייך את הפריט (או מלאי כללי)</p>
           </div>
         </div>
         <button type="button" onclick="closeShoppingRouteModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center">✕</button>
@@ -1118,8 +1131,8 @@
             <select id="srmRegionFilter" onchange="renderShoppingRouteGardensList()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none"></select>
           </div>
           <div>
-            <label class="block text-[11px] font-bold text-slate-600 mb-1">חיפוש מוסד / כתובת:</label>
-            <input id="srmSearchInput" oninput="debounceUi('srmSearch', renderShoppingRouteGardensList, 100)" placeholder="🔍 הקלד חלק משם מוסד, רחוב או יישוב..." class="w-full bg-slate-50 border border-slate-300 focus:border-purple-600 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">חיפוש <span data-lbl="siteShort">יעד</span> / כתובת:</label>
+            <input name="mo_v3_srmSearchInput" autocomplete="off" data-lpignore="true" id="srmSearchInput" oninput="debounceUi('srmSearch', renderShoppingRouteGardensList, 100)" placeholder="🔍 הקלד חלק משם, רחוב או יישוב..." class="w-full bg-slate-50 border border-slate-300 focus:border-purple-600 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
           </div>
         </div>
 
@@ -1133,7 +1146,7 @@
 
       <div class="flex gap-2 pt-3 mt-3 border-t border-slate-100 shrink-0">
         <button type="button" id="srmConfirmBtn" onclick="confirmShoppingItemRoute()" class="flex-1 bg-purple-700 hover:bg-purple-800 text-white font-extrabold text-xs sm:text-sm py-3 rounded-xl shadow transition">
-          🏫 שמור ניתוב למוסד
+          📍 שמור ניתוב
         </button>
         <button type="button" onclick="closeShoppingRouteModal()" class="px-4 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs sm:text-sm">ביטול</button>
       </div>
@@ -1160,22 +1173,22 @@
         <div class="bg-amber-50 border border-amber-300 rounded-2xl p-3 space-y-1">
           <div class="text-xs font-extrabold text-amber-950">🛒 הפריט שביקשת להוסיף:</div>
           <div id="sntpSingleItemSummary" class="text-sm font-extrabold text-slate-900"></div>
-          <p class="text-[11px] font-semibold text-amber-900 leading-relaxed">לא נמצאה קריאה פתוחה שמתאימה לפריט זה. תוכל לפתוח עכשיו קריאה חדשה שהפריט ישויך אליה אוטומטית (בסטטוס "ממתין לחלק"), או לשמור ברשימת הקניות בלבד.</p>
+          <p class="text-[11px] font-semibold text-amber-900 leading-relaxed">לא נמצאה משימה פתוחה שמתאימה לפריט זה. תוכל לפתוח עכשיו משימה חדשה שהפריט ישויך אליה אוטומטית, או לשמור ברשימה בלבד.</p>
         </div>
 
         <!-- New Ticket Quick Form -->
         <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2.5">
-          <div class="text-xs font-extrabold text-teal-900">📋 פרטי הקריאה החדשה שתיפתח (ניתן לערוך):</div>
+          <div class="text-xs font-extrabold text-teal-900">📋 פרטי ה<span data-lbl="taskShort">משימה</span> החדשה שתיפתח (ניתן לערוך):</div>
 
           <div class="space-y-1.5">
-            <label class="block text-[11px] font-bold text-slate-700">🏫 לאיזה מוסד לפתוח את הקריאה? *</label>
-            <input id="sntpGardenSearch" oninput="debounceUi('sntpGSearch', populateSntpGardenOptions, 100)" placeholder="🔍 חפש חלק משם מוסד, יישוב או כתובת..." class="w-full bg-white border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-900 outline-none" />
+            <label class="block text-[11px] font-bold text-slate-700">📍 לאיזה <span data-lbl="siteShort">יעד</span> לפתוח? *</label>
+            <input name="mo_v3_sntpGardenSearch" autocomplete="off" data-lpignore="true" id="sntpGardenSearch" oninput="debounceUi('sntpGSearch', populateSntpGardenOptions, 100)" placeholder="🔍 חפש שם, יישוב או כתובת..." class="w-full bg-white border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-900 outline-none" />
             <select id="sntpGardenSelect" onchange="renderSntpOtherOpenTicketsForGarden()" class="w-full bg-white border border-teal-300 rounded-xl px-3 py-2 text-xs font-extrabold text-slate-900 outline-none"></select>
           </div>
 
           <div>
-            <label class="block text-[11px] font-bold text-slate-700 mb-1">📝 מהות התקלה / כותרת הקריאה:</label>
-            <input id="sntpTicketTitle" placeholder="לדוגמה: החלפה / התקנת ברז ניל" class="w-full bg-white border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-2 text-xs font-extrabold text-slate-900 outline-none" />
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">📝 <span data-lbl="issueField">כותרת ופירוט</span>:</label>
+            <input name="mo_v3_sntpTicketTitle" autocomplete="off" data-lpignore="true" id="sntpTicketTitle" placeholder="כותרת..." class="w-full bg-white border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-2 text-xs font-extrabold text-slate-900 outline-none" />
           </div>
 
           <div class="grid grid-cols-2 gap-2">
@@ -1204,7 +1217,7 @@
 
         <!-- Optional: Other Open Tickets at Selected Institution (in case user wants to link to one of them instead) -->
         <div id="sntpOtherTicketsBox" class="hidden bg-teal-50/70 border border-teal-200 rounded-2xl p-3 space-y-1.5">
-          <div class="text-xs font-extrabold text-teal-950">🔗 או שייך לאחת הקריאות הפתוחות הקיימות במוסד זה:</div>
+          <div class="text-xs font-extrabold text-teal-950">🔗 או שייך לאחת ה<span data-lbl-tasks>משימות</span> הפתוחות ב<span data-lbl="siteShort">יעד</span> זה:</div>
           <div id="sntpOtherTicketsList" class="space-y-1.5"></div>
         </div>
       </div>
@@ -1213,14 +1226,14 @@
       <div id="sntpBulkBody" class="hidden mt-3 space-y-3 overflow-y-auto flex-1 pr-0.5">
         <div class="bg-amber-50 border border-amber-300 rounded-2xl p-3 space-y-1">
           <div id="sntpBulkIntro" class="text-xs font-extrabold text-amber-950">לפריטים הבאים לא נמצאה קריאה פתוחה מתאימה:</div>
-          <p class="text-[11px] font-semibold text-amber-900 leading-relaxed">סמן לאילו פריטים לפתוח קריאה חדשה ולנתב אליה את הפריט (חובה שייבחר מוסד לכל קריאה שתיפתח). פריטים לא מסומנים יישמרו ברשימת הקניות בלבד.</p>
+          <p class="text-[11px] font-semibold text-amber-900 leading-relaxed">סמן לאילו פריטים לפתוח משימה חדשה ולנתב אליה את הפריט (חובה שייבחר יעד לכל משימה שתיפתח).</p>
         </div>
         <div id="sntpBulkItemsList" class="space-y-2"></div>
       </div>
 
       <div class="flex flex-col sm:flex-row gap-2 pt-3 mt-3 border-t border-slate-100 shrink-0">
         <button type="button" id="sntpOpenNewTicketBtn" onclick="confirmShopNoTicketOpenNew()" class="flex-1 bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm py-3 px-3 rounded-xl shadow transition">
-          ✅ כן, פתח קריאה חדשה ונתב אליה
+          ✅ כן, פתח חדש ונתב אליו
         </button>
         <button type="button" id="sntpShoppingOnlyBtn" onclick="confirmShopNoTicketKeepShoppingOnly()" class="bg-purple-50 hover:bg-purple-100 text-purple-950 border border-purple-300 font-extrabold text-xs py-3 px-3.5 rounded-xl transition">
           🛒 שמור לקניות בלבד
@@ -1236,8 +1249,8 @@
         <div class="flex items-center gap-2">
           <span class="w-9 h-9 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center text-lg">🔗</span>
           <div>
-            <h3 class="text-base sm:text-lg font-extrabold text-slate-900">שיוך פריט קנייה לקריאה פתוחה</h3>
-            <p class="text-[11px] text-slate-500">חבר את הפריט לקריאה קיימת או פתח עבורו קריאה חדשה</p>
+            <h3 class="text-base sm:text-lg font-extrabold text-slate-900">שיוך פריט ל<span data-lbl="taskShort">משימה</span> פתוחה</h3>
+            <p class="text-[11px] text-slate-500">חבר את הפריט ל<span data-lbl="taskShort">משימה</span> קיימת או פתח חדשה</p>
           </div>
         </div>
         <button type="button" onclick="closeShoppingLinkTicketModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center">✕</button>
@@ -1250,9 +1263,9 @@
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
-          <input id="sltmSearchInput" oninput="debounceUi('sltmSearch', renderShoppingLinkTicketsList, 100)" placeholder="🔍 חפש קריאה לפי תקלה, מוסד, יישוב או מזהה..." class="w-full bg-slate-50 border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
+          <input name="mo_v3_sltmSearchInput" autocomplete="off" data-lpignore="true" id="sltmSearchInput" oninput="debounceUi('sltmSearch', renderShoppingLinkTicketsList, 100)" placeholder="🔍 חפש לפי פירוט, יעד, יישוב או מזהה..." class="w-full bg-slate-50 border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
           <select id="sltmScopeSelect" onchange="renderShoppingLinkTicketsList()" class="bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-800 outline-none">
-            <option value="SMART">✨ התאמות + מוסד</option>
+            <option value="SMART">✨ התאמות חכמות</option>
             <option value="ALL">🌍 כל הפתוחות</option>
           </select>
         </div>
@@ -1262,10 +1275,10 @@
 
       <div class="flex flex-col sm:flex-row gap-2 pt-3 mt-3 border-t border-slate-100 shrink-0">
         <button type="button" id="sltmConfirmBtn" onclick="confirmShoppingLinkTicket()" class="flex-1 bg-teal-700 hover:bg-teal-800 text-white font-extrabold text-xs sm:text-sm py-3 rounded-xl shadow transition">
-          🔗 שייך לקריאה שנבחרה
+          🔗 שייך לנבחר
         </button>
         <button type="button" onclick="openNewTicketPromptForExistingShoppingItem()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs py-3 px-3.5 rounded-xl shadow-xs transition">
-          ➕ פתח קריאה חדשה
+          ➕ פתח חדש
         </button>
       </div>
     </div>
@@ -1294,7 +1307,7 @@
       <div id="dpanel-gardens" class="mt-4 space-y-3">
         <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200/80 space-y-2.5">
           <div class="flex items-center justify-between">
-            <h4 class="text-sm font-extrabold text-slate-900">הוספת מוסד חדש עם כתובת מדויקת</h4>
+            <h4 class="text-sm font-extrabold text-slate-900">הוספת <span data-lbl="site">יעד</span> חדש עם כתובת מדויקת</h4>
             <div class="flex flex-wrap gap-1.5 justify-end">
               <button type="button" onclick="toggleBulkPaste()" class="bg-sky-100 hover:bg-sky-200 text-sky-900 text-[11px] font-bold px-2.5 py-1 rounded-lg">📋 הדבקת רשימה</button>
               <button type="button" id="restoreLastBackupBtn" onclick="openBackupRestoreModal()" class="bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-[11px] font-extrabold px-2.5 py-1 rounded-lg">🛡️ גיבוי ושחזור</button>
@@ -1303,11 +1316,11 @@
 
           <!-- Bulk Paste Box -->
           <div id="bulkPasteBox" class="hidden bg-white p-2.5 rounded-xl border border-sky-200 space-y-2">
-            <p class="text-[11px] text-slate-600 font-medium">הדבק שורה לכל גן בפורמט: <b>שם המוסד - יישוב | כתובת רחוב (אופציונלי)</b></p>
+            <p class="text-[11px] text-slate-600 font-medium">הדבק שורה לכל <span data-lbl="siteShort">יעד</span> בפורמט: <b>שם - עיר | כתובת רחוב (אופציונלי)</b></p>
             <select id="bulkRegionSelect" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold"></select>
             <textarea id="bulkGardensTextarea" rows="4" placeholder="שם לקוח / אתר - עיר | כתובת רחוב (אופציונלי)" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs font-semibold"></textarea>
             <div class="space-y-2 pt-1">
-              <button type="button" onclick="applyBulkGardens(false)" class="w-full bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold py-2.5 rounded-lg shadow-sm">+ הוסף לרשימת הגנים הקיימת</button>
+              <button type="button" onclick="applyBulkGardens(false)" class="w-full bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold py-2.5 rounded-lg shadow-sm">+ הוסף לרשימה הקיימת</button>
               <div class="pt-1.5 border-t border-slate-200 flex items-center justify-between gap-2">
                 <span class="text-[10px] font-bold text-rose-700">פעולה מסוכנת (דורסת הכל):</span>
                 <button type="button" onclick="applyBulkGardens(true)" class="bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg">⚠️ החלף רשימה קיימת</button>
@@ -1316,23 +1329,23 @@
           </div>
 
           <div class="grid grid-cols-2 gap-2">
-            <input id="newGardenNameInput" placeholder="שם היעד / האתר / הלקוח" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
-            <input id="newGardenTownInput" placeholder="יישוב / עיר (למשל: אריאל)" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
+            <input name="mo_v3_newGardenNameInput" autocomplete="off" data-lpignore="true" id="newGardenNameInput" onkeydown="if(event.key==='Enter'){event.preventDefault(); addGardenItem();}" placeholder="שם היעד / הנכס / הלקוח" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
+            <input name="mo_v3_newGardenTownInput" autocomplete="off" data-lpignore="true" id="newGardenTownInput" placeholder="יישוב / עיר" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
           </div>
           <div class="grid grid-cols-2 gap-2">
             <select id="newGardenRegionSelect" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold"></select>
-            <input id="newGardenAddressInput" placeholder="כתובת מדויקת (רחוב ומספר)" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
+            <input name="mo_v3_newGardenAddressInput" autocomplete="off" data-lpignore="true" id="newGardenAddressInput" onkeydown="if(event.key==='Enter'){event.preventDefault(); addGardenItem();}" placeholder="כתובת מדויקת (רחוב ומספר)" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
           </div>
-          <button type="button" onclick="addGardenItem()" class="w-full bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold py-2.5 rounded-xl">+ הוסף מוסד לרשימה</button>
+          <button type="button" onclick="addGardenItem()" class="w-full bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold py-2.5 rounded-xl">+ הוסף <span data-lbl="siteShort">יעד</span> לרשימה</button>
         </div>
 
         <div class="flex items-center justify-between">
-          <span class="text-xs font-extrabold text-slate-700">רשימת מוסדות (<span id="gardensCountBadge">0</span>)</span>
-          <input id="dirGardenSearch" oninput="debounceUi('dirSearch', renderDirectoryLists)" placeholder="סנן מוסדות..." class="bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-bold w-40" />
+          <span class="text-xs font-extrabold text-slate-700">רשימת <span data-lbl-sites>יעדים</span> (<span id="gardensCountBadge">0</span>)</span>
+          <input name="mo_v3_dirGardenSearch" autocomplete="off" data-lpignore="true" id="dirGardenSearch" oninput="debounceUi('dirSearch', renderDirectoryLists)" placeholder="חיפוש מהיר..." class="bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-bold w-40" />
         </div>
         <div id="gardensManageList" class="space-y-2 max-h-64 overflow-y-auto pr-0.5"></div>
         <div class="pt-3 mt-2 border-t border-slate-200 flex items-center justify-between gap-2">
-          <span class="text-[11px] text-slate-500 font-semibold">איפוס מלא של רשימת המוסדות (דורש אישור + 5 שניות חרטה)</span>
+          <span class="text-[11px] text-slate-500 font-semibold">איפוס מלא של רשימת ה<span data-lbl-sites>יעדים</span> (דורש אישור + 5 שניות לביטול)</span>
           <button type="button" onclick="clearAllGardens()" class="shrink-0 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 text-[11px] font-extrabold px-3 py-1.5 rounded-lg">🗑️ נקה הכל</button>
         </div>
       </div>
@@ -1343,7 +1356,7 @@
           <h4 class="text-sm font-extrabold text-slate-900">🗺️ אזורים בארץ</h4>
           <p class="text-[11px] text-slate-600">הוסף אזורי פעילות בארץ (לדוגמה: צפון, מרכז, שרון, צפון, דרום, ירושלים).</p>
           <div class="flex gap-2">
-            <input id="newRegionNameInput" placeholder="שם האזור החדש..." class="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
+            <input name="mo_v3_newRegionNameInput" autocomplete="off" data-lpignore="true" id="newRegionNameInput" onkeydown="if(event.key==='Enter'){event.preventDefault(); addRegionItem();}" placeholder="שם האזור החדש..." class="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
             <button type="button" onclick="addRegionItem()" class="bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold px-4 py-2 rounded-xl">+ הוסף אזור</button>
           </div>
           <div id="regionsManageList" class="space-y-2 pt-1"></div>
@@ -1354,18 +1367,18 @@
       <div id="dpanel-managers" class="hidden mt-4 space-y-3">
         <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 space-y-3">
           <div>
-            <h4 class="text-sm font-extrabold text-slate-900">👔 מנהלי אזור, התראות וצוותים</h4>
-            <p class="text-[11px] text-slate-600">הגדר לכל מנהל אזור את האזור שלו, מספר הנייד שלו לוואטסאפ ושייך אליו את אנשי השטח שלו.</p>
+            <h4 class="text-sm font-extrabold text-slate-900">👔 <span data-lbl-managers>מנהלים</span>, התראות וצוותים</h4>
+            <p class="text-[11px] text-slate-600">הגדר לכל <span data-lbl-manager>מנהל</span> את האזור שלו, מספר הנייד לוואטסאפ ושייך אליו את הצוות שלו.</p>
           </div>
 
           <!-- Add New Area Manager -->
           <div class="bg-white border border-slate-200 rounded-xl p-2.5 space-y-2">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input id="newManagerNameInput" placeholder="שם מנהל האזור..." class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
+              <input name="mo_v3_newManagerNameInput" autocomplete="off" data-lpignore="true" id="newManagerNameInput" placeholder="שם המנהל..." class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
               <select id="newManagerRegionSelect" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold"></select>
             </div>
             <div class="flex gap-2">
-              <input id="newManagerPhoneInput" type="tel" dir="ltr" placeholder="נייד לוואטסאפ (למשל: 0501234567)" class="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-right" />
+              <input name="mo_v3_newManagerPhoneInput" autocomplete="off" data-lpignore="true" id="newManagerPhoneInput" type="tel" dir="ltr" placeholder="נייד לוואטסאפ (למשל: 0501234567)" class="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-right" />
               <button type="button" onclick="addAreaManager()" class="shrink-0 bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold px-4 py-2 rounded-xl shadow-xs">+ הוסף מנהל</button>
             </div>
           </div>
@@ -1373,7 +1386,7 @@
           <!-- Per-Device Alert Routing Box -->
           <div class="bg-rose-50/90 border border-rose-200 rounded-xl p-3 space-y-2">
             <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="text-xs font-extrabold text-rose-950">🚨 התראות קריאה דחופה במכשיר זה (לפי אזור)</span>
+              <span class="text-xs font-extrabold text-rose-950">🚨 התראות דחופות במכשיר זה (לפי אזור)</span>
               <button type="button" onclick="enableBrowserUrgentNotifications()" class="bg-white hover:bg-rose-100 text-rose-900 border border-rose-300 text-[11px] font-extrabold px-2.5 py-1 rounded-lg transition">
                 🔔 הפעל התראות מכשיר
               </button>
@@ -1393,11 +1406,11 @@
       <div id="dpanel-staff" class="hidden mt-4 space-y-3">
         <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 space-y-2.5">
           <div>
-            <h4 class="text-sm font-extrabold text-slate-900">👷 אנשי צוות ותחזוקה בשטח</h4>
-            <p class="text-[11px] text-slate-600">הוסף אנשי שטח ושייך כל איש שטח למנהל האזור שלו.</p>
+            <h4 class="text-sm font-extrabold text-slate-900">👤 <span data-lbl-workers>אנשי צוות</span></h4>
+            <p class="text-[11px] text-slate-600">הוסף <span data-lbl-workers>אנשי צוות</span> ושייך כל אחד ל<span data-lbl-manager>מנהל</span> שלו.</p>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2">
-            <input id="newStaffNameInput" placeholder="שם איש שטח חדש..." class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
+            <input name="mo_v3_newStaffNameInput" autocomplete="off" data-lpignore="true" id="newStaffNameInput" onkeydown="if(event.key==='Enter'){event.preventDefault(); addStaffMember();}" placeholder="שם איש צוות חדש..." class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
             <select id="newStaffManagerSelect" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"></select>
             <button type="button" onclick="addStaffMember()" class="bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold px-4 py-2 rounded-xl">+ הוסף</button>
           </div>
@@ -1414,21 +1427,21 @@
     <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl max-h-[92vh] overflow-y-auto">
       <div class="flex items-center justify-between pb-3 border-b border-slate-100">
         <div>
-          <span class="text-[11px] font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md">עריכת מוסד וניווט</span>
-          <h3 id="amGardenName" class="text-base font-extrabold text-slate-900 mt-1">עריכת פרטי מוסד</h3>
+          <span class="text-[11px] font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md">עריכת <span data-lbl="siteShort">יעד</span> וניווט</span>
+          <h3 id="amGardenName" class="text-base font-extrabold text-slate-900 mt-1">עריכת פרטים</h3>
         </div>
         <button onclick="closeAddressModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center">✕</button>
       </div>
 
       <div class="mt-3.5 space-y-3">
         <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">שם המוסד:</label>
-          <input id="amNameInput" oninput="checkGardenMergePreview()" placeholder="לדוגמה: אגס" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-extrabold text-slate-900 focus:border-teal-600 outline-none" />
+          <label class="block text-xs font-bold text-slate-700 mb-1">שם ה<span data-lbl="siteShort">יעד</span>:</label>
+          <input name="mo_v3_amNameInput" autocomplete="off" data-lpignore="true" id="amNameInput" oninput="checkGardenMergePreview()" placeholder="שם היעד / הנכס / הלקוח" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-extrabold text-slate-900 focus:border-teal-600 outline-none" />
         </div>
 
         <!-- Live Auto-Merge Notice -->
         <div id="amMergeNotice" class="hidden bg-indigo-50 border border-indigo-300 text-indigo-950 rounded-xl p-2.5 text-xs leading-relaxed">
-          <strong class="block font-extrabold text-indigo-900">🔄 זוהה מוסד קיים בשם וכתובת תואמים — יבוצע איחוד אוטומטי!</strong>
+          <strong class="block font-extrabold text-indigo-900">🔄 זוהתה רשומה קיימת בשם וכתובת תואמים — יבוצע איחוד אוטומטי!</strong>
           <span id="amMergeDetails"></span>
         </div>
 
@@ -1440,13 +1453,13 @@
 
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">יישוב / עיר:</label>
-            <input id="amTownInput" oninput="checkGardenMergePreview()" placeholder="שם היישוב" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
+            <input name="mo_v3_amTownInput" autocomplete="off" data-lpignore="true" id="amTownInput" oninput="checkGardenMergePreview()" placeholder="שם היישוב" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
           </div>
         </div>
 
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">כתובת רחוב ומספר בית (לניווט ב-Waze):</label>
-          <input id="amAddressInput" oninput="checkGardenMergePreview()" placeholder="לדוגמה: דרך הציונות 14, אריאל" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-900" />
+          <input name="mo_v3_amAddressInput" autocomplete="off" data-lpignore="true" id="amAddressInput" oninput="checkGardenMergePreview()" placeholder="רחוב ומספר בית, עיר" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-900" />
         </div>
 
         <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 space-y-2">
@@ -1454,7 +1467,7 @@
             <span class="text-xs font-extrabold text-sky-950">📡 מיקום GPS מדויק (מומלץ!)</span>
             <span id="amGpsStatus" class="text-[11px] font-bold text-sky-700">לא נשמרו נ.צ.</span>
           </div>
-          <p class="text-[11px] text-sky-800 leading-relaxed">אם אתה נמצא כרגע ליד שער המוסד, לחץ לדקירת נ.צ. מדויקות — הניווט ייקח בדיוק לשער ולא לרחוב אחר.</p>
+          <p class="text-[11px] text-sky-800 leading-relaxed">אם אתה נמצא כרגע במקום, לחץ לדקירת נ.צ. GPS מדויקות — הניווט ייקח ישירות לנקודה.</p>
           <div class="flex gap-2">
             <button type="button" onclick="captureCurrentGpsForGarden()" id="amGpsBtn" class="flex-1 bg-sky-700 hover:bg-sky-800 text-white text-xs font-extrabold py-2 rounded-lg shadow-sm">📍 דקור מיקום GPS נוכחי</button>
             <button type="button" onclick="clearGardenGps()" id="amClearGpsBtn" class="hidden px-3 py-2 rounded-lg bg-white border border-sky-300 text-sky-900 text-xs font-bold">נקה GPS</button>
@@ -1467,16 +1480,16 @@
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label id="amContactNameLabel" class="block text-[11px] font-bold text-slate-600 mb-0.5">שם איש קשר:</label>
-              <input id="amContactNameInput" placeholder="שם איש קשר" class="w-full bg-white border border-amber-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none focus:border-amber-500" />
+              <input name="mo_v3_amContactNameInput" autocomplete="off" data-lpignore="true" id="amContactNameInput" placeholder="שם איש קשר" class="w-full bg-white border border-amber-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none focus:border-amber-500" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600 mb-0.5">טלפון לחיוג / וואטסאפ:</label>
-              <input id="amContactPhoneInput" type="tel" dir="ltr" placeholder="050-1234567" class="w-full bg-white border border-amber-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none focus:border-amber-500" />
+              <input name="mo_v3_amContactPhoneInput" autocomplete="off" data-lpignore="true" id="amContactPhoneInput" type="tel" dir="ltr" placeholder="050-1234567" class="w-full bg-white border border-amber-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none focus:border-amber-500" />
             </div>
           </div>
           <div>
             <label id="amGateCodeLabel" class="block text-[11px] font-bold text-slate-600 mb-0.5">🔑 קוד כניסה / שער:</label>
-            <input id="amGateCodeInput" placeholder="למשל: *1234# / קומה 3 / שער צדדי" class="w-full bg-white border border-amber-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none focus:border-amber-500" />
+            <input name="mo_v3_amGateCodeInput" autocomplete="off" data-lpignore="true" id="amGateCodeInput" placeholder="למשל: *1234# / קומה 3 / שער צדדי" class="w-full bg-white border border-amber-200 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none focus:border-amber-500" />
           </div>
           <div>
             <label id="amBuildingNotesLabel" class="block text-[11px] font-bold text-slate-600 mb-0.5">📝 הערות קבועות:</label>
@@ -1485,7 +1498,7 @@
         </div>
 
         <div class="flex gap-2 pt-1">
-          <button type="button" id="amSaveBtn" onclick="saveAddressModal()" class="flex-1 bg-teal-700 hover:bg-teal-800 text-white font-bold py-3 rounded-xl shadow transition">שמור פרטי מוסד</button>
+          <button type="button" id="amSaveBtn" onclick="saveAddressModal()" class="flex-1 bg-teal-700 hover:bg-teal-800 text-white font-bold py-3 rounded-xl shadow transition">שמור פרטים</button>
           <button type="button" onclick="closeAddressModal()" class="px-4 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold">ביטול</button>
         </div>
       </div>
@@ -1505,18 +1518,18 @@
 
       <div class="mt-4 space-y-3">
         <p class="text-xs text-slate-700 leading-relaxed">
-          האפליקציה מוכנה לחיבור לפרויקט <b>Supabase</b> הפרטי שלך (הגדר ב-<code>app-config.js</code>). אם הסנכרון מציג שגיאה או שהמוסדות והאזורים לא נשמרים בענן, העתק את הפקודה למטה, פתח ב-Supabase את <b>SQL Editor</b>, הדבק ולחץ <b>Run</b>:
+          האפליקציה מוכנה לחיבור לפרויקט <b>Supabase</b> הפרטי שלך (הגדר ב-<code>app-config.js</code>). אם הסנכרון מציג שגיאה או שהנתונים לא נשמרים בענן, העתק את הפקודה למטה, פתח ב-Supabase את <b>SQL Editor</b>, הדבק ולחץ <b>Run</b>:
         </p>
 
         <pre id="sqlSetupCode" dir="ltr" class="bg-slate-900 text-emerald-300 text-[11px] p-3 rounded-xl overflow-x-auto leading-relaxed select-all">-- =====================================================================
--- MultiOrder Global • Multi-Tenant Supabase Setup (v1.0)
--- הרץ סקריפט זה פעם אחת ב-SQL Editor של פרויקט Supabase החדש שלך
+-- MultiOrder Global • Multi-Tenant Supabase Setup (v2.0)
+-- הרץ סקריפט זה ב-SQL Editor של פרויקט Supabase שלך (בטוח להרצה חוזרת)
 -- =====================================================================
 
--- 1. טבלת תבניות תחומים גלובלית (עדכון שלך כאן חל אוטומטית על כולם)
+-- 1. טבלת תבניות תחומים גלובלית (עדכון כאן חל על כולם בלי לדרוס נתוני לקוחות)
 CREATE TABLE IF NOT EXISTS public.industry_templates (
   id text PRIMARY KEY,
-  version int DEFAULT 1,
+  version int DEFAULT 2,
   name_he text NOT NULL,
   name_en text NOT NULL,
   icon text DEFAULT '🛠️',
@@ -1525,7 +1538,7 @@ CREATE TABLE IF NOT EXISTS public.industry_templates (
   updated_at timestamptz DEFAULT now()
 );
 
--- 2. טבלת ארגונים / עסקים (שם חברה, לוגו אישי, צבע מותג, תחום וקוד הזמנה לצוות)
+-- 2. טבלת ארגונים / עסקים
 CREATE TABLE IF NOT EXISTS public.organizations (
   id text PRIMARY KEY,
   invite_code text UNIQUE NOT NULL,
@@ -1540,7 +1553,7 @@ CREATE TABLE IF NOT EXISTS public.organizations (
   updated_at timestamptz DEFAULT now()
 );
 
--- 3. טבלת קריאות / משימות / שליחויות — מופרדת הרמטית לפי organization_id
+-- 3. טבלת משימות / קריאות / משלוחים — מבודדת לפי organization_id
 CREATE TABLE IF NOT EXISTS public.tickets (
   organization_id text NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
   id text NOT NULL,
@@ -1560,7 +1573,7 @@ CREATE TABLE IF NOT EXISTS public.tickets (
   PRIMARY KEY (organization_id, id)
 );
 
--- 4. טבלת הגדרות ונתוני הארגון (אתרים, אזורים, צוות, לוז, קניות, מילון, סל מחזור)
+-- 4. טבלת הגדרות ונתוני הארגון
 CREATE TABLE IF NOT EXISTS public.app_config (
   organization_id text NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
   key text NOT NULL,
@@ -1573,7 +1586,7 @@ CREATE INDEX IF NOT EXISTS idx_mo_tickets_org_status ON public.tickets (organiza
 CREATE INDEX IF NOT EXISTS idx_mo_app_config_org ON public.app_config (organization_id);
 CREATE INDEX IF NOT EXISTS idx_mo_orgs_invite ON public.organizations (upper(invite_code));
 
--- 5. פונקציית חיפוש ארגון לפי קוד הזמנה (להצטרפות צוות בלחיצה)
+-- 5. פונקציית הצטרפות לפי קוד הזמנה
 CREATE OR REPLACE FUNCTION public.find_organization_by_invite(p_code text)
 RETURNS SETOF public.organizations
 LANGUAGE sql
@@ -1605,7 +1618,7 @@ CREATE POLICY "mo_app_config_all" ON public.app_config FOR ALL USING (true) WITH
 GRANT ALL ON TABLE public.industry_templates, public.organizations, public.tickets, public.app_config TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.find_organization_by_invite(text) TO anon, authenticated;
 
--- 7. אחסון קבצים בענן (לוגואים של חברות + תמונות לפני/אחרי) מופרד בתיקיות לפי ארגון
+-- 7. אחסון קבצים בענן (לוגואים ותמונות) מופרד לפי organization_id
 INSERT INTO storage.buckets (id, name, public)
 VALUES ('org-assets', 'org-assets', true)
 ON CONFLICT (id) DO NOTHING;
@@ -1619,21 +1632,21 @@ CREATE POLICY "mo_assets_insert" ON storage.objects FOR INSERT WITH CHECK (bucke
 DROP POLICY IF EXISTS "mo_assets_update" ON storage.objects;
 CREATE POLICY "mo_assets_update" ON storage.objects FOR UPDATE USING (bucket_id = 'org-assets');
 
--- 8. הזנת 6 תבניות תחומים מוכנות (תחזוקה, ניקיון, שליחויות, גינון, הדברה, מותאם אישית)
+-- 8. עדכון 6 תבניות התחומים (v2: מילון מושגים, סטטוסים ותיעוד צילומים מלא לכל תחום)
 INSERT INTO public.industry_templates (id, version, name_he, name_en, icon, default_color, config)
 VALUES
-('maintenance', 1, 'תחזוקה ותפעול מבנים', 'Facility Maintenance', '🛠️', '#0f766e',
- '{"labels":{"site":"אתר / מבנה","sites":"אתרים","task":"קריאת תחזוקה","tasks":"קריאות","worker":"איש שטח","requester":"אחראי אתר","manager":"מנהל אזור","items":"חלקים וחומרים"},"categories":["אינסטלציה","חשמל","מיזוג","נגרות ואלומיניום","מסגרות ובנייה","בטיחות וחצר","כללי"]}'::jsonb),
-('cleaning', 1, 'ניקיון ואחזקה', 'Cleaning Services', '🧹', '#0284c7',
- '{"labels":{"site":"נכס / משרד","sites":"נכסים","task":"משימת ניקיון","tasks":"משימות","worker":"עובד/ת ניקיון","requester":"אחראי נכס","manager":"מנהל עבודה","items":"חומרי ניקוי וציוד"},"categories":["ניקיון שוטף","פוליש והברקה","חלונות וזכוכיות","חיטוי וחדרי רחצה","ניקיון אחרי שיפוץ","כללי"]}'::jsonb),
-('delivery', 1, 'שליחויות והפצה', 'Deliveries &amp; Logistics', '📦', '#d97706',
- '{"labels":{"site":"יעד / לקוח","sites":"יעדים","task":"משלוח","tasks":"משלוחים","worker":"שליח / נהג","requester":"מוקד / שולח","manager":"סדרן הפצה","items":"חבילות ופריטים"},"categories":["משלוח רגיל","משלוח אקספרס","שביר / מיוחד","איסוף והחזרה","מסמכים","כללי"]}'::jsonb),
-('gardening', 1, 'גינון ופיתוח נוף', 'Landscaping &amp; Gardening', '🌿', '#15803d',
- '{"labels":{"site":"גינה / שטח","sites":"שטחים","task":"עבודת גינון","tasks":"עבודות","worker":"גנן","requester":"לקוח / ועד","manager":"מנהל עבודה","items":"ציוד וחומרי גינון"},"categories":["כיסוח וגיזום","מערכת השקיה","שתילה ודישון","ניקוי שטח ומפוח","עצים וגדר חיה","כללי"]}'::jsonb),
-('pest', 1, 'הדברה ותברואה', 'Pest Control', '🪲', '#b45309',
- '{"labels":{"site":"נכס / עסק","sites":"אתרים","task":"קריאת הדברה","tasks":"קריאות","worker":"מדביר","requester":"לקוח","manager":"מנהל תפעול","items":"חומרי הדברה וציוד"},"categories":["תיקנים ונמלים","מכרסמים","יתושים ומעופפים","יונים והרחקה","ביקורת תקופתית","כללי"]}'::jsonb),
-('custom', 1, 'מותאם אישית', 'Custom Business', '✨', '#4f46e5',
- '{"labels":{"site":"אתר / יעד","sites":"אתרים","task":"משימה","tasks":"משימות","worker":"איש צוות","requester":"מזמין עבודה","manager":"מנהל","items":"ציוד ופריטים"},"categories":["כללי","דחוף","שירות","ביקורת","ציוד"]}'::jsonb)
+('delivery', 2, 'שליחויות והפצה', 'Deliveries &amp; Logistics', '📦', '#d97706',
+ '{"labels":{"site":"יעד / לקוח","sites":"יעדים","allSites":"כל היעדים","task":"משלוח","tasks":"משלוחים","worker":"שליח","requester":"מוקד / שולח","manager":"סדרן הפצה","items":"חבילות וציוד הפצה"},"statuses":{"פתוחה":{"label":"ממתין לאיסוף","icon":"📦"},"בטיפול":{"label":"בדרך ליעד","icon":"🚚"},"ממתין לחלק":{"label":"ממתין לתיאום","icon":"📞"},"טופלה":{"label":"נמסר","icon":"✅"}},"photos":{"before":"צילום איסוף","after":"הוכחת מסירה"},"categories":["משלוח רגיל","משלוח אקספרס","שביר / מיוחד","איסוף והחזרה","מסמכים","כללי"]}'::jsonb),
+('cleaning', 2, 'ניקיון ואחזקה', 'Cleaning Services', '🧹', '#0284c7',
+ '{"labels":{"site":"נכס / משרד","sites":"נכסים","allSites":"כל הנכסים","task":"משימת ניקיון","tasks":"משימות ניקיון","worker":"עובד/ת ניקיון","requester":"אחראי נכס","manager":"מנהל עבודה","items":"חומרי ניקוי וציוד"},"statuses":{"פתוחה":{"label":"ממתין","icon":"⏳"},"בטיפול":{"label":"בניקיון","icon":"🧹"},"ממתין לחלק":{"label":"חסר חומר","icon":"🧴"},"טופלה":{"label":"הושלם","icon":"✅"}},"photos":{"before":"מצב לפני ניקיון","after":"אישור אחרי ניקיון"},"categories":["ניקיון שוטף","פוליש והברקה","חלונות וזכוכיות","חיטוי וחדרי רחצה","ניקיון אחרי שיפוץ","כללי"]}'::jsonb),
+('maintenance', 2, 'תחזוקה ותפעול מבנים', 'Facility Maintenance', '🛠️', '#0f766e',
+ '{"labels":{"site":"אתר / מבנה","sites":"אתרים","allSites":"כל האתרים","task":"קריאת תחזוקה","tasks":"קריאות","worker":"טכנאי","requester":"אחראי אתר","manager":"מנהל אזור","items":"חלקים וחומרים"},"statuses":{"פתוחה":{"label":"פתוחה","icon":"⏳"},"בטיפול":{"label":"בטיפול","icon":"🔧"},"ממתין לחלק":{"label":"ממתין לחלק","icon":"📦"},"טופלה":{"label":"טופלה","icon":"✅"}},"photos":{"before":"לפני התיקון","after":"אחרי התיקון"},"categories":["אינסטלציה","חשמל","מיזוג","נגרות ואלומיניום","מסגרות ובנייה","בטיחות וחצר","כללי"]}'::jsonb),
+('gardening', 2, 'גינון ופיתוח נוף', 'Landscaping &amp; Gardening', '🌿', '#15803d',
+ '{"labels":{"site":"גינה / שטח","sites":"גינות","allSites":"כל הגינות","task":"עבודת גינון","tasks":"עבודות גינון","worker":"גנן","requester":"לקוח / ועד","manager":"מנהל עבודה","items":"ציוד וחומרי גינון"},"statuses":{"פתוחה":{"label":"מתוכנן","icon":"⏳"},"בטיפול":{"label":"בביצוע","icon":"🌿"},"ממתין לחלק":{"label":"חסר ציוד","icon":"🪴"},"טופלה":{"label":"הושלם","icon":"✅"}},"photos":{"before":"לפני עבודה","after":"אחרי גינון"},"categories":["כיסוח וגיזום","מערכת השקיה","שתילה ודישון","ניקוי שטח ומפוח","עצים וגדר חיה","כללי"]}'::jsonb),
+('pest', 2, 'הדברה ותברואה', 'Pest Control', '🪲', '#b45309',
+ '{"labels":{"site":"נכס / עסק","sites":"נכסים","allSites":"כל הנכסים","task":"קריאת הדברה","tasks":"קריאות הדברה","worker":"מדביר","requester":"לקוח","manager":"מנהל תפעול","items":"חומרי הדברה וציוד"},"statuses":{"פתוחה":{"label":"פתוחה","icon":"⏳"},"בטיפול":{"label":"בטיפול","icon":"🪲"},"ממתין לחלק":{"label":"נדרש מעקב","icon":"🔍"},"טופלה":{"label":"הודבר","icon":"✅"}},"photos":{"before":"תיעוד לפני טיפול","after":"אישור הדברה"},"categories":["תיקנים ונמלים","מכרסמים","יתושים ומעופפים","יונים והרחקה","ביקורת תקופתית","כללי"]}'::jsonb),
+('custom', 2, 'מותאם אישית', 'Custom Business', '✨', '#4f46e5',
+ '{"labels":{"site":"אתר / יעד","sites":"אתרים","allSites":"כל האתרים","task":"משימה","tasks":"משימות","worker":"איש צוות","requester":"מזמין עבודה","manager":"מנהל","items":"ציוד ופריטים"},"statuses":{"פתוחה":{"label":"פתוחה","icon":"⏳"},"בטיפול":{"label":"בביצוע","icon":"⚡"},"ממתין לחלק":{"label":"ממתין לציוד","icon":"📦"},"טופלה":{"label":"הושלם","icon":"✅"}},"photos":{"before":"תיעוד לפני","after":"תיעוד אחרי"},"categories":["כללי","דחוף","שירות","ביקורת","ציוד"]}'::jsonb)
 ON CONFLICT (id) DO UPDATE SET
   version = EXCLUDED.version,
   name_he = EXCLUDED.name_he,
@@ -1643,7 +1656,7 @@ ON CONFLICT (id) DO UPDATE SET
   config = EXCLUDED.config,
   updated_at = now();
 
--- 9. הפעלת סנכרון חי (Realtime) לצוותים
+-- 9. הפעלת סנכרון חי (Realtime)
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -1679,7 +1692,7 @@ NOTIFY pgrst, 'reload schema';
         <button onclick="closeNewTicketModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center">✕</button>
       </div>
 
-      <form id="newTicketForm" onsubmit="submitNewTicket(event)" class="space-y-3 mt-3.5">
+      <form autocomplete="off" id="newTicketForm" onsubmit="submitNewTicket(event)" class="space-y-3 mt-3.5">
         <div class="grid grid-cols-2 gap-2.5">
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">אזור בארץ</label>
@@ -1688,24 +1701,24 @@ NOTIFY pgrst, 'reload schema';
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">יישוב / עיר *</label>
             <select id="ntTownSelect" onchange="onNewTicketTownChange()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-slate-900"></select>
-            <input id="ntTown" oninput="onNewTicketTownTyping()" placeholder="הקלד שם יישוב..." class="hidden mt-1.5 w-full bg-slate-50 border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold outline-none" />
+            <input name="mo_v3_ntTown" autocomplete="off" data-lpignore="true" id="ntTown" oninput="onNewTicketTownTyping()" placeholder="הקלד שם יישוב..." class="hidden mt-1.5 w-full bg-slate-50 border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold outline-none" />
           </div>
         </div>
 
         <div class="space-y-1.5">
           <div class="flex items-center justify-between gap-2">
-            <label id="ntGardenLabel" class="block text-xs font-bold text-slate-700">בחר מוסד *</label>
+            <label id="ntGardenLabel" class="block text-xs font-bold text-slate-700">בחר <span data-lbl="site">יעד</span> *</label>
             <span id="ntTownFilterBadge" class="hidden text-[10px] font-extrabold bg-teal-50 text-teal-800 border border-teal-200 px-2 py-0.5 rounded-full"></span>
           </div>
-          <input id="ntQuickSearch" type="text" oninput="debounceUi('ntQuickSearch', populateNewTicketGardens, 100)" placeholder="🔍 חיפוש מהיר לפי שם מוסד (גם ללא כתובת), יישוב או כתובת..." class="w-full bg-white border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none" />
+          <input name="mo_v3_ntQuickSearch" autocomplete="off" data-lpignore="true" id="ntQuickSearch" type="text" oninput="debounceUi('ntQuickSearch', populateNewTicketGardens, 100)" placeholder="🔍 חיפוש מהיר לפי שם, יישוב או כתובת..." class="w-full bg-white border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none" />
           <div id="ntSearchResultsList" class="hidden space-y-1 max-h-48 overflow-y-auto bg-slate-50 border border-teal-200 rounded-xl p-1.5"></div>
           <select id="ntGardenSelect" required onchange="onGardenSelectChange()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-900"></select>
-          <input id="ntCustomGarden" placeholder="הקלד שם מוסד חדש..." class="hidden mt-2 w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold" />
+          <input name="mo_v3_ntCustomGarden" autocomplete="off" data-lpignore="true" id="ntCustomGarden" placeholder="הקלד שם חדש..." class="hidden mt-2 w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold" />
         </div>
 
         <div id="ntAddressWrapper">
           <label class="block text-xs font-bold text-slate-700 mb-1">כתובת מדויקת לניווט (אופציונלי)</label>
-          <input id="ntAddress" placeholder="לדוגמה: רחוב התמר 8, אריאל" class="w-full bg-sky-50/60 border border-sky-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900" />
+          <input name="mo_v3_ntAddress" autocomplete="off" data-lpignore="true" id="ntAddress" placeholder="רחוב ומספר, עיר" class="w-full bg-sky-50/60 border border-sky-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900" />
         </div>
 
         <!-- Dynamic Quick Tags per Active Industry -->
@@ -1718,7 +1731,7 @@ NOTIFY pgrst, 'reload schema';
         <div id="ntDuplicateWarningBox" class="hidden bg-amber-50 border-2 border-amber-400 text-amber-950 rounded-xl p-3 space-y-1.5">
           <div class="flex items-center gap-1.5 text-xs font-extrabold text-amber-900">
             <span>⚠️</span>
-            <span id="ntDuplicateWarningTitle">שים לב: כבר קיימת קריאה פתוחה דומה במוסד זה!</span>
+            <span id="ntDuplicateWarningTitle">שים לב: כבר קיימת משימה פתוחה דומה ביעד זה!</span>
           </div>
           <div id="ntDuplicateWarningList" class="space-y-1 text-[11px]"></div>
         </div>
@@ -1748,7 +1761,7 @@ NOTIFY pgrst, 'reload schema';
 
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1"><span data-lbl="issueField">פירוט</span> *</label>
-          <input id="ntTitle" required oninput="debounceUi('ntDupCheck', checkNewTicketDuplicates, 180)" placeholder="הזן כותרת / פירוט..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold" />
+          <input name="mo_v3_ntTitle" autocomplete="off" data-lpignore="true" id="ntTitle" required oninput="debounceUi('ntDupCheck', checkNewTicketDuplicates, 180)" placeholder="הזן כותרת / פירוט..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold" />
         </div>
 
         <div>
@@ -1819,7 +1832,7 @@ NOTIFY pgrst, 'reload schema';
           <div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
             <button type="button" onclick="openTransferTicketModal(activeWorkTicketId)" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold px-2.5 py-1.5 rounded-lg shadow-xs transition" title="העבר ליעד אחר">🔄 העבר <span data-lbl="siteShort">יעד</span></button>
             <a id="wmWazeLink" href="#" target="_blank" class="bg-sky-700 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg">🧭 Waze</a>
-            <button id="wmEditAddressBtn" type="button" onclick="openAddressEditorForActiveTicket()" class="bg-white border border-sky-300 text-sky-900 text-xs font-bold px-2 py-1.5 rounded-lg" title="ערוך מוסד, כתובת ותיק מבנה">✏️</button>
+            <button id="wmEditAddressBtn" type="button" onclick="openAddressEditorForActiveTicket()" class="bg-white border border-sky-300 text-sky-900 text-xs font-bold px-2 py-1.5 rounded-lg" title="ערוך פרטים וכתובת">✏️</button>
           </div>
         </div>
 
@@ -1835,11 +1848,11 @@ NOTIFY pgrst, 'reload schema';
         <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 space-y-2">
           <div id="wmTitleReadonlyRow" class="flex items-start justify-between gap-2">
             <div id="wmTitle" class="font-bold text-sm text-slate-900"></div>
-            <button type="button" onclick="unlockAndFocusWorkTitle()" class="shrink-0 bg-white hover:bg-amber-50 text-slate-700 border border-slate-300 text-[11px] font-bold px-2 py-1 rounded-lg transition" title="הזן קוד מנהל לעריכת שם הקריאה">🔒 ✏️ ערוך שם</button>
+            <button type="button" onclick="unlockAndFocusWorkTitle()" class="shrink-0 bg-white hover:bg-amber-50 text-slate-700 border border-slate-300 text-[11px] font-bold px-2 py-1 rounded-lg transition" title="הזן קוד מנהל לעריכת הכותרת">🔒 ✏️ ערוך שם</button>
           </div>
           <div id="wmTitleEditSection" class="hidden space-y-1">
-            <label for="wmTitleInput" class="block text-xs font-extrabold text-teal-900">✏️ שם / מהות הקריאה:</label>
-            <input id="wmTitleInput" type="text" placeholder="הזן שם או מהות קריאה..." class="w-full bg-white border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-2 text-sm font-extrabold text-slate-900 outline-none shadow-xs" />
+            <label for="wmTitleInput" class="block text-xs font-extrabold text-teal-900">✏️ <span data-lbl="issueField">כותרת ופירוט</span>:</label>
+            <input name="mo_v3_wmTitleInput" autocomplete="off" data-lpignore="true" id="wmTitleInput" type="text" placeholder="הזן כותרת..." class="w-full bg-white border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-2 text-sm font-extrabold text-slate-900 outline-none shadow-xs" />
           </div>
           <div id="wmDesc" class="text-xs text-slate-600"></div>
         </div>
@@ -1857,8 +1870,8 @@ NOTIFY pgrst, 'reload schema';
 
         <!-- Closed By Box (Visible when status is טופלה) -->
         <div id="wmClosedByBox" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-1.5">
-          <label for="wmClosedByInput" class="block text-xs font-extrabold text-emerald-950">✅ מי סגר / ביצע את הקריאה? (נשמר ביומן הסגירה):</label>
-          <input id="wmClosedByInput" list="wmStaffDatalist" placeholder="שם איש הצוות שסגר..." class="w-full bg-white border border-emerald-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-emerald-600" />
+          <label for="wmClosedByInput" class="block text-xs font-extrabold text-emerald-950">✅ בוצע על ידי (נשמר ביומן):</label>
+          <input name="mo_v3_wmClosedByInput" autocomplete="off" data-lpignore="true" id="wmClosedByInput" list="wmStaffDatalist" placeholder="שם איש הצוות שסגר..." class="w-full bg-white border border-emerald-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-emerald-600" />
           <datalist id="wmStaffDatalist"></datalist>
         </div>
 
@@ -1867,7 +1880,7 @@ NOTIFY pgrst, 'reload schema';
           <label id="wmMissingPartLabel" class="block text-xs font-extrabold text-purple-950">📦 איזה פריט / חומר נדרש?</label>
           <div class="relative">
             <div class="flex gap-2">
-              <input id="wmMissingPartInput" autocomplete="off" oninput="onMissingPartTyping()" onfocus="onMissingPartTyping()" onkeydown="onMissingPartKeydown(event)" placeholder="🔍 הקלד פריט או הערה (משלים מהמאגר או מוסיף חדש)..." class="flex-1 bg-white border border-purple-300 focus:border-purple-600 rounded-xl px-3 py-2 text-xs font-bold outline-none" />
+              <input name="mo_v3_wmMissingPartInput" data-lpignore="true" id="wmMissingPartInput" autocomplete="off" oninput="onMissingPartTyping()" onfocus="onMissingPartTyping()" onkeydown="onMissingPartKeydown(event)" placeholder="🔍 הקלד פריט או הערה (משלים מהמאגר או מוסיף חדש)..." class="flex-1 bg-white border border-purple-300 focus:border-purple-600 rounded-xl px-3 py-2 text-xs font-bold outline-none" />
               <button type="button" onclick="addMissingPartMaterial()" class="bg-purple-700 hover:bg-purple-800 text-white text-xs font-extrabold px-3 py-2 rounded-xl shrink-0">+ הוסף</button>
             </div>
             <div id="wmMissingPartSuggestions" class="hidden mt-1.5 bg-white border-2 border-purple-200 rounded-xl shadow-lg max-h-44 overflow-y-auto p-1 space-y-1"></div>
@@ -1896,7 +1909,7 @@ NOTIFY pgrst, 'reload schema';
           <label class="block text-xs font-bold text-slate-700"><span data-lbl-items>ציוד ופריטים</span>:</label>
           <div class="relative">
             <div class="flex gap-2">
-              <input id="customMaterialInput" autocomplete="off" oninput="onCustomMaterialTyping()" onfocus="onCustomMaterialTyping()" onkeydown="onCustomMaterialKeydown(event)" placeholder="🔍 התחל להקליד שם חלק (משלים מהרשימה או מוסיף חדש למאגר)..." class="flex-1 bg-slate-50 border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-2 text-xs font-semibold outline-none" />
+              <input name="mo_v3_customMaterialInput" data-lpignore="true" id="customMaterialInput" autocomplete="off" oninput="onCustomMaterialTyping()" onfocus="onCustomMaterialTyping()" onkeydown="onCustomMaterialKeydown(event)" placeholder="🔍 התחל להקליד שם חלק (משלים מהרשימה או מוסיף חדש למאגר)..." class="flex-1 bg-slate-50 border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-2 text-xs font-semibold outline-none" />
               <button type="button" onclick="addCustomMaterial()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-3.5 py-2 rounded-xl shrink-0 transition">הוסף</button>
             </div>
             <div id="customMaterialSuggestions" class="hidden mt-1.5 bg-white border-2 border-teal-200 rounded-xl shadow-lg max-h-48 overflow-y-auto p-1 space-y-1"></div>
@@ -1906,7 +1919,7 @@ NOTIFY pgrst, 'reload schema';
             <button type="button" onclick="toggleWorkMaterialsCatalog()" class="w-full px-3 py-2 flex items-center justify-between gap-2 text-xs font-extrabold text-slate-700 hover:bg-slate-100 transition">
               <span class="flex items-center gap-1.5">
                 <span>📦</span>
-                <span>מאגר החלקים המלא</span>
+                <span>מאגר <span data-lbl-items>ציוד ופריטים</span></span>
                 <span id="materialCatalogCountBadge" class="text-[10px] bg-white border border-slate-200 text-slate-600 px-2 py-0.5 rounded-full">0</span>
               </span>
               <span id="materialCatalogArrow" class="text-teal-800 text-xs">◀</span>
@@ -2003,7 +2016,7 @@ NOTIFY pgrst, 'reload schema';
       <!-- Sub-Tabs -->
       <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl mt-3 text-[11px] sm:text-xs font-extrabold">
         <button type="button" onclick="switchWhatsAppHubTab('intake')" id="watab-intake" class="py-2 px-1.5 rounded-lg bg-emerald-600 text-white shadow-sm transition">
-          📥 קליטת תקלה
+          📥 קליטה מהודעה
         </button>
         <button type="button" onclick="switchWhatsAppHubTab('links')" id="watab-links" class="py-2 px-1.5 rounded-lg text-slate-600 hover:bg-white/70 transition">
           📲 קישור דיווח
@@ -2016,7 +2029,7 @@ NOTIFY pgrst, 'reload schema';
       <!-- PANEL 1: INTAKE FROM WHATSAPP MESSAGE -->
       <div id="wapanel-intake" class="mt-3.5 space-y-3">
         <div class="bg-emerald-50/80 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-950 leading-relaxed">
-          העתק הודעת תקלה שהמזכירה שלחה בווצאפ ולחץ על הכפתור למטה — המערכת תזהה אוטומטית את <b>האזור, היישוב, הגן, תחום התקלה והדחיפות</b> ותמקם אותה במקום הנכון.
+          העתק הודעה מווצאפ ולחץ על הכפתור למטה — המערכת תזהה אוטומטית את <b>האזור, היישוב, היעד, הקטגוריה והדחיפות</b> ותמקם אותה במקום הנכון.
         </div>
 
         <button type="button" onclick="pasteWhatsAppFromClipboard()" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm py-3 px-4 rounded-xl shadow-sm flex items-center justify-center gap-2 transition">
@@ -2026,7 +2039,7 @@ NOTIFY pgrst, 'reload schema';
 
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">או הדבק/הקלד כאן את תוכן ההודעה מווצאפ:</label>
-          <textarea id="waIncomingTextarea" rows="3" oninput="analyzeWhatsAppText()" placeholder="לדוגמה: לדוגמה: באתר מרכזי יש תקלה דחופה בברז הראשי / בקשה לשירות" class="w-full bg-slate-50 border border-slate-300 focus:border-emerald-600 rounded-xl p-3 text-xs font-semibold text-slate-900 outline-none"></textarea>
+          <textarea id="waIncomingTextarea" rows="3" oninput="analyzeWhatsAppText()" placeholder="הדבק כאן הודעת וואטסאפ לקליטה אוטומטית..." class="w-full bg-slate-50 border border-slate-300 focus:border-emerald-600 rounded-xl p-3 text-xs font-semibold text-slate-900 outline-none"></textarea>
           <p id="waClipboardHint" class="hidden text-[11px] font-bold text-amber-700 mt-1">הדפדפן חסם קריאה אוטומטית — לחץ לחיצה ארוכה בתיבה למעלה ובחר "הדבק" (Paste).</p>
         </div>
 
@@ -2059,14 +2072,14 @@ NOTIFY pgrst, 'reload schema';
               <span id="waPrevAssignee" class="font-extrabold text-slate-900">—</span>
             </div>
             <div class="bg-white p-2 rounded-xl border border-slate-200/80 col-span-2">
-              <span class="text-[10px] text-slate-400 block font-bold">📝 מהות התקלה שתוזן</span>
+              <span class="text-[10px] text-slate-400 block font-bold">📝 כותרת שתוזן</span>
               <span id="waPrevTitle" class="font-bold text-slate-800">—</span>
             </div>
           </div>
         </div>
 
         <div class="bg-amber-50 border border-amber-300 text-amber-950 rounded-xl px-3 py-2 text-[11px] font-bold leading-snug">
-          ⚠️ לפני שמירה ישירה לענן, ודא בכרטיס הזיהוי למעלה ששם המוסד, האזור והתקלה תקינים (מומלץ להשתמש ב״עריכה ואישור״ לבדיקה מלאה).
+          ⚠️ לפני שמירה ישירה לענן, ודא בכרטיס הזיהוי למעלה שכל הפרטים תקינים (מומלץ להשתמש ב״עריכה ואישור״).
         </div>
 
         <div class="flex flex-col sm:flex-row gap-2 pt-1">
@@ -2074,7 +2087,7 @@ NOTIFY pgrst, 'reload schema';
             ✅ שבץ במקום המתאים (עריכה ואישור)
           </button>
           <button type="button" onclick="quickSaveParsedWhatsAppDirect()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs py-3 px-3 rounded-xl shadow transition">
-            ⚡ שמור קריאה ישירות לענן
+            ⚡ שמור ישירות לענן
           </button>
         </div>
       </div>
@@ -2107,14 +2120,14 @@ NOTIFY pgrst, 'reload schema';
         </div>
 
         <div class="bg-amber-50/80 border border-amber-200 rounded-2xl p-3 space-y-2">
-          <h4 class="text-xs font-extrabold text-amber-950">🤖 קישור אוטומטי מלא למזכירה / MacroDroid באנדרואיד:</h4>
+          <h4 class="text-xs font-extrabold text-amber-950">🤖 קישור אוטומטי מלא (MacroDroid / מוקד):</h4>
           <p class="text-[11px] text-amber-900 leading-relaxed">
-            ניתן לשלוח למזכירה את הקישור הראשי לפתיחת קריאה, או להגדיר באנדרואיד (MacroDroid) פתיחה אוטומטית של הכתובת הבאה עם טקסט ההודעה מווצאפ:
+            ניתן לשלוח ללקוח או למוקד את הקישור הראשי לפתיחה ישירה, או לחבר אוטומציה (MacroDroid) עם הכתובת הבאה:
           </p>
           <div class="bg-white border border-amber-300 rounded-xl p-2 text-[10px] font-mono text-slate-700 break-all select-all" id="waAutomationTemplateBox" dir="ltr"></div>
           <div class="flex gap-2">
             <button type="button" onclick="sendSecretaryPortalWhatsApp()" class="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold py-2 px-3 rounded-xl transition">
-              💬 שלח קישור דיווח למזכירה
+              💬 שלח קישור פתיחה כללי
             </button>
             <button type="button" onclick="copyAutomationTemplate()" id="waCopyAutoBtn" class="bg-white border border-amber-300 text-amber-950 text-xs font-extrabold py-2 px-3 rounded-xl transition">
               📋 העתק תבנית
@@ -2149,10 +2162,10 @@ NOTIFY pgrst, 'reload schema';
             <span class="text-[10px] font-bold text-sky-700 bg-white border border-sky-200 px-2 py-0.5 rounded-full">הסתר / הצג</span>
           </summary>
           <ul class="mt-2 pt-2 border-t border-sky-200/80 space-y-1.5 text-[11px] leading-relaxed font-semibold text-slate-700 list-disc list-inside">
-            <li><b class="text-slate-900">דוח של מוסד אחד?</b> בחר קודם את <b>האזור והמוסד</b> בתיבות ברירת המחדל למטה — כדי שכל התקלות ישתייכו אוטומטית למוסד הנכון.</li>
-            <li><b class="text-slate-900">הדבקת רשימת תקלות:</b> רשום כל תקלה בשורה נפרדת וממוספרת (<code class="bg-white px-1 rounded border border-sky-200">1.</code>, <code class="bg-white px-1 rounded border border-sky-200">2.</code> או <code class="bg-white px-1 rounded border border-sky-200">-</code>). אם יש כמה מוסדות, כתוב את <b>שם המוסד בשורה נפרדת</b> מעל התקלות שלו.</li>
+            <li><b class="text-slate-900">רשימה ליעד אחד?</b> בחר קודם את <b>האזור והיעד</b> בתיבות ברירת המחדל למטה — כדי שכל הפריטים ישויכו אליו אוטומטית.</li>
+            <li><b class="text-slate-900">הדבקת רשימה:</b> רשום כל פריט בשורה נפרדת (<code class="bg-white px-1 rounded border border-sky-200">1.</code>, <code class="bg-white px-1 rounded border border-sky-200">2.</code> או <code class="bg-white px-1 rounded border border-sky-200">-</code>).</li>
             <li><b class="text-slate-900">צילום דוח או PDF:</b> צלם ישר, בתאורה טובה וללא צל — עמוד אחד בכל פעם. אם ה-PDF סרוק כתמונה ללא טקסט, העלה צילום מסך שלו כ"תמונה".</li>
-            <li><b class="text-slate-900">חובת בדיקה לפני אישור:</b> לאחר הסריקה יש לעבור על <b>כל הקריאות שנוצרו</b> (מוסד, תיאור התקלה, תחום ודחיפות) וגם לבדוק בלשונית <b>״🚫 סוננו״</b> שלא הושמטה תקלה אמיתית.</li>
+            <li><b class="text-slate-900">חובת בדיקה לפני אישור:</b> לאחר הקליטה יש לעבור על כל הפריטים שנוצרו ולוודא שיוך יעד, קטגוריה ודחיפות לפני אישור.</li>
           </ul>
         </details>
 
@@ -2172,7 +2185,7 @@ NOTIFY pgrst, 'reload schema';
               <select id="rsDefaultRegion" onchange="onRsDefaultRegionChange()" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900"></select>
             </div>
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">מוסד ברירת מחדל (אם לא רשום):</label>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1"><span data-lbl="siteShort">יעד</span> ברירת מחדל (אם לא רשום):</label>
               <select id="rsDefaultGarden" onchange="reanalyzeReportText()" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900"></select>
             </div>
           </div>
@@ -2222,10 +2235,10 @@ NOTIFY pgrst, 'reload schema';
           <div id="rsReviewAlertBanner" class="bg-amber-50 border-2 border-amber-400 rounded-2xl p-3 space-y-1.5 shadow-xs">
             <div class="flex items-center gap-2 text-xs sm:text-sm font-extrabold text-amber-950">
               <span class="text-base leading-none">⚠️</span>
-              <span>חובה לעבור על כל הקריאות ולוודא שכל הפרטים נכונים לפני אישור והעלאה!</span>
+              <span>חובה לעבור על כל הפריטים ולוודא שהפרטים נכונים לפני אישור והעלאה!</span>
             </div>
             <p class="text-[11px] font-semibold text-amber-900 leading-relaxed">
-              זיהוי אוטומטי עלול לטעות בשם המוסד, בפיצול השורות או בדחיפות. בדוק בכל קריאה את <b>שם המוסד, תיאור התקלה, התחום והדחיפות</b>, והצץ גם בלשונית <b>״🚫 סוננו״</b> לוודא שתקלה אמיתית לא הושמטה.
+              זיהוי אוטומטי עלול לטעות בשם היעד או בפיצול השורות. בדוק בכל שורה את <b>היעד, הפירוט, הקטגוריה והדחיפות</b> לפני האישור.
             </p>
             <div id="rsMissingGardenAlert" class="hidden bg-rose-600 text-white text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl"></div>
           </div>
@@ -2251,7 +2264,7 @@ NOTIFY pgrst, 'reload schema';
           <label id="rsReviewConfirmBox" class="flex items-start gap-2.5 bg-amber-50 border-2 border-amber-400 rounded-xl p-3 cursor-pointer select-none transition">
             <input id="rsReviewConfirmCheckbox" type="checkbox" onchange="onRsReviewConfirmChange()" class="mt-0.5 w-5 h-5 accent-teal-700 shrink-0 cursor-pointer" />
             <span class="text-xs font-extrabold text-amber-950 leading-snug">
-              עברתי על כל הקריאות המסומנות למעלה ובדקתי שכל הפרטים (מוסד, מהות התקלה, תחום ודחיפות) נכונים לפני ההעלאה לאפליקציה.
+              עברתי על כל הפריטים המסומנים למעלה ובדקתי שכל הפרטים נכונים לפני ההעלאה לאפליקציה.
             </span>
           </label>
 
@@ -2319,8 +2332,8 @@ NOTIFY pgrst, 'reload schema';
         <div class="flex items-center gap-2">
           <span class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-800 flex items-center justify-center text-lg">🔄</span>
           <div>
-            <h3 class="text-base sm:text-lg font-extrabold text-slate-900">העברת קריאה למוסד אחר</h3>
-            <p class="text-[11px] text-slate-500">בחר את המוסד הנכון שאליו יש לשייך את הקריאה</p>
+            <h3 class="text-base sm:text-lg font-extrabold text-slate-900">העברה ל<span data-lbl="siteShort">יעד</span> אחר</h3>
+            <p class="text-[11px] text-slate-500">בחר את ה<span data-lbl="siteShort">יעד</span> הנכון לשיוך</p>
           </div>
         </div>
         <button type="button" onclick="closeTransferTicketModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center">✕</button>
@@ -2330,7 +2343,7 @@ NOTIFY pgrst, 'reload schema';
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span id="ttTicketId" class="text-[11px] font-extrabold text-teal-700 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-md"></span>
-            <span class="text-[11px] font-bold text-slate-500">מוסד נוכחי:</span>
+            <span class="text-[11px] font-bold text-slate-500"><span data-lbl="siteShort">יעד</span> נוכחי:</span>
             <span id="ttCurrentGarden" class="text-xs font-extrabold text-slate-900"></span>
           </div>
           <div id="ttTicketTitle" class="text-sm font-extrabold text-slate-800"></div>
@@ -2342,14 +2355,14 @@ NOTIFY pgrst, 'reload schema';
             <select id="ttRegionFilter" onchange="renderTransferGardensList()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none"></select>
           </div>
           <div>
-            <label class="block text-[11px] font-bold text-slate-600 mb-1">חיפוש מוסד / כתובת:</label>
-            <input id="ttSearchInput" oninput="debounceUi('ttSearch', renderTransferGardensList)" placeholder="🔍 הקלד שם מוסד, רחוב או יישוב..." class="w-full bg-slate-50 border border-slate-300 focus:border-indigo-600 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">חיפוש <span data-lbl="siteShort">יעד</span> / כתובת:</label>
+            <input name="mo_v3_ttSearchInput" autocomplete="off" data-lpignore="true" id="ttSearchInput" oninput="debounceUi('ttSearch', renderTransferGardensList)" placeholder="🔍 הקלד שם, רחוב או יישוב..." class="w-full bg-slate-50 border border-slate-300 focus:border-indigo-600 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
           </div>
         </div>
 
         <div>
           <div class="flex items-center justify-between mb-1.5">
-            <span class="text-xs font-extrabold text-slate-700">בחר מוסד יעד:</span>
+            <span class="text-xs font-extrabold text-slate-700">בחר <span data-lbl="site">יעד</span>:</span>
             <span id="ttMatchCount" class="text-[11px] font-bold text-slate-500"></span>
           </div>
           <div id="ttGardensList" class="space-y-1.5 max-h-60 overflow-y-auto pr-0.5"></div>
@@ -2363,7 +2376,7 @@ NOTIFY pgrst, 'reload schema';
 
       <div class="flex gap-2 pt-3 mt-3 border-t border-slate-100 shrink-0">
         <button type="button" id="ttConfirmBtn" onclick="confirmTransferTicketInstitution()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs sm:text-sm py-3 rounded-xl shadow transition">
-          🔄 העבר קריאה למוסד שנבחר
+          🔄 העבר לנבחר
         </button>
         <button type="button" onclick="closeTransferTicketModal()" class="px-4 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs sm:text-sm">ביטול</button>
       </div>
@@ -2378,10 +2391,10 @@ NOTIFY pgrst, 'reload schema';
           <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-lg">💬</span>
           <div>
             <div class="flex items-center gap-2 flex-wrap">
-              <h3 class="text-base sm:text-lg font-extrabold text-slate-900">דיווח סטטוס קריאות לוואטסאפ</h3>
+              <h3 class="text-base sm:text-lg font-extrabold text-slate-900">דיווח סטטוס <span data-lbl-tasks>משימות</span> לוואטסאפ</h3>
               <span id="wmrSelectedCountBadge" class="text-[11px] font-extrabold bg-emerald-100 text-emerald-900 border border-emerald-300 px-2 py-0.5 rounded-full">0 נבחרו</span>
             </div>
-            <p class="text-[11px] text-slate-500">סמן תקלה אחת או כמה תקלות ביחד ושלח בהודעת וואטסאפ אחת מרוכזת</p>
+            <p class="text-[11px] text-slate-500">סמן פריט אחד או כמה ביחד ושלח בהודעת וואטסאפ אחת מרוכזת</p>
           </div>
         </div>
         <button type="button" onclick="closeMultiWhatsAppReportModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center">✕</button>
@@ -2396,7 +2409,7 @@ NOTIFY pgrst, 'reload schema';
               <select id="wmrRegionFilter" onchange="onWmrRegionChange()" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none"></select>
             </div>
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">מוסד:</label>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1"><span data-lbl="siteShort">יעד</span>:</label>
               <select id="wmrGardenFilter" onchange="renderMultiWhatsAppTicketsList()" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none"></select>
             </div>
             <div>
@@ -2411,7 +2424,7 @@ NOTIFY pgrst, 'reload schema';
               </select>
             </div>
           </div>
-          <input id="wmrSearchInput" oninput="debounceUi('wmrSearch', renderMultiWhatsAppTicketsList)" placeholder="🔍 חיפוש מהיר לפי תקלה, שם מוסד, כתובת או מזהה..." class="w-full bg-white border border-slate-300 focus:border-emerald-600 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
+          <input name="mo_v3_wmrSearchInput" autocomplete="off" data-lpignore="true" id="wmrSearchInput" oninput="debounceUi('wmrSearch', renderMultiWhatsAppTicketsList)" placeholder="🔍 חיפוש מהיר לפי כותרת, יעד, כתובת או מזהה..." class="w-full bg-white border border-slate-300 focus:border-emerald-600 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
           <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
             <div class="flex flex-wrap items-center gap-1.5">
               <button type="button" onclick="selectAllFilteredMultiWa()" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg transition">☑️ בחר הכל</button>
@@ -2431,7 +2444,7 @@ NOTIFY pgrst, 'reload schema';
             <label for="wmrMessagePreview" class="text-xs font-extrabold text-emerald-950">📝 תצוגה מקדימה של הודעת הוואטסאפ (ניתן לערוך לפני שליחה):</label>
             <button type="button" onclick="refreshMultiWaMessagePreview(true)" class="text-[11px] font-bold text-emerald-800 hover:underline">🔄 רענן נוסח</button>
           </div>
-          <textarea id="wmrMessagePreview" rows="5" oninput="wmrUserEditedPreview = true" placeholder="סמן לפחות תקלה אחת מהרשימה למעלה..." class="w-full bg-white border border-emerald-300 focus:border-emerald-600 rounded-xl p-2.5 text-xs font-medium text-slate-900 leading-relaxed outline-none"></textarea>
+          <textarea id="wmrMessagePreview" rows="5" oninput="wmrUserEditedPreview = true" placeholder="סמן לפחות פריט אחד מהרשימה למעלה..." class="w-full bg-white border border-emerald-300 focus:border-emerald-600 rounded-xl p-2.5 text-xs font-medium text-slate-900 leading-relaxed outline-none"></textarea>
         </div>
       </div>
 
@@ -2472,7 +2485,7 @@ NOTIFY pgrst, 'reload schema';
           <div class="flex items-center gap-2">
             <span id="menuRoleIcon" class="text-xl">🛠️</span>
             <div>
-              <div id="menuRoleTitle" class="text-xs font-extrabold text-slate-900">איש שטח</div>
+              <div id="menuRoleTitle" class="text-xs font-extrabold text-slate-900"><span data-lbl-worker>איש צוות</span></div>
               <div id="menuRoleSub" class="text-[11px] text-slate-500">מצב גישה פעיל</div>
             </div>
           </div>
@@ -2496,7 +2509,7 @@ NOTIFY pgrst, 'reload schema';
 
         <!-- Pinned Institutions Shortcut (Building Manager) -->
         <button type="button" id="menuMyInstitutionsBtn" onclick="closeAppMenuModal(); openMyInstitutionsModal();" class="hidden w-full bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-950 rounded-xl px-3 py-2.5 flex items-center justify-between text-xs font-extrabold transition">
-          <span class="flex items-center gap-2"><span>⭐</span><span>המוסדות המוצמדים שלי (פתיחה ישירה)</span></span>
+          <span class="flex items-center gap-2"><span>⭐</span><span>ה<span data-lbl-sites>יעדים</span> המוצמדים שלי (פתיחה ישירה)</span></span>
           <span id="menuMyInstitutionsBadge" class="bg-sky-700 text-white text-[11px] px-2 py-0.5 rounded-full">0</span>
         </button>
       </div>
@@ -2531,7 +2544,7 @@ NOTIFY pgrst, 'reload schema';
           </button>
 
           <button type="button" id="menuLoadArchiveBtn" onclick="loadArchiveFromMenu()" class="w-full bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-800 rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs font-extrabold transition">
-            <span class="flex items-center gap-2"><span class="text-base">📦</span><span id="menuArchiveLabel">טען ארכיון קריאות סגורות</span></span>
+            <span class="flex items-center gap-2"><span class="text-base">📦</span><span id="menuArchiveLabel">טען ארכיון שהושלם</span></span>
             <span id="menuArchiveBadge" class="bg-slate-200 text-slate-700 text-[11px] px-2 py-0.5 rounded-full">0</span>
           </button>
         </div>
@@ -2539,7 +2552,7 @@ NOTIFY pgrst, 'reload schema';
 
       <!-- Manager Tools (Visible only to Area Managers) -->
       <div id="menuManagerSection" class="hidden space-y-1.5 pt-2 border-t border-slate-100">
-        <div class="text-[11px] font-extrabold text-amber-700 px-1">ניהול מערכת (מנהל אזור)</div>
+        <div class="text-[11px] font-extrabold text-amber-700 px-1">ניהול מערכת (<span data-lbl-manager>מנהל</span>)</div>
         <div class="grid grid-cols-1 gap-2">
           <button type="button" onclick="closeAppMenuModal(); TenantEngine.openBrandingModal();" class="w-full bg-gradient-to-l from-teal-50 to-emerald-50 hover:from-teal-100 hover:to-emerald-100 border-2 border-teal-300 text-teal-950 rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs font-extrabold transition">
             <span class="flex items-center gap-2"><span class="text-base">🎨</span><span>מיתוג חברה, לוגו, תחום וקוד הזמנה לצוות</span></span>
@@ -2638,8 +2651,8 @@ NOTIFY pgrst, 'reload schema';
         <div id="truckLoadProgressCard" class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <div>
-              <div class="text-xs font-extrabold text-slate-900">📦 מוכנות רכב ליציאה לסבב</div>
-              <div id="truckLoadSummaryText" class="text-[11px] text-slate-600 font-semibold">מחושב אוטומטית מהתחנות שבסבב</div>
+              <div class="text-xs font-extrabold text-slate-900">📦 מוכנות <span data-lbl="vehicle">רכב</span> ליציאה</div>
+              <div id="truckLoadSummaryText" class="text-[11px] text-slate-600 font-semibold">מחושב אוטומטית מהתחנות שבמסלול</div>
             </div>
             <span id="truckLoadCounterBadge" class="text-xs font-extrabold bg-teal-100 text-teal-900 border border-teal-300 px-2.5 py-1 rounded-full">0 / 0</span>
           </div>
@@ -2661,8 +2674,8 @@ NOTIFY pgrst, 'reload schema';
         </div>
 
         <!-- Add Custom Manual Item to Truck Load -->
-        <form onsubmit="addManualTruckLoadItem(event)" class="bg-white border border-slate-200 rounded-xl p-2 flex items-center gap-2">
-          <input id="truckManualItemInput" placeholder="+ הוסף פריט אישי להעמסה (למשל: סולם, רתכת, מברגה...)" class="flex-1 min-w-0 bg-slate-50 border border-slate-200 focus:border-teal-600 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
+        <form autocomplete="off" onsubmit="addManualTruckLoadItem(event)" class="bg-white border border-slate-200 rounded-xl p-2 flex items-center gap-2">
+          <input name="mo_v3_truckManualItemInput" autocomplete="off" data-lpignore="true" id="truckManualItemInput" placeholder="+ הוסף פריט אישי להעמסה..." class="flex-1 min-w-0 bg-slate-50 border border-slate-200 focus:border-teal-600 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
           <button type="submit" class="shrink-0 bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold px-3 py-2 rounded-lg transition">+ הוסף</button>
         </form>
 
@@ -2674,14 +2687,14 @@ NOTIFY pgrst, 'reload schema';
       <div id="drpanel-dict" class="hidden mt-3 space-y-3 overflow-y-auto flex-1 pr-0.5">
         <div class="bg-amber-50/90 border border-amber-200 rounded-2xl p-3 text-xs text-amber-950 leading-relaxed space-y-1">
           <div class="font-extrabold text-amber-900">🧠 איך המילון החכם עובד?</div>
-          <p class="text-[11px] font-semibold">לכל סוג תקלה מוגדרות מילות מפתח ורשימת חומרים מומלצים להעמסה. כשיש קריאה פתוחה בסבב עם אחת המילים, החומרים שלה נכנסים אוטומטית לצ׳ק-ליסט ההעמסה ומסתנכרנים בענן לכל המכשירים.</p>
+          <p class="text-[11px] font-semibold">לכל סוג משימה מוגדרות מילות מפתח ורשימת ציוד מומלץ להעמסה. כשיש משימה פתוחה במסלול עם אחת המילים, הציוד שלה נכנס אוטומטית לצ׳ק-ליסט ההעמסה ומסתנכרן בענן.</p>
         </div>
 
         <!-- Add New Rule Form -->
         <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2">
           <div class="text-xs font-extrabold text-slate-900">+ הוספת כלל חדש למילון החומרים:</div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <input id="mdNewLabelInput" placeholder="שם הכלל (למשל: שער חשמלי / אינטרקום)" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
+            <input name="mo_v3_mdNewLabelInput" autocomplete="off" data-lpignore="true" id="mdNewLabelInput" placeholder="שם הכלל..." class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
             <select id="mdNewCatSelect" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none">
               <option value="אינסטלציה">💧 אינסטלציה</option>
               <option value="חשמל">💡 חשמל</option>
@@ -2692,15 +2705,15 @@ NOTIFY pgrst, 'reload schema';
               <option value="כללי">📦 כללי</option>
             </select>
           </div>
-          <input id="mdNewKeywordsInput" placeholder="מילות מפתח מופרדות בפסיק (למשל: אינטרקום, קודן, לחצן פתיחה)" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 outline-none" />
+          <input name="mo_v3_mdNewKeywordsInput" autocomplete="off" data-lpignore="true" id="mdNewKeywordsInput" placeholder="מילות מפתח מופרדות בפסיק..." class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 outline-none" />
           <div class="flex gap-2">
-            <input id="mdNewMaterialsInput" placeholder="חומרים להעמסה מופרדים בפסיק (למשל: ספק כוח 12V, כבל 4 גידים, איזולירבנד)" class="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 outline-none" />
+            <input name="mo_v3_mdNewMaterialsInput" autocomplete="off" data-lpignore="true" id="mdNewMaterialsInput" placeholder="פריטים להעמסה מופרדים בפסיק..." class="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 outline-none" />
             <button type="button" onclick="addMaterialDictRule()" class="shrink-0 bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold px-3.5 py-2 rounded-xl shadow-xs transition">+ הוסף כלל</button>
           </div>
         </div>
 
         <div class="flex items-center justify-between gap-2">
-          <input id="mdSearchInput" oninput="debounceUi('mdSearch', renderMaterialsDictionaryTab)" placeholder="🔍 חפש כלל או חומר במילון..." class="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 outline-none" />
+          <input name="mo_v3_mdSearchInput" autocomplete="off" data-lpignore="true" id="mdSearchInput" oninput="debounceUi('mdSearch', renderMaterialsDictionaryTab)" placeholder="🔍 חפש כלל או חומר במילון..." class="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 outline-none" />
           <button type="button" onclick="resetMaterialsDictionaryToDefault()" class="shrink-0 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition">↺ ברירת מחדל</button>
         </div>
 
@@ -2708,7 +2721,7 @@ NOTIFY pgrst, 'reload schema';
       </div>
 
       <div class="flex items-center gap-2 pt-3 mt-3 border-t border-slate-100 shrink-0">
-        <button type="button" id="dailyRouteClearBtn" onclick="clearDailyRoute()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold px-3.5 py-2.5 rounded-xl transition">🗑️ נקה סבב</button>
+        <button type="button" id="dailyRouteClearBtn" onclick="clearDailyRoute()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold px-3.5 py-2.5 rounded-xl transition">🗑️ נקה מסלול</button>
         <button type="button" onclick="closeDailyRouteModal()" class="flex-1 bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs py-2.5 rounded-xl transition">סגור</button>
       </div>
     </div>
@@ -2755,8 +2768,8 @@ NOTIFY pgrst, 'reload schema';
         <div class="flex items-center gap-2.5">
           <span class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl">⭐</span>
           <div>
-            <h3 class="text-base sm:text-lg font-extrabold text-slate-900">הצמדת המוסד שלי</h3>
-            <p class="text-[11px] text-slate-500">בחרי מוסד אחד או יותר — האפליקציה תיפתח עליהם ישירות בכל כניסה</p>
+            <h3 class="text-base sm:text-lg font-extrabold text-slate-900">הצמדת ה<span data-lbl="siteShort">יעד</span> שלי</h3>
+            <p class="text-[11px] text-slate-500">בחר <span data-lbl="siteShort">יעד</span> אחד או יותר — האפליקציה תיפתח עליהם ישירות בכל כניסה</p>
           </div>
         </div>
         <button type="button" onclick="closeMyInstitutionsModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center">✕</button>
@@ -2776,13 +2789,13 @@ NOTIFY pgrst, 'reload schema';
             <select id="miRegionFilter" onchange="renderMyInstitutionsModalList()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none"></select>
           </div>
           <div>
-            <label class="block text-[11px] font-bold text-slate-600 mb-1">חיפוש שם מוסד / כתובת / יישוב:</label>
-            <input id="miSearchInput" oninput="debounceUi('miSearch', renderMyInstitutionsModalList, 100)" placeholder="🔍 הקלידי חלק משם המוסד או הרחוב..." class="w-full bg-slate-50 border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">חיפוש שם / כתובת / יישוב:</label>
+            <input name="mo_v3_miSearchInput" autocomplete="off" data-lpignore="true" id="miSearchInput" oninput="debounceUi('miSearch', renderMyInstitutionsModalList, 100)" placeholder="🔍 הקלד חלק משם היעד או הרחוב..." class="w-full bg-slate-50 border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
           </div>
         </div>
 
         <div class="flex items-center justify-between px-0.5">
-          <span class="text-xs font-extrabold text-slate-700">לחצי על מוסד להצמדה / הסרה:</span>
+          <span class="text-xs font-extrabold text-slate-700">לחץ להצמדה / הסרה:</span>
           <span id="miMatchCount" class="text-[11px] font-bold text-slate-500"></span>
         </div>
 
@@ -2802,14 +2815,14 @@ NOTIFY pgrst, 'reload schema';
         <div class="flex items-center gap-2.5">
           <span class="w-10 h-10 rounded-xl bg-sky-100 text-sky-800 flex items-center justify-center text-xl">💬</span>
           <div>
-            <h3 class="text-base sm:text-lg font-extrabold text-slate-900">הוספת עדכון או תמונה לקריאה</h3>
-            <p class="text-[11px] text-slate-500">העדכון יופיע מיד לצוות השטח בתוך אותה קריאה (ללא פתיחת קריאה כפולה)</p>
+            <h3 class="text-base sm:text-lg font-extrabold text-slate-900">הוספת עדכון או תמונה</h3>
+            <p class="text-[11px] text-slate-500">העדכון יופיע מיד לצוות בתוך אותה משימה</p>
           </div>
         </div>
         <button type="button" onclick="closeTeacherTicketUpdateModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center">✕</button>
       </div>
 
-      <form onsubmit="submitTeacherTicketUpdate(event)" class="mt-3 space-y-3 overflow-y-auto flex-1 pr-0.5">
+      <form autocomplete="off" onsubmit="submitTeacherTicketUpdate(event)" class="mt-3 space-y-3 overflow-y-auto flex-1 pr-0.5">
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-0.5">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span id="ttuTicketId" class="text-[11px] font-extrabold text-teal-700 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-md"></span>
@@ -2826,7 +2839,7 @@ NOTIFY pgrst, 'reload schema';
 
         <div>
           <label for="ttuNoteInput" class="block text-xs font-bold text-slate-700 mb-1">הערה או פרטים נוספים לצוות:</label>
-          <textarea id="ttuNoteInput" rows="3" placeholder="למשל: הוספתי תמונה מקרוב של הברז, המפתח אצל המזכירה..." class="w-full bg-slate-50 border border-slate-300 focus:border-sky-600 rounded-xl p-3 text-xs sm:text-sm font-semibold text-slate-900 outline-none"></textarea>
+          <textarea id="ttuNoteInput" rows="3" placeholder="הזן הערה או פרטים נוספים לצוות..." class="w-full bg-slate-50 border border-slate-300 focus:border-sky-600 rounded-xl p-3 text-xs sm:text-sm font-semibold text-slate-900 outline-none"></textarea>
         </div>
 
         <!-- Optional Additional Photos (Up to 3) -->
@@ -2856,7 +2869,7 @@ NOTIFY pgrst, 'reload schema';
         </div>
 
         <div class="flex gap-2 pt-2 border-t border-slate-100">
-          <button type="submit" class="flex-1 bg-sky-700 hover:bg-sky-800 active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm py-3 rounded-xl shadow transition">📤 שלח עדכון לקריאה</button>
+          <button type="submit" class="flex-1 bg-sky-700 hover:bg-sky-800 active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm py-3 rounded-xl shadow transition">📤 שלח עדכון</button>
           <button type="button" onclick="closeTeacherTicketUpdateModal()" class="px-4 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs sm:text-sm">ביטול</button>
         </div>
       </form>
@@ -2885,7 +2898,7 @@ NOTIFY pgrst, 'reload schema';
         <div id="ccMultiPickerBox" class="hidden bg-teal-50/80 border border-teal-300 rounded-2xl p-2.5 space-y-2">
           <button type="button" onclick="toggleCcPickerBox()" class="w-full flex items-center justify-between gap-2 text-right">
             <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="text-xs font-extrabold text-teal-950">📋 בחירת קריאות מהמוסד לכרטיס</span>
+              <span class="text-xs font-extrabold text-teal-950">📋 בחירת <span data-lbl-tasks>משימות</span> לכרטיס</span>
               <span id="ccPickerSummaryBadge" class="text-[11px] font-extrabold bg-teal-700 text-white px-2 py-0.5 rounded-full">1 מתוך 1</span>
             </div>
             <span id="ccPickerArrow" class="text-xs font-extrabold text-teal-800 shrink-0">בחר עוד ◀</span>
@@ -2895,10 +2908,10 @@ NOTIFY pgrst, 'reload schema';
             <div class="flex flex-wrap items-center gap-1.5">
               <button type="button" id="ccSelectDoneBtn" onclick="selectCcPickerPreset('done')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold px-2.5 py-1 rounded-lg transition">✅ רק שהושלמו</button>
               <button type="button" onclick="selectCcPickerPreset('all')" class="bg-white hover:bg-teal-100 text-teal-900 border border-teal-300 text-[11px] font-extrabold px-2.5 py-1 rounded-lg transition">☑️ בחר הכל</button>
-              <button type="button" onclick="selectCcPickerPreset('primary')" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[11px] font-bold px-2.5 py-1 rounded-lg transition">1️⃣ רק קריאה אחת</button>
+              <button type="button" onclick="selectCcPickerPreset('primary')" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[11px] font-bold px-2.5 py-1 rounded-lg transition">1️⃣ פריט אחד</button>
               <button type="button" onclick="selectCcPickerPreset('none')" class="bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold px-2.5 py-1 rounded-lg transition">☐ נקה הכל</button>
             </div>
-            <input id="ccPickerSearchInput" oninput="debounceUi('ccPickerSearch', renderCcMultiPicker, 100)" placeholder="🔍 סנן קריאות במוסד לפי כותרת, סטטוס או מזהה..." class="w-full bg-white border border-teal-200 focus:border-teal-600 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
+            <input name="mo_v3_ccPickerSearchInput" autocomplete="off" data-lpignore="true" id="ccPickerSearchInput" oninput="debounceUi('ccPickerSearch', renderCcMultiPicker, 100)" placeholder="🔍 סנן לפי כותרת, סטטוס או מזהה..." class="w-full bg-white border border-teal-200 focus:border-teal-600 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
             <div id="ccPickerTicketsList" class="space-y-1.5 max-h-48 overflow-y-auto pr-0.5"></div>
           </div>
         </div>
@@ -2907,7 +2920,7 @@ NOTIFY pgrst, 'reload schema';
         <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2">
           <div>
             <label for="ccCustomSummaryInput" class="block text-[11px] font-bold text-slate-600 mb-1">סיכום ביצוע שיופיע בכרטיס (ניתן לדייק לפני שליחה):</label>
-            <input id="ccCustomSummaryInput" oninput="debounceUi('ccRedraw', renderCompletionCardPreview, 220)" placeholder="למשל: הוחלף ברז ניל ונבדקה תקינות — אין נזילה" class="w-full bg-white border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
+            <input name="mo_v3_ccCustomSummaryInput" autocomplete="off" data-lpignore="true" id="ccCustomSummaryInput" oninput="debounceUi('ccRedraw', renderCompletionCardPreview, 220)" placeholder="סיכום ביצוע שיופיע בכרטיס..." class="w-full bg-white border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
           </div>
           <div class="flex flex-wrap items-center gap-3 text-xs font-bold text-slate-700 pt-0.5">
             <label class="flex items-center gap-1.5 cursor-pointer">
@@ -2943,7 +2956,7 @@ NOTIFY pgrst, 'reload schema';
         </button>
         <div class="flex gap-2">
           <button type="button" id="ccDirectWaBtn" onclick="sendCompletionCardWhatsAppText()" class="flex-1 sm:flex-initial bg-teal-700 hover:bg-teal-800 text-white font-extrabold text-xs py-3 px-3.5 rounded-xl shadow-xs transition">
-            💬 וואטסאפ לאחראית
+            💬 שלח בוואטסאפ
           </button>
           <button type="button" onclick="downloadCompletionCardPng()" class="bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs py-3 px-3.5 rounded-xl transition">
             📥 הורד
@@ -2962,9 +2975,9 @@ NOTIFY pgrst, 'reload schema';
           <div>
             <div class="flex items-center gap-2 flex-wrap">
               <h3 class="text-base sm:text-lg font-extrabold text-slate-900">גיבוי, שחזור ומכונת זמן</h3>
-              <span id="brCurrentCount" class="text-[11px] font-extrabold bg-teal-100 text-teal-900 border border-teal-300 px-2 py-0.5 rounded-full">0 מוסדות</span>
+              <span id="brCurrentCount" class="text-[11px] font-extrabold bg-teal-100 text-teal-900 border border-teal-300 px-2 py-0.5 rounded-full">0</span>
             </div>
-            <p class="text-[11px] text-slate-500">גיבוי ושחזור מלא (מוסדות + כל הקריאות) • סל מחזור לקריאות שנמחקו • מכונת זמן בענן</p>
+            <p class="text-[11px] text-slate-500">גיבוי ושחזור מלא JSON • סל מחזור למחיקות • מכונת זמן בענן</p>
           </div>
         </div>
         <button type="button" onclick="closeBackupRestoreModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center">✕</button>
@@ -2974,16 +2987,16 @@ NOTIFY pgrst, 'reload schema';
         <!-- SECTION 1: CODE FILE VAULT (org-backup.json) -->
         <div class="bg-indigo-50/90 border-2 border-indigo-200 rounded-2xl p-3.5 space-y-2.5">
           <div class="flex items-center justify-between gap-2 flex-wrap">
-            <div class="text-xs sm:text-sm font-extrabold text-indigo-950">📁 כספת מוסדות בקוד (org-backup.json)</div>
+            <div class="text-xs sm:text-sm font-extrabold text-indigo-950">📁 גיבוי ושחזור מקובץ</div>
             <span class="text-[10px] font-extrabold bg-indigo-700 text-white px-2 py-0.5 rounded-full">נשמר ב-GitHub</span>
           </div>
           <p id="brSeedFileInfo" class="text-[11px] font-semibold text-indigo-950/90 leading-relaxed"></p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <button type="button" onclick="downloadInstitutionsDataJsFile()" class="bg-indigo-700 hover:bg-indigo-800 active:scale-[0.99] text-white text-xs font-extrabold py-2.5 px-3 rounded-xl shadow-sm transition">
-              💾 הורד קובץ מוסדות לקוד (org-backup.json)
+              💾 הורד קובץ <span data-lbl-sites>יעדים</span>
             </button>
             <button type="button" onclick="downloadFullJsonBackup()" class="bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white text-xs font-extrabold py-2.5 px-3 rounded-xl shadow-sm transition">
-              📦 הורד גיבוי מלא (מוסדות + כל הקריאות JSON)
+              📦 הורד גיבוי מלא (JSON)
             </button>
           </div>
           <div class="flex flex-wrap gap-1.5 pt-1 border-t border-indigo-200/70">
@@ -3017,15 +3030,15 @@ NOTIFY pgrst, 'reload schema';
         <div class="bg-rose-50/75 border-2 border-rose-200 rounded-2xl p-3.5 space-y-2.5">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="text-xs sm:text-sm font-extrabold text-rose-950">🗑️ סל מחזור לקריאות שנמחקו</span>
+              <span class="text-xs sm:text-sm font-extrabold text-rose-950">🗑️ סל מחזור למחיקות</span>
               <span id="brTrashCountBadge" class="text-[10px] font-extrabold bg-rose-600 text-white px-2 py-0.5 rounded-full">0 בסל</span>
             </div>
             <button type="button" id="brRestoreAllTrashBtn" onclick="restoreAllDeletedTicketsFromTrash()" class="hidden bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl shadow-xs transition">
-              ♻️ שחזר את כל הקריאות
+              ♻️ שחזר הכל
             </button>
           </div>
           <p class="text-[11px] font-semibold text-rose-950/85 leading-relaxed">
-            כל קריאה שנמחקת נשמרת כאן אוטומטית (עד 50 קריאות אחרונות בענן ובמכשיר) וניתנת לשחזור מלא בלחיצת כפתור — גם אחרי שעברו 5 שניות.
+            כל משימה שנמחקת נשמרת כאן אוטומטית (עד 50 אחרונות בענן ובמכשיר) וניתנת לשחזור מלא בלחיצת כפתור — גם אחרי שעברו 5 שניות.
           </p>
           <div id="brDeletedTicketsTrashList" class="space-y-2 max-h-60 overflow-y-auto pr-0.5"></div>
         </div>
@@ -3034,7 +3047,7 @@ NOTIFY pgrst, 'reload schema';
         <div class="bg-teal-50/80 border border-teal-200 rounded-2xl p-3 space-y-2">
           <div class="text-xs font-extrabold text-teal-950">📸 יצירת נקודת שחזור נעוצה עכשיו (נשמרת גם בענן):</div>
           <div class="flex gap-2">
-            <input id="brManualCheckpointNote" placeholder="תיאור קצר (למשל: אחרי השלמת 102 מוסדות)..." class="flex-1 bg-white border border-teal-300 focus:border-teal-600 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
+            <input name="mo_v3_brManualCheckpointNote" autocomplete="off" data-lpignore="true" id="brManualCheckpointNote" placeholder="תיאור קצר לנקודת השחזור..." class="flex-1 bg-white border border-teal-300 focus:border-teal-600 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
             <button type="button" onclick="createManualBackupCheckpoint()" class="shrink-0 bg-teal-700 hover:bg-teal-800 active:scale-95 text-white text-xs font-extrabold px-3.5 py-2 rounded-xl shadow-xs transition">
               📌 נעל גיבוי
             </button>
@@ -3048,7 +3061,7 @@ NOTIFY pgrst, 'reload schema';
             <span class="text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">🏆 השיא שמור תמיד</span>
           </div>
           <p class="text-[11px] text-slate-500 px-1 leading-relaxed">
-            כל שינוי ברשימת המוסדות שומר אוטומטית נקודת חזרה לאחור (עד 20 גרסאות בענן ובמכשיר). שינויים בקריאות שוטפות <b>לא דורסים</b> את נקודות השחזור האלה, והנקודה עם מספר המוסדות הגבוה ביותר נשמרת מוגנת תמיד.
+            כל שינוי ברשימת היעדים שומר אוטומטית נקודת חזרה לאחור (עד 20 גרסאות בענן ובמכשיר). הנקודה עם המספר הגבוה ביותר נשמרת מוגנת תמיד.
           </p>
           <div id="brHistoryTimelineList" class="space-y-2"></div>
         </div>
@@ -3078,10 +3091,10 @@ NOTIFY pgrst, 'reload schema';
         הזן קוד גישה כדי לנהל ולעדכן את הלו״ז לימים הקרובים
       </div>
 
-      <form onsubmit="submitSchedulePinUnlock(event)" class="space-y-3">
+      <form autocomplete="off" onsubmit="submitSchedulePinUnlock(event)" class="space-y-3">
         <div>
           <label for="schedulePinInput" class="block text-xs font-bold text-slate-700 mb-1.5 text-center">קוד עריכת לו״ז:</label>
-          <input id="schedulePinInput" type="password" inputmode="numeric" autocomplete="off" oninput="onSchedulePinTyping()" placeholder="••••" class="w-full text-center tracking-[0.5em] text-2xl font-extrabold bg-slate-50 border-2 border-slate-300 focus:border-indigo-600 rounded-xl py-3 outline-none" />
+          <input name="mo_v3_schedulePinInput" data-lpignore="true" id="schedulePinInput" type="password" inputmode="numeric" autocomplete="off" oninput="onSchedulePinTyping()" placeholder="••••" class="w-full text-center tracking-[0.5em] text-2xl font-extrabold bg-slate-50 border-2 border-slate-300 focus:border-indigo-600 rounded-xl py-3 outline-none" />
           <p id="schedulePinError" class="hidden text-center text-xs font-extrabold text-rose-600 mt-1.5">❌ קוד שגוי, נסה שוב</p>
         </div>
 
@@ -3104,7 +3117,7 @@ NOTIFY pgrst, 'reload schema';
               <h3 class="text-base sm:text-lg font-extrabold text-slate-900">לו״ז לימים הקרובים</h3>
               <span id="usModeBadge" class="text-[10px] font-extrabold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">👁️ צפייה</span>
             </div>
-            <p id="usHeaderSub" class="text-[11px] text-slate-500 truncate">מוסדות וקריאות מתוכננות לימים הקרובים • מסתנכרן בזמן אמת לענן</p>
+            <p id="usHeaderSub" class="text-[11px] text-slate-500 truncate">תכנון לימים הקרובים • מסתנכרן בזמן אמת לענן</p>
           </div>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
@@ -3115,7 +3128,7 @@ NOTIFY pgrst, 'reload schema';
 
       <div class="mt-3 space-y-3.5 overflow-y-auto flex-1 pr-0.5">
         <!-- EDIT / ADD SCHEDULE ITEM FORM (VISIBLE ONLY AFTER PIN 6626 UNLOCK) -->
-        <form id="usEditFormBox" onsubmit="submitUpcomingScheduleItem(event)" class="hidden bg-indigo-50/75 border-2 border-indigo-200 rounded-2xl p-3.5 space-y-3">
+        <form autocomplete="off" id="usEditFormBox" onsubmit="submitUpcomingScheduleItem(event)" class="hidden bg-indigo-50/75 border-2 border-indigo-200 rounded-2xl p-3.5 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <div id="usFormTitle" class="text-xs sm:text-sm font-extrabold text-indigo-950">➕ הוספת עבודה ללו״ז לימים הקרובים</div>
             <button type="button" id="usCancelEditBtn" onclick="resetUpcomingScheduleForm()" class="hidden text-[11px] font-extrabold text-rose-700 bg-white border border-rose-200 px-2.5 py-1 rounded-lg">✕ בטל עריכה</button>
@@ -3141,19 +3154,19 @@ NOTIFY pgrst, 'reload schema';
                 <select id="usRegionSelect" onchange="onUsFormRegionChange()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none"></select>
               </div>
               <div>
-                <label class="block text-[11px] font-bold text-slate-600 mb-1">🔍 חיפוש מהיר למוסד:</label>
-                <input id="usGardenSearch" oninput="debounceUi('usGardenSearch', populateUsFormGardens, 100)" placeholder="הקלד שם מוסד, יישוב או רחוב..." class="w-full bg-slate-50 border border-slate-300 focus:border-indigo-600 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none" />
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">🔍 חיפוש מהיר ל<span data-lbl="siteShort">יעד</span>:</label>
+                <input name="mo_v3_usGardenSearch" autocomplete="off" data-lpignore="true" id="usGardenSearch" oninput="debounceUi('usGardenSearch', populateUsFormGardens, 100)" placeholder="הקלד שם, יישוב או רחוב..." class="w-full bg-slate-50 border border-slate-300 focus:border-indigo-600 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none" />
               </div>
             </div>
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">🏫 מוסד (אופציונלי — או עבודה כללית באזור):</label>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">📍 <span data-lbl="site">יעד</span> (אופציונלי):</label>
               <select id="usGardenSelect" onchange="onUsFormGardenChange()" class="w-full bg-indigo-50/60 border border-indigo-300 rounded-xl px-3 py-2 text-xs font-extrabold text-slate-900 outline-none"></select>
             </div>
 
             <!-- Open Tickets at Selected Institution -->
             <div id="usTicketsPickerWrap" class="hidden pt-1.5 border-t border-slate-100 space-y-1.5">
               <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-extrabold text-teal-950">📋 קריאות פתוחות במוסד זה (סמן קריאות לביצוע — אופציונלי):</span>
+                <span class="text-[11px] font-extrabold text-teal-950">📋 <span data-lbl-tasks>משימות</span> פתוחות ב<span data-lbl="siteShort">יעד</span> זה (אופציונלי):</span>
                 <span id="usTicketsPickerCount" class="text-[10px] font-bold text-slate-500"></span>
               </div>
               <div id="usTicketsPickerList" class="space-y-1 max-h-36 overflow-y-auto pr-0.5"></div>
@@ -3163,19 +3176,19 @@ NOTIFY pgrst, 'reload schema';
           <!-- Assignee + Time Slot -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
-              <label class="block text-[11px] font-bold text-slate-700 mb-1">👷 איש שטח / מנהל אזור:</label>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">👤 <span data-lbl-worker>איש צוות</span> / <span data-lbl-manager>מנהל</span>:</label>
               <select id="usAssigneeSelect" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none"></select>
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-700 mb-1">⏰ שעה / חלון זמן (אופציונלי):</label>
-              <input id="usTimeSlotInput" placeholder="למשל: 08:30 / בוקר / אחה״צ" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
+              <input name="mo_v3_usTimeSlotInput" autocomplete="off" data-lpignore="true" id="usTimeSlotInput" placeholder="למשל: 08:30 / בוקר / אחה״צ" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
             </div>
           </div>
 
           <!-- Work Title / Notes -->
           <div class="space-y-1.5">
-            <label class="block text-[11px] font-bold text-slate-700">📝 פירוט / מהות העבודה (ישמש גם ככותרת הקריאה):</label>
-            <input id="usNotesInput" oninput="onUsNotesInputChange()" placeholder="למשל: מפוח / התקנת הצללה בחצר / נזילה בברז..." class="w-full bg-white border border-slate-300 focus:border-indigo-600 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 outline-none" />
+            <label class="block text-[11px] font-bold text-slate-700">📝 <span data-lbl="issueField">פירוט העבודה</span>:</label>
+            <input name="mo_v3_usNotesInput" autocomplete="off" data-lpignore="true" id="usNotesInput" oninput="onUsNotesInputChange()" placeholder="פירוט המשימה..." class="w-full bg-white border border-slate-300 focus:border-indigo-600 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 outline-none" />
             <div id="usDetectedGardenHint" class="hidden"></div>
           </div>
 
@@ -3186,9 +3199,9 @@ NOTIFY pgrst, 'reload schema';
             <label id="usAutoOpenTicketLabel" class="flex items-start gap-2 cursor-pointer select-none">
               <input id="usAutoOpenTicketCheckbox" type="checkbox" checked onchange="onUsAutoTicketCheckboxChange()" class="mt-0.5 w-4 h-4 accent-emerald-700 shrink-0 cursor-pointer" />
               <div class="min-w-0 flex-1">
-                <div class="text-xs font-extrabold text-emerald-950">📋 פתח אוטומטית קריאה במאגר הקריאות עבור עבודה זו</div>
+                <div class="text-xs font-extrabold text-emerald-950">📋 פתח אוטומטית <span data-lbl="taskShort">משימה</span> במאגר עבור תכנון זה</div>
                 <div id="usAutoTicketHint" class="text-[11px] font-semibold text-emerald-900/90 leading-snug mt-0.5">
-                  בשמירה תיפתח קריאה למוסד שנבחר ותקושר ללו״ז (סימון ״בוצע״ יסגור את שתיהן יחד).
+                  בשמירה תיפתח משימה ותקושר ללו״ז (סימון ״בוצע״ יסגור את שתיהן יחד).
                 </div>
               </div>
             </label>
@@ -3197,7 +3210,7 @@ NOTIFY pgrst, 'reload schema';
 
             <div id="usAutoTicketFieldsRow" class="grid grid-cols-2 gap-2 pt-1 border-t border-emerald-200/80">
               <div>
-                <label for="usAutoTicketCategory" class="block text-[10px] font-extrabold text-emerald-950 mb-0.5">🔧 תחום הקריאה:</label>
+                <label for="usAutoTicketCategory" class="block text-[10px] font-extrabold text-emerald-950 mb-0.5">קטגוריה:</label>
                 <select id="usAutoTicketCategory" onchange="usAutoTicketCatTouched = true" class="w-full bg-white border border-emerald-300 rounded-lg px-2 py-1.5 text-xs font-bold text-slate-900 outline-none">
                   <option value="כללי">כללי</option>
                   <option value="בטיחות וחצר">בטיחות וחצר</option>
@@ -3276,7 +3289,7 @@ NOTIFY pgrst, 'reload schema';
         <button type="button" onclick="TenantEngine.closeBrandingModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center">✕</button>
       </div>
 
-      <form onsubmit="TenantEngine.saveBrandingModal(event)" class="mt-3 space-y-3.5 overflow-y-auto flex-1 pr-0.5">
+      <form autocomplete="off" onsubmit="TenantEngine.saveBrandingModal(event)" class="mt-3 space-y-3.5 overflow-y-auto flex-1 pr-0.5">
         <!-- Team Sync Invite Box -->
         <div class="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-3 space-y-2">
           <div class="flex items-center justify-between gap-2">
@@ -3297,7 +3310,7 @@ NOTIFY pgrst, 'reload schema';
         <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-3">
           <div>
             <label for="brandEditNameInput" class="block text-xs font-bold text-slate-700 mb-1">שם החברה / העסק *</label>
-            <input id="brandEditNameInput" required class="w-full bg-white border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-2 text-sm font-extrabold text-slate-900 outline-none" />
+            <input name="mo_v3_brandEditNameInput" autocomplete="off" data-lpignore="true" id="brandEditNameInput" required class="w-full bg-white border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-2 text-sm font-extrabold text-slate-900 outline-none" />
           </div>
 
           <div class="flex items-center gap-3">
@@ -3339,10 +3352,10 @@ NOTIFY pgrst, 'reload schema';
     </div>
   </div>
 
-  <script src="app-config.js?v=multiorder-v2"></script>
-  <script src="tenant-engine.js?v=multiorder-v2"></script>
-  <script src="app-core.js?v=multiorder-v2"></script>
-  <script src="app-features.js?v=multiorder-v2"></script>
+  <script src="app-config.js?v=multiorder-v3"></script>
+  <script src="tenant-engine.js?v=multiorder-v3"></script>
+  <script src="app-core.js?v=multiorder-v3"></script>
+  <script src="app-features.js?v=multiorder-v3"></script>
 
   <!-- ==================== FLOATING DOUBLE-SWIPE / BACK EXIT TOAST ==================== -->
   <div id="exitAppToastBar" class="hidden fixed bottom-24 left-4 right-4 z-[80] max-w-sm mx-auto pointer-events-none">

@@ -1,4 +1,4 @@
-// MultiOrder Tenant, White-Label & Multi-Industry Engine v2.0
+// MultiOrder Tenant, White-Label & Multi-Industry Engine v3.0
 window.TenantEngine = (function () {
   const ACTIVE_ORG_KEY = 'multiorder_active_org_v1';
   const SAVED_ORGS_KEY = 'multiorder_saved_orgs_v1';
@@ -25,9 +25,11 @@ window.TenantEngine = (function () {
       default_color: '#d97706',
       labels: {
         site: 'יעד / לקוח',
-        sites: 'יעדים ולקוחות',
+        sites: 'יעדים',
+        allSites: 'כל היעדים',
         siteShort: 'יעד',
         siteIcon: '📍',
+        itemsIcon: '📦',
         task: 'משלוח',
         tasks: 'משלוחים',
         taskShort: 'משלוח',
@@ -150,9 +152,11 @@ window.TenantEngine = (function () {
       default_color: '#0284c7',
       labels: {
         site: 'נכס / משרד',
-        sites: 'נכסים ומשרדים',
+        sites: 'נכסים',
+        allSites: 'כל הנכסים',
         siteShort: 'נכס',
         siteIcon: '🏢',
+        itemsIcon: '🧴',
         task: 'משימת ניקיון',
         tasks: 'משימות ניקיון',
         taskShort: 'משימה',
@@ -274,9 +278,11 @@ window.TenantEngine = (function () {
       default_color: '#0f766e',
       labels: {
         site: 'אתר / מבנה',
-        sites: 'אתרים ומבנים',
+        sites: 'אתרים',
+        allSites: 'כל האתרים',
         siteShort: 'אתר',
         siteIcon: '🏢',
+        itemsIcon: '🔩',
         task: 'קריאת תחזוקה',
         tasks: 'קריאות',
         taskShort: 'קריאה',
@@ -408,9 +414,11 @@ window.TenantEngine = (function () {
       default_color: '#15803d',
       labels: {
         site: 'גינה / שטח',
-        sites: 'גינות ושטחים',
+        sites: 'גינות',
+        allSites: 'כל הגינות',
         siteShort: 'גינה',
         siteIcon: '🌿',
+        itemsIcon: '🌱',
         task: 'עבודת גינון',
         tasks: 'עבודות גינון',
         taskShort: 'עבודה',
@@ -530,9 +538,11 @@ window.TenantEngine = (function () {
       default_color: '#b45309',
       labels: {
         site: 'נכס / עסק',
-        sites: 'נכסים ועסקים',
+        sites: 'נכסים',
+        allSites: 'כל הנכסים',
         siteShort: 'נכס',
         siteIcon: '🏠',
+        itemsIcon: '🪲',
         task: 'קריאת הדברה',
         tasks: 'קריאות הדברה',
         taskShort: 'קריאה',
@@ -652,9 +662,11 @@ window.TenantEngine = (function () {
       default_color: '#4f46e5',
       labels: {
         site: 'אתר / יעד',
-        sites: 'אתרים ויעדים',
+        sites: 'אתרים',
+        allSites: 'כל האתרים',
         siteShort: 'אתר',
         siteIcon: '📍',
+        itemsIcon: '📦',
         task: 'משימה',
         tasks: 'משימות',
         taskShort: 'משימה',
@@ -1347,6 +1359,7 @@ window.TenantEngine = (function () {
     document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl';
     document.documentElement.style.setProperty('--brand-primary', color);
     document.documentElement.style.setProperty('--brand-primary-dark', darker);
+    document.documentElement.style.setProperty('--brand-primary-darker', darkenHex(color, 44));
     document.title = `${company} • ${prof.name_he}`;
 
     const themeMeta = document.querySelector('meta[name="theme-color"]');
@@ -1426,16 +1439,63 @@ window.TenantEngine = (function () {
     setById('amBuildingNotesLabel', label('siteNotesLabel', '📝 הערות קבועות:'));
     setById('wmNotesLabel', label('summaryNotesLabel', 'סיכום ביצוע:'));
 
-    // Dynamic "Show All Sites" toggle button labels
+    // Dynamic "Show All Sites" toggle button labels (grammatically clean)
     const sIcon = label('siteIcon', '📍');
-    const sitesLbl = label('sites', 'אתרים');
+    const allSitesLbl = label('allSites', `כל ה${label('sites', 'אתרים')}`);
     const tasksLbl = label('tasks', 'משימות');
-    setById('sag-tech-all', `${sIcon} כל ה${sitesLbl}`);
+    setById('sag-tech-all', `${sIcon} ${allSitesLbl}`);
     setById('sag-tech-open', `🔥 רק עם ${tasksLbl}`);
-    setById('sag-lead-all', `${sIcon} כל ה${sitesLbl}`);
+    setById('sag-lead-all', `${sIcon} ${allSitesLbl}`);
     setById('sag-lead-open', `🔥 רק עם ${tasksLbl}`);
-    setById('amf-all', `${sIcon} כל ה${sitesLbl}`);
+    setById('amf-all', `${sIcon} ${allSitesLbl}`);
     setById('amf-open', `🔥 עם ${tasksLbl} פתוחות`);
+
+    // Dynamic placeholders per active industry (zero leftovers)
+    const setPh = (id, ph) => { const el = document.getElementById(id); if (el && ph) el.placeholder = ph; };
+    const siteLbl = label('site', 'יעד');
+    const siteShort = label('siteShort', 'יעד');
+    const sitesLbl2 = label('sites', 'יעדים');
+    const taskShort = label('taskShort', 'משימה');
+    setPh('newGardenNameInput', `שם ה${siteLbl} (למשל: לקוח / כתובת)`);
+    setPh('newGardenTownInput', 'יישוב / עיר');
+    setPh('dirGardenSearch', `סנן ${sitesLbl2}...`);
+    setPh('newStaffNameInput', `שם ${label('worker', 'איש צוות')} חדש...`);
+    setPh('newManagerNameInput', `שם ${label('manager', 'מנהל')}...`);
+    setPh('amNameInput', `שם ה${siteShort}`);
+    setPh('amAddressInput', 'רחוב ומספר בית, עיר');
+    setPh('ntQuickSearch', `🔍 חיפוש מהיר לפי שם ${siteShort}, יישוב או כתובת...`);
+    setPh('ntCustomGarden', `הקלד שם ${siteShort} חדש...`);
+    setPh('ntAddress', 'רחוב ומספר, עיר');
+    setPh('wmTitleInput', `הזן כותרת / ${label('issueField', 'פירוט')}...`);
+    setPh('shopListSearchInput', `🔍 חפש פריט, ${siteShort}, יישוב או קטגוריה...`);
+    setPh('shopSingleGardenSearch', `🔍 חפש ${siteShort} / יישוב / כתובת...`);
+    setPh('shopBulkDefaultSearch', `🔍 סנן ${siteShort} ברירת מחדל...`);
+    setPh('srmSearchInput', `🔍 הקלד חלק משם ${siteShort}, רחוב או יישוב...`);
+    setPh('sntpGardenSearch', `🔍 חפש ${siteShort}, יישוב או כתובת...`);
+    setPh('sntpTicketTitle', `כותרת ה${taskShort}...`);
+    setPh('sltmSearchInput', `🔍 חפש ${taskShort} לפי פירוט, ${siteShort} או מזהה...`);
+    setPh('ttSearchInput', `🔍 הקלד שם ${siteShort}, רחוב או יישוב...`);
+    setPh('wmrSearchInput', `🔍 חיפוש מהיר לפי ${taskShort}, ${siteShort}, כתובת או מזהה...`);
+    setPh('miSearchInput', `🔍 הקלד חלק משם ה${siteShort} או הרחוב...`);
+    setPh('ccPickerSearchInput', `🔍 סנן ${tasksLbl} לפי כותרת, סטטוס או מזהה...`);
+    setPh('ccCustomSummaryInput', label('summaryNotesPlaceholder', 'סיכום ביצוע שיופיע בכרטיס...'));
+    setPh('usGardenSearch', `הקלד שם ${siteShort}, יישוב או רחוב...`);
+    setPh('usNotesInput', label('issuePlaceholder', 'פירוט המשימה...'));
+    setPh('ttuNoteInput', `הערה או פרטים נוספים ל${label('worker', 'צוות')}...`);
+    setPh('brManualCheckpointNote', `תיאור קצר (למשל: גיבוי לפני עדכון ${sitesLbl2})...`);
+
+    // Update map header gradient to match brand color too
+    const mapHdr = document.querySelector('#adminNationalMapCard > div:first-child');
+    if (mapHdr) {
+      mapHdr.style.background = `linear-gradient(270deg, ${darkenHex(color, 34)}, ${color})`;
+    }
+
+    // Prevent browser cross-app autofill suggestions (e.g. from other apps on the same domain)
+    document.querySelectorAll('input:not([type="file"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]), textarea').forEach(inp => {
+      inp.setAttribute('autocomplete', 'off');
+      inp.setAttribute('data-lpignore', 'true');
+      inp.setAttribute('aria-autocomplete', 'none');
+    });
 
     applyCategoriesToSelects();
     applyStatusLabelsToDom();

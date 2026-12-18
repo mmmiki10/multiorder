@@ -69,6 +69,10 @@ function moSiteIcon() {
   return moLbl('siteIcon', '📍');
 }
 
+function moItemsIcon() {
+  return moLbl('itemsIcon', '📦');
+}
+
 function moCanonStatus(st) {
   return (window.TenantEngine && window.TenantEngine.normalizeCanonicalStatus)
     ? window.TenantEngine.normalizeCanonicalStatus(st)
@@ -1676,7 +1680,7 @@ function renderBackupRestoreModal() {
   if (curCountEl) {
     const activeCnt = tickets.filter(t => t.status !== 'טופלה').length;
     const totalTicketsDisplay = archiveLoaded ? tickets.length : (activeCnt + archiveClosedCount);
-    curCountEl.textContent = `${gardensList.length} מוסדות • ${totalTicketsDisplay} קריאות`;
+    curCountEl.textContent = `${gardensList.length} ${moLbl('sites', 'אתרים')} • ${totalTicketsDisplay} ${moLbl('tasks', 'משימות')}`;
   }
 
   renderDeletedTicketsTrashList();
@@ -2659,7 +2663,7 @@ async function submitChangePin(e) {
       key: 'tech_pin_code',
       payload: [{ key: 'tech_pin_code', value: currentTechPin, updated_at: nowIso }]
     });
-    msg.textContent = '✅ קוד איש שטח עודכן וסונכרן בהצלחה!';
+    msg.textContent = `✅ קוד ${moLbl('worker', 'איש צוות')} עודכן וסונכרן בהצלחה!`;
   } else if (changePinTarget === 'teacher') {
     currentTeacherPin = next;
     try { orgStorageSet(STORAGE_KEY_TEACHER_PIN, currentTeacherPin); } catch (err) {}
@@ -2669,7 +2673,7 @@ async function submitChangePin(e) {
       key: 'teacher_pin_code',
       payload: [{ key: 'teacher_pin_code', value: currentTeacherPin, updated_at: nowIso }]
     });
-    msg.textContent = '✅ קוד אחראית מבנה עודכן וסונכרן בהצלחה!';
+    msg.textContent = `✅ קוד ${moLbl('requester', 'מזמין עבודה')} עודכן וסונכרן בהצלחה!`;
   } else {
     currentManagerPin = next;
     try { orgStorageSet(STORAGE_KEY_MANAGER_PIN, currentManagerPin); } catch (err) {}
@@ -2682,7 +2686,7 @@ async function submitChangePin(e) {
       key: 'manager_pin_code',
       payload: [{ key: 'manager_pin_code', value: currentManagerPin, updated_at: nowIso }]
     });
-    msg.textContent = '✅ קוד מנהל אזור עודכן וסונכרן בהצלחה!';
+    msg.textContent = `✅ קוד ${moLbl('manager', 'מנהל')} עודכן וסונכרן בהצלחה!`;
   }
 
   document.getElementById('cpCurrentPinDisplay').textContent = next;
@@ -2713,8 +2717,7 @@ function generateUniqueTicketId() {
 
 function inferRegionFromTown(town) {
   const t = String(town || '').trim();
-  if (SHOMRON_TOWNS.includes(t)) return (regionsList[0] || getDefaultRegionName());
-  if (t === 'אלעד') return 'אלעד';
+  if (t && regionsList.includes(t)) return t;
   return regionsList[0] || getDefaultRegionName();
 }
 
@@ -3396,7 +3399,7 @@ function buildNavigationInfo(gardenObj, fallbackLabel, fallbackTown) {
     if (addr.startsWith('http://') || addr.startsWith('https://')) {
       return {
         hasExact: true,
-        label: `🔗 קישור ניווט שמור לגן`,
+        label: `🔗 קישור ניווט שמור`,
         wazeUrl: addr,
         mapsUrl: addr
       };
@@ -4968,7 +4971,7 @@ function renderNewTicketQuickResultsList(selectedId = '') {
   if (!_lastNtQuickResults.length) {
     resultsBox.innerHTML = `
       <div class="px-2.5 py-2 text-[11px] font-bold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg leading-snug">
-        לא נמצא מוסד בשם <b>"${escapeHtml(quickQRaw)}"</b> ברשימה — השם מולא אוטומטית למטה כדי שתוכל לפתוח קריאה מיד.
+        לא נמצא ${escapeHtml(moLbl('siteShort', 'יעד'))} בשם <b>"${escapeHtml(quickQRaw)}"</b> ברשימה — השם מולא אוטומטית למטה.
       </div>
     `;
     resultsBox.classList.remove('hidden');
@@ -5056,10 +5059,10 @@ function populateNewTicketGardens(preferredGardenId = null) {
     gardenLbl.textContent = quickQ && searchedNationwide
       ? `תוצאות חיפוש מכל הארץ (${listToUse.length}) *`
       : (activeTownLabel
-          ? `בחר מוסד ב${activeTownLabel} (${listToUse.length}) *`
+          ? `בחר ${moLbl('site', 'יעד')} ב${activeTownLabel} (${listToUse.length}) *`
           : (isSpecificReg
-              ? `בחר מוסד באזור ${ntReg} (${listToUse.length}) *`
-              : `בחר מוסד — כל הארץ (${listToUse.length}) *`));
+              ? `בחר ${moLbl('site', 'יעד')} באזור ${ntReg} (${listToUse.length}) *`
+              : `בחר ${moLbl('site', 'יעד')} — הכל (${listToUse.length}) *`));
   }
   if (townBadge) {
     if (activeTownLabel) {
@@ -5646,7 +5649,7 @@ function populateShopSingleGardenOptions() {
   }
   list = list.slice().sort((a, b) => gardenDisplayTitle(a).localeCompare(gardenDisplayTitle(b), 'he'));
 
-  if (countEl) countEl.textContent = `${list.length} מוסדות`;
+  if (countEl) countEl.textContent = `${list.length} ${moLbl('sites', 'אתרים')}`;
 
   sel.innerHTML = `<option value="">📦 כללי / חיפוש ${moLbl('task', 'משימה')} בכל הארץ</option>` +
     list.map(g => `<option value="${escapeAttr(g.id)}">${moSiteIcon()} ${escapeHtml(gardenNameWithAddressText(g))} (${escapeHtml(g.region)})</option>`).join('');
@@ -5703,7 +5706,7 @@ function renderShopSingleNameSuggestions() {
   }
   box.innerHTML = matches.map(m => `
     <button type="button" onclick="selectShopSingleMaterialSuggestion('${escapeAttr(m)}')" class="w-full text-right px-2.5 py-1.5 rounded-lg hover:bg-purple-50 text-xs font-extrabold text-slate-900 flex items-center justify-between gap-2 transition">
-      <span>🔩 ${escapeHtml(m)}</span>
+      <span>${moItemsIcon()} ${escapeHtml(m)}</span>
       <span class="text-[10px] font-bold text-purple-700">בחר</span>
     </button>
   `).join('') + (!exactExists ? `<div class="px-2.5 py-1 text-[10px] font-bold text-slate-500 border-t border-slate-100">או המשך עם ״${escapeHtml(q)}״ — יתווסף למאגר אוטומטית</div>` : '');
@@ -5902,12 +5905,12 @@ function openShopNoTicketPromptSingle(draftItem, existingItemId = null) {
   const openBtn = document.getElementById('sntpOpenNewTicketBtn');
   const keepBtn = document.getElementById('sntpShoppingOnlyBtn');
 
-  if (hdrTitle) hdrTitle.textContent = existingItemId ? 'פתיחת קריאה חדשה לפריט קנייה' : 'לא נמצאה קריאה פתוחה מתאימה';
-  if (hdrSub) hdrSub.textContent = 'האם לפתוח קריאה חדשה ולנתב אליה את הפריט?';
+  if (hdrTitle) hdrTitle.textContent = existingItemId ? 'פתיחת קריאה חדשה לפריט קנייה' : `לא נמצאה ${moLbl('taskShort', 'משימה')} פתוחה מתאימה`;
+  if (hdrSub) hdrSub.textContent = `האם לפתוח ${moLbl('taskShort', 'משימה')} חדשה ולנתב אליה את הפריט?`;
 
   const qtyText = draftItem.qty > 1 ? ` (×${draftItem.qty})` : '';
   if (summaryEl) summaryEl.textContent = `${getCategoryIcon(draftItem.category)} ${draftItem.name}${qtyText}${draftItem.notes ? ' — ' + draftItem.notes : ''}`;
-  if (titleInp) titleInp.value = `נדרש חלק / התקנה: ${draftItem.name}${qtyText}`;
+  if (titleInp) titleInp.value = `נדרש: ${draftItem.name}${qtyText}`;
   if (catSel) catSel.value = draftItem.category || 'כללי';
   if (prioSel) prioSel.value = 'רגילה';
   if (gSearch) gSearch.value = '';
@@ -5931,7 +5934,7 @@ function populateSntpGardenOptions(preferredGardenId = null) {
   }
   list.sort((a, b) => gardenDisplayTitle(a).localeCompare(gardenDisplayTitle(b), 'he'));
 
-  sel.innerHTML = `<option value="">⚠️ בחר מוסד לפתיחת הקריאה...</option>` +
+  sel.innerHTML = `<option value="">⚠️ בחר ${moLbl('site', 'יעד')}...</option>` +
     list.map(g => `<option value="${escapeAttr(g.id)}">${moSiteIcon()} ${escapeHtml(gardenNameWithAddressText(g))} (${escapeHtml(g.region)})</option>`).join('');
 
   if (q && list.length > 0) {
@@ -6017,7 +6020,7 @@ function openShopNoTicketPromptBulk(unmatchedDrafts, alreadyLinkedDrafts) {
     bulkUnmatched: unmatchedDrafts.map(d => ({
       ...d,
       createTicket: Boolean(d.gardenId),
-      newTicketTitle: `נדרש חלק / התקנה: ${d.name}${d.qty > 1 ? ' (×' + d.qty + ')' : ''}`
+      newTicketTitle: `נדרש: ${d.name}${d.qty > 1 ? ' (×' + d.qty + ')' : ''}`
     })),
     bulkLinked: alreadyLinkedDrafts
   };
@@ -6087,7 +6090,7 @@ function closeShopNoTicketPromptModal() {
 function createNewTicketRecordForShoppingItem(item, gardenObj, customTitle = '', customCategory = '', customPriority = 'רגילה') {
   const qtySuffix = item.qty > 1 ? ` (×${item.qty})` : '';
   const finalCat = customCategory || item.category || 'כללי';
-  const finalTitle = (customTitle || '').trim() || `נדרש חלק / התקנה: ${item.name}${qtySuffix}`;
+  const finalTitle = (customTitle || '').trim() || `נדרש: ${item.name}${qtySuffix}`;
   const matLabel = formatMaterialLabelForTicket(item);
 
   const newTicket = {
@@ -6872,7 +6875,7 @@ function renderShoppingRouteGardensList() {
     return true;
   }).sort((a, b) => gardenDisplayTitle(a).localeCompare(gardenDisplayTitle(b), 'he'));
 
-  if (countEl) countEl.textContent = `${filtered.length} מוסדות`;
+  if (countEl) countEl.textContent = `${filtered.length} ${moLbl('sites', 'אתרים')}`;
 
   const generalSelected = selectedRouteShoppingGardenId === '';
   let html = '';
@@ -6881,7 +6884,7 @@ function renderShoppingRouteGardensList() {
       <button type="button" onclick="selectShoppingRouteTargetGarden('')" class="w-full text-right p-2.5 rounded-xl border-2 transition flex items-center justify-between gap-2 ${generalSelected ? 'bg-purple-50 border-purple-600 shadow-xs' : 'bg-slate-50 border-slate-200 hover:border-purple-300'}">
         <div class="min-w-0">
           <div class="text-xs font-extrabold text-slate-900">📦 כללי / ${moLbl('vehicle', 'רכב')} (ללא ${moLbl('siteShort', 'יעד')} ספציפי)</div>
-          <div class="text-[10px] font-bold text-slate-500">ציוד כללי לטנדר או לניתוב בהמשך</div>
+          <div class="text-[10px] font-bold text-slate-500">ציוד כללי ל${escapeHtml(moLbl('vehicle', 'רכב'))} או לניתוב בהמשך</div>
         </div>
         <span class="shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center text-[11px] font-extrabold ${generalSelected ? 'bg-purple-700 border-purple-700 text-white' : 'border-slate-300 bg-white'}">${generalSelected ? '✓' : ''}</span>
       </button>
@@ -6913,8 +6916,8 @@ function renderShoppingRouteGardensList() {
   if (confirmBtn) {
     const targetG = selectedRouteShoppingGardenId ? gardensList.find(g => g.id === selectedRouteShoppingGardenId) : null;
     confirmBtn.textContent = targetG
-      ? `🏫 נתב אל: ${gardenNameWithAddressText(targetG)}`
-      : '📦 שמור כמלאי כללי / רכב';
+      ? `${moSiteIcon()} נתב אל: ${gardenNameWithAddressText(targetG)}`
+      : `📦 שמור ככללי / ${moLbl('vehicle', 'רכב')}`;
   }
 }
 
@@ -6992,7 +6995,7 @@ function renderManualShoppingItemCard(item, hideInstitutionHeader = false) {
       <div class="mt-1.5 flex items-center gap-1.5 flex-wrap">
         <button type="button" onclick="openWorkModalFromShoppingTicket('${escapeAttr(linkedTicket.id)}')" class="inline-flex items-center gap-1 bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-extrabold px-2.5 py-1 rounded-lg shadow-2xs transition">
           <span>🔗</span>
-          <span>קריאה ${escapeHtml(linkedTicket.id)}: ${escapeHtml(linkedTicket.title)}</span>
+          <span>${escapeHtml(moLbl('taskShort', 'משימה'))} ${escapeHtml(linkedTicket.id)}: ${escapeHtml(linkedTicket.title)}</span>
         </button>
       </div>
     `
@@ -7061,7 +7064,7 @@ function renderWaitingTicketShoppingCard(t, hideInstitutionHeader = false) {
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="text-[10px] font-extrabold bg-teal-700 text-white px-2 py-0.5 rounded-md">📋 מקריאה פתוחה</span>
+            <span class="text-[10px] font-extrabold bg-teal-700 text-white px-2 py-0.5 rounded-md">📋 מ${escapeHtml(moLbl('taskShort', 'משימה'))} פתוחה</span>
             <span class="text-[11px] font-extrabold text-purple-800 bg-purple-100 px-2 py-0.5 rounded">${escapeHtml(ctx.region)} • ${escapeHtml(ctx.town)}</span>
           </div>
           ${!hideInstitutionHeader ? `
@@ -7410,7 +7413,7 @@ function renderDirectoryLists() {
   const newStaffMgrSel = document.getElementById('newStaffManagerSelect');
   if (newStaffMgrSel) {
     const prevVal = newStaffMgrSel.value;
-    newStaffMgrSel.innerHTML = `<option value="">👔 שייך למנהל אזור (אופציונלי)...</option>` +
+    newStaffMgrSel.innerHTML = `<option value="">👔 שייך ל${escapeHtml(moLbl('manager', 'מנהל'))} (אופציונלי)...</option>` +
       areaManagersList.map(m => `<option value="${escapeAttr(m.id)}">👔 ${escapeHtml(m.name)} (${escapeHtml(m.region === 'ALL' ? 'ארצי' : m.region)})</option>`).join('');
     if (prevVal && areaManagersList.some(m => m.id === prevVal)) newStaffMgrSel.value = prevVal;
   }
@@ -7429,7 +7432,7 @@ function renderDirectoryLists() {
           ${regions.length > 1 ? `<button type="button" onclick="removeRegionItem(${idx})" class="bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold px-2 py-1.5 rounded-lg">✕</button>` : ''}
         </div>
         <div class="text-[11px] text-slate-500 flex flex-wrap justify-between gap-1 px-1">
-          <span>${moSiteIcon()} ${gCount} מוסדות</span>
+          <span>${moSiteIcon()} ${gCount} ${escapeHtml(moLbl('sites', 'אתרים'))}</span>
           <span>👔 ${escapeHtml(mgrNames)}${regStaff.length ? ` • 👷 ${escapeHtml(regStaff.join(', '))}` : ''}</span>
         </div>
       </div>
@@ -7456,7 +7459,7 @@ function renderDirectoryLists() {
               </button>
             `;
           }).join('')
-        : '<span class="text-[11px] text-slate-400">הוסף אנשי שטח בלשונית "👷 אנשי שטח" כדי לשייך</span>';
+        : '<span class="text-[11px] text-slate-400">הוסף אנשי צוות בלשונית הצוות כדי לשייך</span>';
 
       return `
         <div class="bg-white p-3 rounded-xl border-2 ${isThisDeviceMgr ? 'border-rose-400 shadow-xs' : 'border-slate-200'} space-y-2.5">
@@ -7474,7 +7477,7 @@ function renderDirectoryLists() {
           </div>
           <div class="pt-2 border-t border-slate-100 space-y-1.5">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-[11px] font-extrabold text-slate-700">👷 אנשי שטח משויכים ל${escapeHtml(m.name)} (${assignedStaff.length}):</span>
+              <span class="text-[11px] font-extrabold text-slate-700">👤 ${escapeHtml(moLbl('workers', 'צוות'))} משויכים ל${escapeHtml(m.name)} (${assignedStaff.length}):</span>
               ${isThisDeviceMgr
                 ? '<span class="text-[10px] font-extrabold bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full">🔔 המנהל במכשיר זה</span>'
                 : `<button type="button" onclick="setMyManagerId('${escapeAttr(m.id)}')" class="text-[10px] font-bold text-teal-800 hover:underline">קבע כ${moLbl('manager', 'מנהל')} במכשיר זה</button>`
@@ -7499,7 +7502,7 @@ function renderDirectoryLists() {
           ${staffList.length > 1 ? `<button type="button" onclick="removeStaffMember(${idx})" class="bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold px-2 py-1.5 rounded-lg">✕</button>` : ''}
         </div>
         <div class="flex items-center gap-2">
-          <span class="text-[11px] font-bold text-slate-500 shrink-0">👔 מנהל אזור:</span>
+          <span class="text-[11px] font-bold text-slate-500 shrink-0">👔 ${escapeHtml(moLbl('manager', 'מנהל'))}:</span>
           <select onchange="assignStaffToManagerByName('${escapeAttr(name)}', this.value)" class="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs font-bold text-slate-800 outline-none">
             <option value="" ${primaryMgrId === '' ? 'selected' : ''}>ללא שיוך ל${moLbl('manager', 'מנהל')}</option>
             ${primaryMgrId === '__MULTI__' ? `<option value="__MULTI__" selected>משויך ל-${assignedMgrs.length} מנהלים (${escapeHtml(assignedMgrs.map(x => x.name).join(', '))})</option>` : ''}
@@ -7536,7 +7539,7 @@ function renderDirectoryLists() {
           </div>
         </div>
         <div class="flex items-center gap-1 shrink-0">
-          <button type="button" onclick="sendGardenDirectWhatsAppById('${escapeAttr(g.id)}')" title="שלח קישור דיווח ישיר לגן בוואטסאפ" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-[11px] font-bold px-2 py-1 rounded-lg">💬</button>
+          <button type="button" onclick="sendGardenDirectWhatsAppById('${escapeAttr(g.id)}')" title="שלח קישור ישיר בוואטסאפ" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-[11px] font-bold px-2 py-1 rounded-lg">💬</button>
           <button type="button" onclick="openAddressModal('${escapeAttr(g.id)}')" class="bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-200 text-[11px] font-bold px-2 py-1 rounded-lg">✏️ עריכה</button>
           <button type="button" onclick="openAddressModal('${escapeAttr(g.id)}')" class="bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-[11px] font-bold px-2 py-1 rounded-lg">📍 כתובת</button>
           <button type="button" onclick="removeGardenById('${escapeAttr(g.id)}')" class="text-rose-600 hover:bg-rose-50 text-xs font-extrabold px-2 py-1 rounded-md">✕</button>
@@ -7609,7 +7612,7 @@ async function addAreaManager() {
   nameInp.value = '';
   if (phoneInp) phoneInp.value = '';
   renderDirectoryLists();
-  await persistDirectoryState(snap, `נוסף מנהל אזור: ${name}`);
+  await persistDirectoryState(snap, `נוסף ${moLbl('manager', 'מנהל')}: ${name}`);
 }
 
 async function updateAreaManager(idx) {
@@ -7630,7 +7633,7 @@ async function updateAreaManager(idx) {
     staff: Array.isArray(oldMgr.staff) ? oldMgr.staff : []
   };
   renderDirectoryLists();
-  await persistDirectoryState(snap, `עודכן מנהל אזור: ${name}`);
+  await persistDirectoryState(snap, `עודכן ${moLbl('manager', 'מנהל')}: ${name}`);
 }
 
 async function toggleStaffForManager(mgrIdx, staffName) {
@@ -7690,7 +7693,7 @@ async function removeAreaManager(idx) {
     saveMyManagerState();
   }
   renderDirectoryLists();
-  await persistDirectoryState(snap, `הוסר מנהל אזור: ${removed ? removed.name : ''}`);
+  await persistDirectoryState(snap, `הוסר ${moLbl('manager', 'מנהל')}: ${removed ? removed.name : ''}`);
 }
 
 async function addStaffMember() {
@@ -7715,7 +7718,7 @@ async function addStaffMember() {
     }
     renderDirectoryLists();
     const mgrObj = mgrId ? areaManagersList.find(m => m.id === mgrId) : null;
-    await persistDirectoryState(snap, mgrObj ? `נוסף איש שטח: ${val} (צוות ${mgrObj.name})` : `נוסף איש שטח: ${val}`);
+    await persistDirectoryState(snap, mgrObj ? `נוסף איש שטח: ${val} (צוות ${mgrObj.name})` : `נוסף ${moLbl('worker', 'איש צוות')}: ${val}`);
   }
   inp.value = '';
 }
@@ -7739,7 +7742,7 @@ async function renameStaffMember(idx) {
   }));
   tickets = tickets.map(t => t.assigned_to === oldName ? { ...t, assigned_to: newName } : t);
   renderDirectoryLists();
-  await persistDirectoryState(snap, `עודכן איש שטח: ${newName}`);
+  await persistDirectoryState(snap, `עודכן ${moLbl('worker', 'איש צוות')}: ${newName}`);
   if (hasCloudBackend()) await sb.from('tickets').update({ assigned_to: newName }).eq('organization_id', getCurrentOrgId()).eq('assigned_to', oldName);
 }
 
@@ -7755,7 +7758,7 @@ async function removeStaffMember(idx) {
     staff: Array.isArray(m.staff) ? m.staff.filter(s => s !== removed) : []
   }));
   renderDirectoryLists();
-  await persistDirectoryState(snap, `הוסר איש שטח: ${removed}`);
+  await persistDirectoryState(snap, `הוסר ${moLbl('worker', 'איש צוות')}: ${removed}`);
 }
 
 function toggleBulkPaste() {
@@ -7820,7 +7823,7 @@ async function clearAllGardens() {
   if (!isManagerMode()) return;
   if (!gardensList.length) return;
 
-  const ok = confirm(`⚠️ אזהרה חמורה: פעולה זו תמחק את כל ${gardensList.length} הגנים מהרשימה!\n\nהאם אתה בטוח שברצונך לנקות הכל? (תהיה לך אפשרות של 5 שניות להתחרט)`);
+  const ok = confirm(`⚠️ אזהרה: פעולה זו תמחק את כל ${gardensList.length} ה${moLbl('sites', 'יעדים')} מהרשימה!\n\nהאם אתה בטוח שברצונך לנקות הכל? (יש 5 שניות לביטול)`);
   if (!ok) return;
 
   await flushPreviousUndoIfPending();
@@ -7842,7 +7845,7 @@ async function addGardenItem() {
   if (!rawName) return;
 
   await flushPreviousUndoIfPending();
-  const snap = cloneStateSnapshot(`נוסף גן: ${rawName}`);
+  const snap = cloneStateSnapshot(`נוסף ${moLbl('siteShort', 'יעד')}: ${rawName}`);
 
   const address = addrInp.value.trim();
   const town = townInp.value.trim() || extractTownFromGardenLabel(rawName, address) || 'כללי';
@@ -7863,7 +7866,7 @@ async function addGardenItem() {
   townInp.value = '';
   addrInp.value = '';
   renderDirectoryLists();
-  await persistDirectoryState(snap, `נוסף גן: ${rawName}`);
+  await persistDirectoryState(snap, `נוסף ${moLbl('siteShort', 'יעד')}: ${rawName}`);
 }
 
 async function removeGardenById(id) {
@@ -7873,10 +7876,10 @@ async function removeGardenById(id) {
 
   await flushPreviousUndoIfPending();
   const label = gardenDisplayTitle(target);
-  const snap = cloneStateSnapshot(`נמחק גן: ${label}`);
+  const snap = cloneStateSnapshot(`נמחק ${moLbl('siteShort', 'יעד')}: ${label}`);
   gardensList = gardensList.filter(g => g.id !== id);
   renderDirectoryLists();
-  await persistDirectoryState(snap, `נמחק גן: ${label}`);
+  await persistDirectoryState(snap, `נמחק ${moLbl('siteShort', 'יעד')}: ${label}`);
 }
 
 // ==================== GARDEN NAME, ADDRESS & GPS EDITOR (REQUIRES MANAGER EDIT MODE) ====================
@@ -8139,7 +8142,7 @@ async function saveAddressModal() {
     renderDirectoryLists();
   }
 
-  await persistDirectoryState(addrUndoSnap, `עודכן גן: ${unifiedKindergartenTitle}`);
+  await persistDirectoryState(addrUndoSnap, `עודכן ${moLbl('siteShort', 'יעד')}: ${unifiedKindergartenTitle}`);
 
   if (activeWorkTicketId) {
     const nav = buildNavigationInfo(finalSavedGarden, unifiedKindergartenTitle, unifiedTown);
@@ -8423,7 +8426,7 @@ function buildBuildingFileHtml(gardenObj, compact = false) {
       <div class="flex items-center justify-between gap-2 flex-wrap">
         <div class="flex items-center gap-1.5 flex-wrap">
           <span class="text-[11px] font-extrabold text-amber-950">🗂️ ${moLbl('contactFileTitle', 'כרטיס אתר')}</span>
-          ${gardenObj.gate_code ? `<span class="bg-white border border-amber-300 text-amber-950 text-[11px] font-extrabold px-2 py-0.5 rounded-md">🔑 קוד שער: ${escapeHtml(gardenObj.gate_code)}</span>` : ''}
+          ${gardenObj.gate_code ? `<span class="bg-white border border-amber-300 text-amber-950 text-[11px] font-extrabold px-2 py-0.5 rounded-md">🔑 קוד כניסה: ${escapeHtml(gardenObj.gate_code)}</span>` : ''}
         </div>
         ${phoneClean ? `
           <div class="flex items-center gap-1 shrink-0">
@@ -8459,11 +8462,11 @@ function updateArchiveMenuUi() {
   const closedInMemory = tickets.filter(t => t.status === 'טופלה').length;
   const totalClosed = Math.max(archiveClosedCount, closedInMemory);
   if (archiveLoaded) {
-    lbl.textContent = 'ארכיון קריאות סגורות (טעון)';
+    lbl.textContent = `ארכיון ${moLbl('tasks', 'משימות')} שהושלמו (טעון)`;
     badge.textContent = `${totalClosed} סגורות`;
     badge.className = 'bg-emerald-100 text-emerald-800 text-[11px] px-2 py-0.5 rounded-full';
   } else {
-    lbl.textContent = 'טען ארכיון קריאות סגורות';
+    lbl.textContent = `טען ארכיון ${moLbl('tasks', 'משימות')} שהושלמו`;
     badge.textContent = totalClosed > 0 ? `${totalClosed} בענן` : 'טען';
     badge.className = 'bg-slate-200 text-slate-700 text-[11px] px-2 py-0.5 rounded-full';
   }
@@ -9064,7 +9067,7 @@ function addSelectedGardenToDailyRoute() {
 function autoPopulateDailyRouteFromActiveTickets() {
   const activeTickets = tickets.filter(t => t.status !== 'טופלה');
   if (!activeTickets.length) {
-    alert('אין קריאות פתוחות כרגע במערכת.');
+    alert(`אין ${moLbl('tasks', 'משימות')} פתוחות כרגע במערכת.`);
     return;
   }
 
@@ -9186,9 +9189,9 @@ function renderDailyRouteModal() {
       <div class="bg-slate-50 border border-slate-200 rounded-2xl p-6 text-center space-y-3">
         <div class="text-3xl">🚐</div>
         <div class="text-sm font-extrabold text-slate-800">${moLbl('routeTitle', 'המסלול של היום')} עדיין ריק</div>
-        <p class="text-xs text-slate-500 leading-relaxed">בחר מוסד מהרשימה למעלה, לחץ על <b>🚐 לסבב</b> על כל מוסד באפליקציה, או טען אוטומטית את המוסדות עם הקריאות הפתוחות:</p>
+        <p class="text-xs text-slate-500 leading-relaxed">בחר ${escapeHtml(moLbl('siteShort', 'יעד'))} מהרשימה למעלה, לחץ על <b>🚐</b> בכרטיס של כל ${escapeHtml(moLbl('siteShort', 'יעד'))}, או טען אוטומטית:</p>
         <button type="button" onclick="autoPopulateDailyRouteFromActiveTickets()" class="bg-teal-700 hover:bg-teal-800 active:scale-95 text-white text-xs font-extrabold px-4 py-2.5 rounded-xl shadow-sm transition">
-          ⚡ טען אוטומטית מוסדות עם קריאות פתוחות
+          ⚡ טען אוטומטית ${escapeHtml(moLbl('sites', 'יעדים'))} עם ${escapeHtml(moLbl('tasks', 'משימות'))} פתוחות
         </button>
       </div>
     `;
@@ -9203,7 +9206,7 @@ function renderDailyRouteModal() {
 
   const doneStops = stopsData.filter(s => s.done).length;
   const totalOpenTickets = stopsData.reduce((sum, s) => sum + s.activeTks.length, 0);
-  if (subEl) subEl.textContent = `${doneStops}/${stopsData.length} תחנות הושלמו • ${totalOpenTickets} קריאות נותרו בסבב`;
+  if (subEl) subEl.textContent = `${doneStops}/${stopsData.length} תחנות הושלמו • ${totalOpenTickets} ${moLbl('tasks', 'משימות')} נותרו`;
 
   if (loadStrip) {
     if (loadData.totalCheckable > 0 || loadData.diagnosticTickets.length > 0) {
@@ -9234,7 +9237,7 @@ function renderDailyRouteModal() {
           <div>
             <div class="text-[11px] font-bold text-teal-100">🎯 היעד הבא במסלול (תחנה #${stopIdx}):</div>
             <div class="text-base font-extrabold mt-0.5">${moSiteIcon()} ${escapeHtml(gardenDisplayTitle(nextStop.g))}</div>
-            <div class="text-[11px] text-teal-100/95">📍 ${escapeHtml(formatGardenAddressInline(nextStop.g, nextStop.g.town))} • ${nextStop.activeTks.length} קריאות פתוחות</div>
+            <div class="text-[11px] text-teal-100/95">📍 ${escapeHtml(formatGardenAddressInline(nextStop.g, nextStop.g.town))} • ${nextStop.activeTks.length} ${escapeHtml(moLbl('tasks', 'משימות'))} פתוחות</div>
           </div>
           <a href="${nextStop.nav.wazeUrl}" target="_blank" class="shrink-0 bg-amber-300 hover:bg-amber-200 text-slate-950 font-extrabold text-xs px-3.5 py-2.5 rounded-xl shadow flex items-center gap-1.5 active:scale-95 transition">
             <span>🧭</span>
@@ -9592,7 +9595,7 @@ function renderTruckLoadingChecklist() {
     container.innerHTML = `
       <div class="bg-slate-50 border border-slate-200 rounded-2xl p-6 text-center space-y-3">
         <div class="text-3xl">📦</div>
-        <div class="text-sm font-extrabold text-slate-800">אין תחנות בסבב היום לחישוב העמסה</div>
+        <div class="text-sm font-extrabold text-slate-800">אין תחנות ב${escapeHtml(moLbl('routeShort', 'מסלול'))} היום לחישוב העמסה</div>
         <p class="text-xs text-slate-500 leading-relaxed">בחר מוסדות בלשונית <b>🚐 מסלול ותחנות</b> (או לחץ למטה לטעינה אוטומטית), והמערכת תרכיב לך כאן רשימת חומרים וחלקים להעמסה.</p>
         <button type="button" onclick="autoPopulateDailyRouteFromActiveTickets(); switchDailyRouteTab('checklist');" class="bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold px-4 py-2.5 rounded-xl shadow-sm transition">
           ⚡ טען תחנות אוטומטית וחשב העמסה
