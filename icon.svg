@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="moGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f766e"/>
+      <stop offset="55%" stop-color="#0d9488"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#moGrad)"/>
+  <rect x="64" y="64" width="384" height="384" rx="76" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="10"/>
+  <rect x="112" y="128" width="124" height="110" rx="26" fill="#ffffff"/>
+  <rect x="276" y="128" width="124" height="110" rx="26" fill="#fde68a"/>
+  <rect x="112" y="274" width="124" height="110" rx="26" fill="#ffffff" fill-opacity="0.9"/>
+  <rect x="276" y="274" width="124" height="110" rx="26" fill="#ffffff"/>
+  <path d="M308 330 l22 22 l42 -48" fill="none" stroke="#0f766e" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="174" cy="183" r="22" fill="#0f766e"/>
+  <rect x="304" y="168" width="68" height="16" rx="8" fill="#0f172a"/>
+  <rect x="304" y="194" width="46" height="14" rx="7" fill="#0f172a" fill-opacity="0.65"/>
+  <rect x="140" y="314" width="68" height="16" rx="8" fill="#0f766e"/>
+  <rect x="140" y="340" width="44" height="14" rx="7" fill="#0f766e" fill-opacity="0.55"/>
+</svg>

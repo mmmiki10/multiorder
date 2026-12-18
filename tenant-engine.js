@@ -1,0 +1,852 @@
+// MultiOrder Tenant, White-Label & Multi-Industry Engine v1.0
+window.TenantEngine = (function () {
+  const ACTIVE_ORG_KEY = 'multiorder_active_org_v1';
+  const SAVED_ORGS_KEY = 'multiorder_saved_orgs_v1';
+  const BACKUP_SCHEMA_VERSION = 2;
+
+  const BRAND_COLOR_PRESETS = [
+    { name: 'טורקיז', hex: '#0f766e' },
+    { name: 'כחול עסקי', hex: '#0284c7' },
+    { name: 'אינדיגו', hex: '#4f46e5' },
+    { name: 'ירוק טבע', hex: '#15803d' },
+    { name: 'כתום לוגיסטיקה', hex: '#d97706' },
+    { name: 'אדום בטיחות', hex: '#be123c' },
+    { name: 'שחור אלגנטי', hex: '#0f172a' },
+    { name: 'סגול מודרני', hex: '#7c3aed' }
+  ];
+
+  const BUILTIN_TEMPLATES = {
+    maintenance: {
+      id: 'maintenance',
+      version: 1,
+      name_he: 'תחזוקה ותפעול מבנים',
+      name_en: 'Facility Maintenance',
+      icon: '🛠️',
+      default_color: '#0f766e',
+      labels: {
+        site: 'אתר / מבנה', sites: 'אתרים', task: 'קריאת תחזוקה', tasks: 'קריאות',
+        worker: 'איש שטח', requester: 'אחראי אתר', manager: 'מנהל אזור', items: 'חלקים וחומרים'
+      },
+      categories: ['אינסטלציה', 'חשמל', 'מיזוג', 'נגרות ואלומיניום', 'מסגרות ובנייה', 'בטיחות וחצר', 'כללי']
+    },
+    cleaning: {
+      id: 'cleaning',
+      version: 1,
+      name_he: 'ניקיון ואחזקה',
+      name_en: 'Cleaning Services',
+      icon: '🧹',
+      default_color: '#0284c7',
+      labels: {
+        site: 'נכס / משרד', sites: 'נכסים', task: 'משימת ניקיון', tasks: 'משימות',
+        worker: 'עובד/ת ניקיון', requester: 'אחראי נכס', manager: 'מנהל עבודה', items: 'חומרי ניקוי וציוד'
+      },
+      categories: ['ניקיון שוטף', 'פוליש והברקה', 'חלונות וזכוכיות', 'חיטוי וחדרי רחצה', 'ניקיון אחרי שיפוץ', 'כללי']
+    },
+    delivery: {
+      id: 'delivery',
+      version: 1,
+      name_he: 'שליחויות והפצה',
+      name_en: 'Deliveries & Logistics',
+      icon: '📦',
+      default_color: '#d97706',
+      labels: {
+        site: 'יעד / לקוח', sites: 'יעדים', task: 'משלוח', tasks: 'משלוחים',
+        worker: 'שליח / נהג', requester: 'מוקד / שולח', manager: 'סדרן הפצה', items: 'חבילות ופריטים'
+      },
+      categories: ['משלוח רגיל', 'משלוח אקספרס', 'שביר / מיוחד', 'איסוף והחזרה', 'מסמכים', 'כללי']
+    },
+    gardening: {
+      id: 'gardening',
+      version: 1,
+      name_he: 'גינון ופיתוח נוף',
+      name_en: 'Landscaping & Gardening',
+      icon: '🌿',
+      default_color: '#15803d',
+      labels: {
+        site: 'גינה / שטח', sites: 'שטחים', task: 'עבודת גינון', tasks: 'עבודות',
+        worker: 'גנן', requester: 'לקוח / ועד', manager: 'מנהל עבודה', items: 'ציוד וחומרי גינון'
+      },
+      categories: ['כיסוח וגיזום', 'מערכת השקיה', 'שתילה ודישון', 'ניקוי שטח ומפוח', 'עצים וגדר חיה', 'כללי']
+    },
+    pest: {
+      id: 'pest',
+      version: 1,
+      name_he: 'הדברה ותברואה',
+      name_en: 'Pest Control',
+      icon: '🪲',
+      default_color: '#b45309',
+      labels: {
+        site: 'נכס / עסק', sites: 'אתרים', task: 'קריאת הדברה', tasks: 'קריאות',
+        worker: 'מדביר', requester: 'לקוח', manager: 'מנהל תפעול', items: 'חומרי הדברה וציוד'
+      },
+      categories: ['תיקנים ונמלים', 'מכרסמים', 'יתושים ומעופפים', 'יונים והרחקה', 'ביקורת תקופתית', 'כללי']
+    },
+    custom: {
+      id: 'custom',
+      version: 1,
+      name_he: 'מותאם אישית',
+      name_en: 'Custom Business',
+      icon: '✨',
+      default_color: '#4f46e5',
+      labels: {
+        site: 'אתר / יעד', sites: 'אתרים', task: 'משימה', tasks: 'משימות',
+        worker: 'איש צוות', requester: 'מזמין עבודה', manager: 'מנהל', items: 'ציוד ופריטים'
+      },
+      categories: ['כללי', 'דחוף', 'שירות', 'ביקורת', 'ציוד']
+    }
+  };
+
+  let templatesMap = JSON.parse(JSON.stringify(BUILTIN_TEMPLATES));
+  let activeOrg = null;
+  let setupDraftLogo = '';
+  let setupDraftTemplate = 'maintenance';
+  let setupDraftColor = '#0f766e';
+  let editDraftLogo = '';
+  let editDraftTemplate = 'maintenance';
+  let editDraftColor = '#0f766e';
+
+  function getConfig() {
+    return window.MULTIORDER_CONFIG || {
+      APP_NAME: 'MultiOrder',
+      APP_TAGLINE_HE: 'סדר וארגון רב-תחומי לצוותי שטח',
+      APP_TAGLINE_EN: 'All-in-One Multi-Field Operations',
+      APP_VERSION: '1.0.0',
+      SUPABASE_URL: '',
+      SUPABASE_ANON_KEY: '',
+      DEFAULT_BRAND_COLOR: '#0f766e',
+      DEFAULT_LANG: 'he',
+      DEFAULT_LOGO_URL: './icon.svg'
+    };
+  }
+
+  function hasCloudConfig() {
+    const c = getConfig();
+    return Boolean(c.SUPABASE_URL && String(c.SUPABASE_URL).startsWith('http') && c.SUPABASE_ANON_KEY && String(c.SUPABASE_ANON_KEY).length > 10);
+  }
+
+  function generateOrgId() {
+    return 'org-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+  }
+
+  function generateInviteCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let out = 'MO-';
+    for (let i = 0; i < 6; i++) {
+      out += chars[Math.floor(Math.random() * chars.length)];
+    }
+    return out;
+  }
+
+  function loadActiveOrg() {
+    try {
+      const raw = localStorage.getItem(ACTIVE_ORG_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.id && parsed.company_name) {
+          activeOrg = parsed;
+          return activeOrg;
+        }
+      }
+    } catch (e) {}
+    activeOrg = null;
+    return null;
+  }
+
+  function getSavedOrgsList() {
+    try {
+      const raw = localStorage.getItem(SAVED_ORGS_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveActiveOrg(org) {
+    activeOrg = org || null;
+    try {
+      if (activeOrg) {
+        localStorage.setItem(ACTIVE_ORG_KEY, JSON.stringify(activeOrg));
+        const saved = getSavedOrgsList().filter(x => x && x.id !== activeOrg.id);
+        saved.unshift({
+          id: activeOrg.id,
+          invite_code: activeOrg.invite_code,
+          company_name: activeOrg.company_name,
+          template_id: activeOrg.template_id,
+          brand_color: activeOrg.brand_color,
+          logo_url: activeOrg.logo_url || '',
+          lang: activeOrg.lang || 'he'
+        });
+        localStorage.setItem(SAVED_ORGS_KEY, JSON.stringify(saved.slice(0, 12)));
+      } else {
+        localStorage.removeItem(ACTIVE_ORG_KEY);
+      }
+    } catch (e) {}
+  }
+
+  function getOrgId() {
+    return (activeOrg && activeOrg.id) ? String(activeOrg.id) : 'default';
+  }
+
+  function scopedStorageKey(baseKey) {
+    return `mo_${getOrgId()}_${baseKey}`;
+  }
+
+  function getActiveTemplate() {
+    const tid = (activeOrg && activeOrg.template_id) || 'maintenance';
+    return templatesMap[tid] || BUILTIN_TEMPLATES.maintenance;
+  }
+
+  function getCompanyName() {
+    return (activeOrg && activeOrg.company_name) ? String(activeOrg.company_name).trim() : (getConfig().APP_NAME || 'MultiOrder');
+  }
+
+  function getLogoUrl() {
+    if (activeOrg && activeOrg.logo_url) return String(activeOrg.logo_url);
+    return getConfig().DEFAULT_LOGO_URL || './icon.svg';
+  }
+
+  function getBrandColor() {
+    const tpl = getActiveTemplate();
+    return (activeOrg && activeOrg.brand_color) || tpl.default_color || getConfig().DEFAULT_BRAND_COLOR || '#0f766e';
+  }
+
+  function getInviteCode() {
+    return (activeOrg && activeOrg.invite_code) ? String(activeOrg.invite_code) : '';
+  }
+
+  function getLang() {
+    return (activeOrg && activeOrg.lang === 'en') ? 'en' : 'he';
+  }
+
+  function label(key, fallback) {
+    const tpl = getActiveTemplate();
+    const custom = activeOrg && activeOrg.custom_labels && activeOrg.custom_labels[key];
+    if (custom) return custom;
+    return (tpl.labels && tpl.labels[key]) || fallback || key;
+  }
+
+  function getCategories() {
+    if (activeOrg && Array.isArray(activeOrg.custom_categories) && activeOrg.custom_categories.length) {
+      return activeOrg.custom_categories;
+    }
+    const tpl = getActiveTemplate();
+    return (Array.isArray(tpl.categories) && tpl.categories.length) ? tpl.categories : ['כללי'];
+  }
+
+  function getSafeSlug() {
+    const raw = getCompanyName().toLowerCase().replace(/[^a-z0-9\u0590-\u05ff]+/g, '-').replace(/^-+|-+$/g, '');
+    return raw || 'multiorder';
+  }
+
+  function darkenHex(hex, amount = 22) {
+    const clean = String(hex || '#0f766e').replace('#', '');
+    if (clean.length !== 6) return '#115e59';
+    const r = Math.max(0, parseInt(clean.slice(0, 2), 16) - amount);
+    const g = Math.max(0, parseInt(clean.slice(2, 4), 16) - amount);
+    const b = Math.max(0, parseInt(clean.slice(4, 6), 16) - amount);
+    return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+  }
+
+  function compressLogoImageFile(file) {
+    return new Promise((resolve) => {
+      if (!file) return resolve('');
+      const reader = new FileReader();
+      reader.onerror = () => resolve('');
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onerror = () => resolve('');
+        img.onload = () => {
+          try {
+            const MAX_SIZE = 320;
+            let w = img.width;
+            let h = img.height;
+            if (w > MAX_SIZE || h > MAX_SIZE) {
+              if (w >= h) {
+                h = Math.round((h * MAX_SIZE) / w);
+                w = MAX_SIZE;
+              } else {
+                w = Math.round((w * MAX_SIZE) / h);
+                h = MAX_SIZE;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/png'));
+          } catch (err) {
+            resolve('');
+          }
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function syncTemplatesFromCloud(sbClient) {
+    if (!sbClient) return templatesMap;
+    try {
+      const { data, error } = await sbClient.from('industry_templates').select('*');
+      if (!error && Array.isArray(data) && data.length) {
+        data.forEach(row => {
+          templatesMap[row.id] = {
+            id: row.id,
+            version: row.version || 1,
+            name_he: row.name_he,
+            name_en: row.name_en,
+            icon: row.icon || '✨',
+            default_color: row.default_color || '#0f766e',
+            labels: (row.config && row.config.labels) || (BUILTIN_TEMPLATES[row.id] && BUILTIN_TEMPLATES[row.id].labels) || BUILTIN_TEMPLATES.custom.labels,
+            categories: (row.config && row.config.categories) || ['כללי']
+          };
+        });
+      }
+    } catch (e) {}
+    return templatesMap;
+  }
+
+  async function uploadLogoToCloudIfAvailable(sbClient, orgId, dataUrl) {
+    if (!sbClient || !orgId || !dataUrl || !String(dataUrl).startsWith('data:image/')) return dataUrl;
+    try {
+      const parts = String(dataUrl).split(',');
+      const binary = atob(parts[1] || '');
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const blob = new Blob([bytes], { type: 'image/png' });
+      const path = `${orgId}/branding/logo-${Date.now()}.png`;
+      const { error } = await sbClient.storage.from('org-assets').upload(path, blob, { contentType: 'image/png', upsert: true });
+      if (error) return dataUrl;
+      const pub = sbClient.storage.from('org-assets').getPublicUrl(path);
+      if (pub && pub.data && pub.data.publicUrl) return pub.data.publicUrl;
+    } catch (e) {}
+    return dataUrl;
+  }
+
+  async function syncActiveOrgToCloud(sbClient) {
+    if (!sbClient || !activeOrg || !activeOrg.id) return false;
+    try {
+      let logoUrl = activeOrg.logo_url || '';
+      if (logoUrl.startsWith('data:image/')) {
+        const uploaded = await uploadLogoToCloudIfAvailable(sbClient, activeOrg.id, logoUrl);
+        if (uploaded && uploaded !== logoUrl) {
+          logoUrl = uploaded;
+          activeOrg.logo_url = uploaded;
+          saveActiveOrg(activeOrg);
+        }
+      }
+      const row = {
+        id: activeOrg.id,
+        invite_code: activeOrg.invite_code,
+        company_name: activeOrg.company_name,
+        logo_url: logoUrl,
+        brand_color: activeOrg.brand_color || '#0f766e',
+        template_id: activeOrg.template_id || 'maintenance',
+        lang: activeOrg.lang || 'he',
+        custom_labels: activeOrg.custom_labels || {},
+        custom_categories: activeOrg.custom_categories || [],
+        updated_at: new Date().toISOString()
+      };
+      const { error } = await sbClient.from('organizations').upsert(row, { onConflict: 'id' });
+      return !error;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function pullActiveOrgFromCloud(sbClient) {
+    if (!sbClient || !activeOrg || !activeOrg.id) return false;
+    try {
+      const { data, error } = await sbClient.from('organizations').select('*').eq('id', activeOrg.id).maybeSingle();
+      if (!error && data && data.id) {
+        activeOrg = {
+          ...activeOrg,
+          invite_code: data.invite_code || activeOrg.invite_code,
+          company_name: data.company_name || activeOrg.company_name,
+          logo_url: data.logo_url || activeOrg.logo_url || '',
+          brand_color: data.brand_color || activeOrg.brand_color || '#0f766e',
+          template_id: data.template_id || activeOrg.template_id || 'maintenance',
+          lang: data.lang || activeOrg.lang || 'he',
+          custom_labels: data.custom_labels || {},
+          custom_categories: data.custom_categories || []
+        };
+        saveActiveOrg(activeOrg);
+        applyBrandingToDom();
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  async function joinOrgByInviteCode(sbClient, rawCode) {
+    const code = String(rawCode || '').trim().toUpperCase();
+    if (!code) throw new Error('נא להזין קוד הצטרפות של החברה');
+    // Check local saved workspaces first (offline support)
+    const localMatch = getSavedOrgsList().find(o => String(o.invite_code || '').toUpperCase() === code);
+    if (!sbClient) {
+      if (localMatch) {
+        saveActiveOrg(localMatch);
+        return localMatch;
+      }
+      throw new Error('האפליקציה במצב מקומי ללא ענן — כדי להצטרף לצוות ממכשיר אחר יש לחבר Supabase בקובץ app-config.js.');
+    }
+    const { data, error } = await sbClient.rpc('find_organization_by_invite', { p_code: code });
+    if (error) {
+      // Fallback direct select
+      const direct = await sbClient.from('organizations').select('*').ilike('invite_code', code).maybeSingle();
+      if (!direct.error && direct.data) {
+        saveActiveOrg(direct.data);
+        return direct.data;
+      }
+      throw new Error('לא נמצאה חברה עם קוד ההזמנה הזה. בדוק את הקוד ונסה שוב.');
+    }
+    const found = Array.isArray(data) ? data[0] : data;
+    if (!found || !found.id) {
+      throw new Error('לא נמצאה חברה עם קוד ההזמנה הזה.');
+    }
+    saveActiveOrg(found);
+    return found;
+  }
+
+  function applyCategoriesToSelects() {
+    const cats = getCategories();
+    const selectIds = ['ntCategory', 'shopSingleCategory', 'sntpTicketCategory', 'mdNewCatSelect', 'usAutoTicketCategory'];
+    selectIds.forEach(id => {
+      const sel = document.getElementById(id);
+      if (!sel) return;
+      const prev = sel.value;
+      sel.innerHTML = cats.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join('');
+      if (prev && cats.includes(prev)) sel.value = prev;
+      else if (cats.includes('כללי')) sel.value = 'כללי';
+    });
+  }
+
+  function applyBrandingToDom() {
+    const company = getCompanyName();
+    const logo = getLogoUrl();
+    const color = getBrandColor();
+    const darker = darkenHex(color, 26);
+    const tpl = getActiveTemplate();
+    const lang = getLang();
+
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl';
+    document.documentElement.style.setProperty('--brand-primary', color);
+    document.documentElement.style.setProperty('--brand-primary-dark', darker);
+    document.title = `${company} • ${tpl.name_he}`;
+
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.setAttribute('content', color);
+
+    const header = document.getElementById('appMainHeader');
+    if (header) {
+      header.style.background = `linear-gradient(270deg, ${darker}, ${color})`;
+    }
+
+    document.querySelectorAll('[data-brand-name]').forEach(el => {
+      el.textContent = company;
+    });
+    document.querySelectorAll('[data-brand-full-title]').forEach(el => {
+      el.textContent = `${company} • ${tpl.name_he}`;
+    });
+    document.querySelectorAll('[data-brand-template-badge]').forEach(el => {
+      el.textContent = `${tpl.icon} ${tpl.name_he}`;
+    });
+    document.querySelectorAll('[data-brand-logo]').forEach(img => {
+      img.src = logo;
+      img.alt = company;
+    });
+    document.querySelectorAll('[data-brand-invite-code]').forEach(el => {
+      el.textContent = getInviteCode() || '—';
+    });
+    document.querySelectorAll('[data-lbl-sites]').forEach(el => {
+      el.textContent = label('sites', 'אתרים');
+    });
+    document.querySelectorAll('[data-lbl-worker]').forEach(el => {
+      el.textContent = label('worker', 'איש שטח');
+    });
+    document.querySelectorAll('[data-lbl-requester]').forEach(el => {
+      el.textContent = label('requester', 'אחראי אתר');
+    });
+    document.querySelectorAll('[data-lbl-manager]').forEach(el => {
+      el.textContent = label('manager', 'מנהל');
+    });
+
+    applyCategoriesToSelects();
+  }
+
+  // ==================== ONBOARDING UI (FIRST INSTALL) ====================
+  function renderTemplateCards(containerId, selectedId, onPickFnName) {
+    const box = document.getElementById(containerId);
+    if (!box) return;
+    const list = Object.values(templatesMap);
+    box.innerHTML = list.map(t => {
+      const active = t.id === selectedId;
+      return `
+        <button type="button" onclick="TenantEngine.${onPickFnName}('${t.id}')" class="p-2.5 rounded-xl border-2 text-right transition flex items-center gap-2 ${active ? 'bg-teal-50 border-teal-700 shadow-xs' : 'bg-white border-slate-200 hover:border-teal-300'}">
+          <span class="text-xl shrink-0">${t.icon}</span>
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold text-slate-900 truncate">${t.name_he}</div>
+            <div class="text-[10px] font-semibold text-slate-500 truncate">${t.name_en}</div>
+          </div>
+        </button>
+      `;
+    }).join('');
+  }
+
+  function renderColorSwatches(containerId, selectedHex, onPickFnName) {
+    const box = document.getElementById(containerId);
+    if (!box) return;
+    box.innerHTML = BRAND_COLOR_PRESETS.map(c => {
+      const active = String(selectedHex).toLowerCase() === c.hex.toLowerCase();
+      return `<button type="button" title="${c.name}" onclick="TenantEngine.${onPickFnName}('${c.hex}')" style="background:${c.hex};" class="w-7 h-7 rounded-full border-2 transition ${active ? 'border-slate-950 scale-110 ring-2 ring-offset-1 ring-slate-400' : 'border-white shadow-sm hover:scale-105'}"></button>`;
+    }).join('');
+  }
+
+  function selectSetupTemplate(tid) {
+    setupDraftTemplate = tid;
+    const tpl = templatesMap[tid];
+    if (tpl && tpl.default_color) setupDraftColor = tpl.default_color;
+    renderTemplateCards('setupTemplatesGrid', setupDraftTemplate, 'selectSetupTemplate');
+    renderColorSwatches('setupColorSwatches', setupDraftColor, 'selectSetupColor');
+    const cp = document.getElementById('setupBrandColorInput');
+    if (cp) cp.value = setupDraftColor;
+  }
+
+  function selectSetupColor(hex) {
+    setupDraftColor = hex;
+    renderColorSwatches('setupColorSwatches', setupDraftColor, 'selectSetupColor');
+    const cp = document.getElementById('setupBrandColorInput');
+    if (cp) cp.value = hex;
+  }
+
+  async function handleSetupLogoUpload(event) {
+    const file = event.target && event.target.files && event.target.files[0];
+    if (event.target) event.target.value = '';
+    if (!file) return;
+    const dataUrl = await compressLogoImageFile(file);
+    if (!dataUrl) return;
+    setupDraftLogo = dataUrl;
+    const img = document.getElementById('setupLogoPreview');
+    if (img) img.src = dataUrl;
+  }
+
+  function clearSetupLogo() {
+    setupDraftLogo = '';
+    const img = document.getElementById('setupLogoPreview');
+    if (img) img.src = getConfig().DEFAULT_LOGO_URL || './icon.svg';
+  }
+
+  function switchSetupTab(tab) {
+    ['create', 'join'].forEach(t => {
+      const btn = document.getElementById('setupTab-' + t);
+      const panel = document.getElementById('setupPanel-' + t);
+      if (!btn || !panel) return;
+      if (t === tab) {
+        btn.className = 'py-2 px-2 rounded-xl bg-teal-700 text-white shadow-sm font-extrabold text-xs transition';
+        panel.classList.remove('hidden');
+      } else {
+        btn.className = 'py-2 px-2 rounded-xl text-slate-600 hover:bg-white/70 font-extrabold text-xs transition';
+        panel.classList.add('hidden');
+      }
+    });
+  }
+
+  function openSetupScreen(defaultTab = 'create', prefillInviteCode = '') {
+    setupDraftTemplate = (activeOrg && activeOrg.template_id) || 'maintenance';
+    setupDraftColor = (activeOrg && activeOrg.brand_color) || '#0f766e';
+    setupDraftLogo = '';
+
+    const setupEl = document.getElementById('orgSetupScreen');
+    const gateEl = document.getElementById('loginGateScreen');
+    const shellEl = document.getElementById('lockedAppShell');
+    const bottomBar = document.getElementById('bottomQuickBar');
+
+    if (gateEl) gateEl.classList.add('hidden');
+    if (shellEl) shellEl.classList.add('hidden');
+    if (bottomBar) bottomBar.classList.add('hidden');
+    if (setupEl) setupEl.classList.remove('hidden');
+
+    renderTemplateCards('setupTemplatesGrid', setupDraftTemplate, 'selectSetupTemplate');
+    renderColorSwatches('setupColorSwatches', setupDraftColor, 'selectSetupColor');
+    const cp = document.getElementById('setupBrandColorInput');
+    if (cp) cp.value = setupDraftColor;
+    const prevImg = document.getElementById('setupLogoPreview');
+    if (prevImg) prevImg.src = getConfig().DEFAULT_LOGO_URL || './icon.svg';
+
+    const joinInp = document.getElementById('setupJoinCodeInput');
+    if (joinInp && prefillInviteCode) joinInp.value = prefillInviteCode;
+
+    // Show saved workspaces switcher if user already created/joined any on this device
+    const saved = getSavedOrgsList();
+    const savedWrap = document.getElementById('setupSavedOrgsWrap');
+    const savedList = document.getElementById('setupSavedOrgsList');
+    if (savedWrap && savedList) {
+      if (saved.length > 0) {
+        savedWrap.classList.remove('hidden');
+        savedList.innerHTML = saved.map(o => {
+          const tpl = templatesMap[o.template_id] || BUILTIN_TEMPLATES.custom;
+          return `
+            <button type="button" onclick="TenantEngine.switchToSavedOrg('${o.id}')" class="w-full text-right bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-400 rounded-xl p-2.5 flex items-center justify-between gap-2 transition">
+              <div class="flex items-center gap-2 min-w-0">
+                <img src="${o.logo_url || './icon.svg'}" class="w-8 h-8 rounded-lg object-contain bg-white border border-slate-200 p-0.5 shrink-0" />
+                <div class="min-w-0">
+                  <div class="text-xs font-extrabold text-slate-900 truncate">${o.company_name}</div>
+                  <div class="text-[10px] font-bold text-slate-500">${tpl.icon} ${tpl.name_he} • קוד: ${o.invite_code || '—'}</div>
+                </div>
+              </div>
+              <span class="text-xs font-extrabold text-teal-800 shrink-0">כניסה ◀</span>
+            </button>
+          `;
+        }).join('');
+      } else {
+        savedWrap.classList.add('hidden');
+      }
+    }
+
+    switchSetupTab(defaultTab);
+  }
+
+  async function submitCreateOrg(e) {
+    if (e) e.preventDefault();
+    const nameInp = document.getElementById('setupCompanyNameInput');
+    const mgrInp = document.getElementById('setupManagerNameInput');
+    const regInp = document.getElementById('setupRegionNameInput');
+    const pinInp = document.getElementById('setupManagerPinInput');
+
+    const companyName = (nameInp ? nameInp.value : '').trim();
+    if (!companyName) {
+      alert('נא להזין את שם החברה או העסק.');
+      if (nameInp) nameInp.focus();
+      return;
+    }
+
+    const mgrName = (mgrInp ? mgrInp.value : '').trim() || 'מנהל';
+    const regionName = (regInp ? regInp.value : '').trim() || 'אזור ראשי';
+    const mgrPin = (pinInp ? pinInp.value : '').trim();
+    const validPin = mgrPin.length >= 4 ? mgrPin : '1234';
+
+    const newOrg = {
+      id: generateOrgId(),
+      invite_code: generateInviteCode(),
+      company_name: companyName,
+      logo_url: setupDraftLogo || '',
+      brand_color: setupDraftColor || '#0f766e',
+      template_id: setupDraftTemplate || 'maintenance',
+      lang: 'he',
+      custom_labels: {},
+      custom_categories: [],
+      created_at: new Date().toISOString()
+    };
+
+    saveActiveOrg(newOrg);
+
+    // Seed initial manager, region & PIN into this new organization's isolated storage
+    try {
+      localStorage.setItem(scopedStorageKey('mo_regions_v1'), JSON.stringify([regionName]));
+      localStorage.setItem(scopedStorageKey('mo_managers_v1'), JSON.stringify([{ id: 'am-1', name: mgrName, region: regionName, phone: '', staff: [] }]));
+      localStorage.setItem(scopedStorageKey('mo_staff_v1'), JSON.stringify([mgrName]));
+      localStorage.setItem(scopedStorageKey('mo_gardens_v1'), JSON.stringify([]));
+      localStorage.setItem(scopedStorageKey('mo_tickets_v1'), JSON.stringify([]));
+      localStorage.setItem(scopedStorageKey('mo_manager_pin_v1'), validPin);
+      localStorage.setItem(scopedStorageKey('mo_teacher_pin_v1'), '1234');
+      localStorage.setItem(scopedStorageKey('mo_tech_pin_v1'), '1234');
+      localStorage.setItem(scopedStorageKey('mo_persistent_auth_v1'), JSON.stringify({ mode: 'manager', pin: validPin, savedAt: new Date().toISOString() }));
+      localStorage.setItem(scopedStorageKey('mo_unlocked_roles_v1'), JSON.stringify({ manager: validPin }));
+    } catch (err) {}
+
+    if (typeof sb !== 'undefined' && sb) {
+      await syncActiveOrgToCloud(sb);
+    }
+
+    window.location.reload();
+  }
+
+  async function submitJoinOrg(e) {
+    if (e) e.preventDefault();
+    const inp = document.getElementById('setupJoinCodeInput');
+    const errEl = document.getElementById('setupJoinError');
+    if (errEl) errEl.classList.add('hidden');
+    const code = (inp ? inp.value : '').trim();
+    try {
+      await joinOrgByInviteCode(typeof sb !== 'undefined' ? sb : null, code);
+      window.location.reload();
+    } catch (err) {
+      if (errEl) {
+        errEl.textContent = '❌ ' + (err.message || 'שגיאה בהצטרפות לחברה');
+        errEl.classList.remove('hidden');
+      }
+    }
+  }
+
+  function switchToSavedOrg(orgId) {
+    const found = getSavedOrgsList().find(o => o && o.id === orgId);
+    if (!found) return;
+    saveActiveOrg(found);
+    window.location.reload();
+  }
+
+  // ==================== BRANDING & WORKSPACE SETTINGS MODAL (MANAGER) ====================
+  function selectEditTemplate(tid) {
+    editDraftTemplate = tid;
+    const tpl = templatesMap[tid];
+    if (tpl && tpl.default_color) editDraftColor = tpl.default_color;
+    renderTemplateCards('brandEditTemplatesGrid', editDraftTemplate, 'selectEditTemplate');
+    renderColorSwatches('brandEditColorSwatches', editDraftColor, 'selectEditColor');
+    const cp = document.getElementById('brandEditColorInput');
+    if (cp) cp.value = editDraftColor;
+  }
+
+  function selectEditColor(hex) {
+    editDraftColor = hex;
+    renderColorSwatches('brandEditColorSwatches', editDraftColor, 'selectEditColor');
+    const cp = document.getElementById('brandEditColorInput');
+    if (cp) cp.value = hex;
+  }
+
+  async function handleEditLogoUpload(event) {
+    const file = event.target && event.target.files && event.target.files[0];
+    if (event.target) event.target.value = '';
+    if (!file) return;
+    const dataUrl = await compressLogoImageFile(file);
+    if (!dataUrl) return;
+    editDraftLogo = dataUrl;
+    const img = document.getElementById('brandEditLogoPreview');
+    if (img) img.src = dataUrl;
+  }
+
+  function clearEditLogo() {
+    editDraftLogo = '';
+    const img = document.getElementById('brandEditLogoPreview');
+    if (img) img.src = getConfig().DEFAULT_LOGO_URL || './icon.svg';
+  }
+
+  function openBrandingModal() {
+    if (!activeOrg) {
+      openSetupScreen('create');
+      return;
+    }
+    editDraftTemplate = activeOrg.template_id || 'maintenance';
+    editDraftColor = activeOrg.brand_color || '#0f766e';
+    editDraftLogo = activeOrg.logo_url || '';
+
+    const nameInp = document.getElementById('brandEditNameInput');
+    if (nameInp) nameInp.value = activeOrg.company_name || '';
+    const img = document.getElementById('brandEditLogoPreview');
+    if (img) img.src = editDraftLogo || getConfig().DEFAULT_LOGO_URL || './icon.svg';
+    const cp = document.getElementById('brandEditColorInput');
+    if (cp) cp.value = editDraftColor;
+    const codeEl = document.getElementById('brandInviteCodeDisplay');
+    if (codeEl) codeEl.textContent = activeOrg.invite_code || '—';
+
+    renderTemplateCards('brandEditTemplatesGrid', editDraftTemplate, 'selectEditTemplate');
+    renderColorSwatches('brandEditColorSwatches', editDraftColor, 'selectEditColor');
+
+    document.getElementById('orgBrandingModal')?.classList.remove('hidden');
+  }
+
+  function closeBrandingModal() {
+    document.getElementById('orgBrandingModal')?.classList.add('hidden');
+  }
+
+  async function saveBrandingModal(e) {
+    if (e) e.preventDefault();
+    if (!activeOrg) return;
+    const nameVal = (document.getElementById('brandEditNameInput')?.value || '').trim();
+    if (!nameVal) {
+      alert('נא להזין שם חברה.');
+      return;
+    }
+    activeOrg = {
+      ...activeOrg,
+      company_name: nameVal,
+      logo_url: editDraftLogo,
+      brand_color: editDraftColor,
+      template_id: editDraftTemplate
+    };
+    saveActiveOrg(activeOrg);
+    applyBrandingToDom();
+    if (typeof sb !== 'undefined' && sb) {
+      await syncActiveOrgToCloud(sb);
+    }
+    closeBrandingModal();
+    if (typeof renderAll === 'function') renderAll();
+  }
+
+  function copyTeamInviteLink() {
+    const code = getInviteCode();
+    if (!code) return;
+    const base = (window.location.origin + window.location.pathname).replace(/\/index\.html$/i, '/');
+    const url = `${base}?join=${encodeURIComponent(code)}`;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(() => {
+        const btn = document.getElementById('brandCopyInviteBtn');
+        if (btn) {
+          btn.textContent = '✅ קישור צוות הועתק!';
+          setTimeout(() => { btn.textContent = '📋 העתק קישור הצטרפות לצוות'; }, 2400);
+        }
+      }).catch(() => {});
+    }
+  }
+
+  function shareTeamInviteWhatsApp() {
+    const code = getInviteCode();
+    if (!code) return;
+    const base = (window.location.origin + window.location.pathname).replace(/\/index\.html$/i, '/');
+    const url = `${base}?join=${encodeURIComponent(code)}`;
+    const msg = [
+      `*הזמנה להצטרפות לצוות • ${getCompanyName()}* 🚀`,
+      `קוד חברה לסנכרון משותף: *${code}*`,
+      `לחץ על הקישור להצטרפות ישירה לאפליקציה:`,
+      url
+    ].join('\n');
+    if (typeof openWhatsAppUrlSafe === 'function') openWhatsAppUrlSafe(msg);
+    else window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+  }
+
+  loadActiveOrg();
+
+  return {
+    BACKUP_SCHEMA_VERSION,
+    getConfig,
+    hasCloudConfig,
+    getActiveOrg: () => activeOrg,
+    setActiveOrg: (org) => { saveActiveOrg(org); applyBrandingToDom(); },
+    getOrgId,
+    scopedStorageKey,
+    getActiveTemplate,
+    getCompanyName,
+    getLogoUrl,
+    getBrandColor,
+    getInviteCode,
+    getLang,
+    label,
+    getCategories,
+    getSafeSlug,
+    syncTemplatesFromCloud,
+    syncActiveOrgToCloud,
+    pullActiveOrgFromCloud,
+    joinOrgByInviteCode,
+    applyBrandingToDom,
+    openSetupScreen,
+    switchSetupTab,
+    selectSetupTemplate,
+    selectSetupColor,
+    handleSetupLogoUpload,
+    clearSetupLogo,
+    submitCreateOrg,
+    submitJoinOrg,
+    switchToSavedOrg,
+    openBrandingModal,
+    closeBrandingModal,
+    selectEditTemplate,
+    selectEditColor,
+    handleEditLogoUpload,
+    clearEditLogo,
+    saveBrandingModal,
+    copyTeamInviteLink,
+    shareTeamInviteWhatsApp
+  };
+})();

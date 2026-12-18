@@ -1,0 +1,26 @@
+{
+  "id": "./index.html?v=multiorder-v1",
+  "name": "MultiOrder • All-in-One Field Organization",
+  "short_name": "MultiOrder",
+  "description": "מערכת רב-תחומית לניהול משימות, תחזוקה, ניקיון, שליחויות וצוותי שטח בהתאמה אישית לכל עסק",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "portrait",
+  "dir": "rtl",
+  "lang": "he",
+  "theme_color": "#0f766e",
+  "background_color": "#ffffff",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
