@@ -1063,14 +1063,12 @@ window.BillingEngine = (function () {
           bullets_he: [
             '♾️ ללא הגבלת אתרים, עובדים ואזורים',
             '🏢 עד 3 תחומים / מחלקות תחת אותו מנוי (למשל תחזוקה + ניקיון + שליחויות)',
-            '🗺️ מפת שליטה ארצית מלאה ומנהלי אזורים',
-            '⚡ תמיכה מועדפת והקמה מלווה'
+            '🗺️ מפת שליטה ארצית מלאה ומנהלי אזורים'
           ],
           bullets_en: [
             '♾️ Unlimited Sites, Crew & Regions',
             '🏢 Up to 3 Industries / Departments on 1 Subscription',
-            '🗺️ Full Multi-Region Command Map & Area Managers',
-            '⚡ Priority Onboarding & Support'
+            '🗺️ Full Multi-Region Command Map & Area Managers'
           ]
         }
       ];
