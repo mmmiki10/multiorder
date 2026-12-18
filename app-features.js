@@ -199,25 +199,13 @@ function parseWhatsAppFaultMessage(rawInput) {
       }
     }
   }
-  const finalRegion = matchedRegion || regionsList[0] || 'אזור ראשי';
+  const finalRegion = matchedRegion || regionsList[0] || getDefaultRegionName();
   const assignedTo = getRegionalAssignee(finalRegion);
 
-  // 4. Detect Category
-  let category = 'כללי';
-  const categoryRules = [
-    { cat: 'אינסטלציה', words: ['נזילה', 'דליפה', 'ברז', 'ניאגרה', 'אסלה', 'שירותים', 'כיור', 'ביוב', 'סתימה', 'הצפה', 'צינור', 'מים', 'דוד', 'סיפון'] },
-    { cat: 'חשמל', words: ['חשמל', 'קצר', 'פחת', 'מנורה', 'תאורה', 'נורה', 'שקע', 'מפסק', 'לוח חשמל', 'לד'] },
-    { cat: 'מיזוג', words: ['מזגן', 'מיזוג', 'מקרר', 'מחמם', 'שלט מזגן', 'טפטוף מהמזגן'] },
-    { cat: 'נגרות ואלומיניום', words: ['דלת', 'מנעול', 'צילינדר', 'ידית', 'חלון', 'תריס', 'ארון', 'מגירה', 'משקוף'] },
-    { cat: 'מסגרות ובנייה', words: ['שער', 'גדר', 'ריתוך', 'ציר', 'סורג', 'גג', 'רטיבות', 'טיח', 'קיר', 'ריצוף'] },
-    { cat: 'בטיחות וחצר', words: ['חצר', 'מתקן', 'בטיחות', 'מפגע', 'ארגז חול', 'הצללה', 'דשא'] }
-  ];
-  for (const rule of categoryRules) {
-    if (rule.words.some(w => lower.includes(w))) {
-      category = rule.cat;
-      break;
-    }
-  }
+  // 4. Detect Category dynamically per active industry template
+  const category = (window.TenantEngine && window.TenantEngine.guessCategory)
+    ? window.TenantEngine.guessCategory(cleaned)
+    : 'כללי';
 
   // 5. Detect Priority
   let priority = 'רגילה';
@@ -320,13 +308,13 @@ function analyzeWhatsAppText() {
   }
 
   if (parsed.isExactGardenMatch) {
-    badge.textContent = '✅ זוהה גן מדויק!';
+    badge.textContent = `✅ זוהה ${moLbl('siteShort', 'יעד')} מדויק!`;
     badge.className = 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300';
   } else if (parsed.town) {
     badge.textContent = '📍 זוהה יישוב ואזור';
     badge.className = 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300';
   } else {
-    badge.textContent = '⚠️ בחר גן ידנית בשיבוץ';
+    badge.textContent = `⚠️ בחר ${moLbl('siteShort', 'יעד')} ידנית בשיבוץ`;
     badge.className = 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200';
   }
 
@@ -334,7 +322,7 @@ function analyzeWhatsAppText() {
   prevTown.textContent = parsed.town || 'לא צוין יישוב';
   prevGarden.textContent = parsed.garden
     ? gardenNameWithAddressText(parsed.garden)
-    : (parsed.customGardenName ? `${parsed.customGardenName} (מוסד חדש)` : 'לא זוהה שם מוסד — ייבחר בטופס');
+    : (parsed.customGardenName ? `${parsed.customGardenName} (${moLbl('siteShort', 'יעד')} חדש)` : `לא זוהה ${moLbl('siteShort', 'יעד')} — ייבחר בטופס`);
   prevCatPrio.textContent = `${parsed.category} • ${parsed.priority}`;
   prevAssignee.textContent = parsed.assignedTo || '—';
   prevTitle.textContent = parsed.title || '—';
@@ -435,7 +423,7 @@ async function createTicketDirectlyFromParsed(parsed, showBanner = true) {
     town: parsed.town || (parsed.garden && parsed.garden.town) || 'כללי',
     kindergarten: gardenLabel,
     category: parsed.category || 'כללי',
-    title: parsed.title || 'קריאת תחזוקה מווצאפ',
+    title: parsed.title || `${moLbl('task', 'משימה')} מווצאפ`,
     description: `התקבל מווצאפ: "${parsed.rawText}"`,
     priority: parsed.priority || 'רגילה',
     status: 'פתוחה',
@@ -454,7 +442,7 @@ async function createTicketDirectlyFromParsed(parsed, showBanner = true) {
     const bTitle = document.getElementById('waAutoBannerTitle');
     const bDesc = document.getElementById('waAutoBannerDesc');
     if (banner && bTitle && bDesc) {
-      bTitle.textContent = `✅ נקלטה קריאה מווצאפ ושובצה באזור ${parsed.region}!`;
+      bTitle.textContent = `✅ נקלט ${moLbl('task', 'משימה')} מווצאפ ושובץ באזור ${parsed.region}!`;
       bDesc.textContent = `${gardenNameWithAddressText(parsed.garden, gardenLabel, parsed.town)} • ${newObj.title} (שויך ל-${newObj.assigned_to})`;
       banner.classList.remove('hidden');
     }
@@ -518,11 +506,11 @@ function updateWaGeneratedLinkPreview() {
 function sendGardenDirectWhatsAppById(gardenId) {
   const g = gardensList.find(x => x.id === gardenId);
   const url = buildGardenDirectReportUrl(gardenId);
-  const label = g ? gardenNameWithAddressText(g) : 'המוסד';
+  const label = g ? gardenNameWithAddressText(g) : moLbl('site', 'יעד');
   const msg = [
-    `*קישור ישיר לפתיחת קריאת תחזוקה • ${getBrandCompanyName()}* 🛠️`,
-    `🏫 *מוסד:* ${label}`,
-    `לדיווח מהיר על תקלה יש ללחוץ על הקישור הבא:`,
+    `*קישור ישיר ל${moLbl('taskNew', 'פתיחת משימה')} • ${getBrandCompanyName()}* ${moProfile().icon || ''}`,
+    `${moSiteIcon()} *${moLbl('site', 'יעד')}:* ${label}`,
+    `לפתיחה מהירה של ${moLbl('task', 'משימה')} יש ללחוץ על הקישור הבא:`,
     url
   ].join('\n');
   openWhatsAppUrlSafe(msg);
@@ -547,8 +535,8 @@ function copySelectedGardenLink() {
 function sendSecretaryPortalWhatsApp() {
   const url = `${safeGetAppBaseUrl()}?new=1`;
   const msg = [
-    `*מערכת קריאות תחזוקה ארצית • ${getBrandCompanyName()}* 🛠️`,
-    `קישור ישיר לפתיחת קריאות תחזוקה עבור כל המוסדות והאזורים:`,
+    `*מערכת ${moLbl('domainAction', 'ניהול')} • ${getBrandCompanyName()}* ${moProfile().icon || ''}`,
+    `קישור ישיר ל${moLbl('taskNew', 'פתיחת משימה')} עבור כל ה${moLbl('sites', 'יעדים')} והאזורים:`,
     url
   ].join('\n');
   openWhatsAppUrlSafe(msg);
@@ -615,11 +603,11 @@ async function handleIncomingUrlParams() {
       garden: matchedGarden,
       customGardenName: (!matchedGarden && gardenParam) ? gardenParam : '',
       town: (matchedGarden && matchedGarden.town) || townParam || '',
-      region: (matchedGarden && matchedGarden.region) || regionParam || (townParam ? inferRegionFromTown(townParam) : (regionsList[0] || 'אזור ראשי')),
+      region: (matchedGarden && matchedGarden.region) || regionParam || (townParam ? inferRegionFromTown(townParam) : (regionsList[0] || getDefaultRegionName())),
       category: 'כללי',
       priority: priorityParam || 'רגילה',
       title: titleParam || '',
-      assignedTo: getRegionalAssignee((matchedGarden && matchedGarden.region) || regionParam || regionsList[0] || 'אזור ראשי'),
+      assignedTo: getRegionalAssignee((matchedGarden && matchedGarden.region) || regionParam || regionsList[0] || getDefaultRegionName()),
       isExactGardenMatch: Boolean(matchedGarden)
     };
     openPreFilledNewTicketFromParsed(syntheticParsed);
@@ -955,8 +943,66 @@ function splitReportIntoCandidateItems(rawText) {
 function classifyReportFinding(itemText, inheritedCtx, reportTypePref = 'auto') {
   const clean = String(itemText || '').trim();
   const lower = clean.toLowerCase();
+  const scCfg = (window.TenantEngine && window.TenantEngine.getScannerConfig)
+    ? window.TenantEngine.getScannerConfig()
+    : { enableSanitationFilter: true, sourceDefault: 'דוח בדיקה' };
 
-  // 1. Explicit Non-Maintenance Rules (Health / Sanitation / Pedagogical / Kitchen operations)
+  if (!scCfg.enableSanitationFilter) {
+    // Non-maintenance industries (Delivery, Cleaning, Gardening, Pest, Custom):
+    // NO egg-carton / Ministry of Health filtering — every valid line becomes a clean delivery/task item!
+    const lineCtx = detectKindergartenContextInLine(clean) || inheritedCtx || {};
+    const defaultGardenId = document.getElementById('rsDefaultGarden')?.value || 'AUTO';
+    const defaultRegion = document.getElementById('rsDefaultRegion')?.value || 'AUTO';
+    let finalGarden = lineCtx.gardenId ? gardensList.find(g => g.id === lineCtx.gardenId) : null;
+    if (!finalGarden && defaultGardenId !== 'AUTO') {
+      finalGarden = gardensList.find(g => g.id === defaultGardenId) || null;
+    }
+    const finalTown = (finalGarden && finalGarden.town) || lineCtx.town || '';
+    const finalRegion = (finalGarden && finalGarden.region)
+      || lineCtx.region
+      || (defaultRegion !== 'AUTO' ? defaultRegion : (finalTown ? inferRegionFromTown(finalTown) : (regionsList[0] || getDefaultRegionName())));
+
+    const category = (window.TenantEngine && window.TenantEngine.guessCategory)
+      ? window.TenantEngine.guessCategory(clean)
+      : (getActiveTemplateCategories()[0] || 'כללי');
+
+    let priority = 'רגילה';
+    if (['דחוף', 'דחופה', 'בהול', 'מיידי', 'אקספרס', 'היום'].some(w => lower.includes(w))) {
+      priority = 'דחופה';
+    } else if (['גבוהה', 'חשוב', 'שביר', 'בהקדם', 'תיאום'].some(w => lower.includes(w))) {
+      priority = 'גבוהה';
+    }
+
+    let cleanTitle = clean;
+    if (finalGarden) {
+      const disp = gardenDisplayTitle(finalGarden);
+      const base = stripTownSuffix(finalGarden.name, finalGarden.town);
+      [disp, base, finalGarden.town].forEach(tok => {
+        if (tok && tok.length >= 2) cleanTitle = cleanTitle.split(tok).join(' ');
+      });
+    }
+    cleanTitle = cleanTitle.replace(/^[,\-–:\s]+|[,\-–:\s]+$/g, '').replace(/\s{2,}/g, ' ').trim();
+    if (!cleanTitle || cleanTitle.length < 3) cleanTitle = clean;
+    if (cleanTitle.length > 95) cleanTitle = cleanTitle.slice(0, 92) + '...';
+
+    return {
+      id: makeId('rsi'),
+      selected: true,
+      isMaintenance: true,
+      rawText: clean,
+      title: cleanTitle,
+      category,
+      priority,
+      region: finalRegion,
+      town: finalTown || 'כללי',
+      gardenId: finalGarden ? finalGarden.id : '',
+      gardenLabel: finalGarden ? gardenDisplayTitle(finalGarden) : '',
+      assignedTo: getRegionalAssignee(finalRegion),
+      sourceLabel: scCfg.sourceDefault || moLbl('tasks', 'רשימת משימות')
+    };
+  }
+
+  // 1. Explicit Non-Maintenance Rules (Maintenance mode only)
   const nonMaintenanceRules = [
     {
       reason: 'תפעול גן ותברואה (קרטוני ביצים / אחסון ביצים)',
@@ -1057,7 +1103,7 @@ function classifyReportFinding(itemText, inheritedCtx, reportTypePref = 'auto') 
   const finalTown = (finalGarden && finalGarden.town) || lineCtx.town || '';
   const finalRegion = (finalGarden && finalGarden.region)
     || lineCtx.region
-    || (defaultRegion !== 'AUTO' ? defaultRegion : (finalTown ? inferRegionFromTown(finalTown) : (regionsList[0] || 'אזור ראשי')));
+    || (defaultRegion !== 'AUTO' ? defaultRegion : (finalTown ? inferRegionFromTown(finalTown) : (regionsList[0] || getDefaultRegionName())));
 
   let cleanTitle = clean;
   if (finalGarden) {
@@ -1170,7 +1216,7 @@ function promoteIgnoredItemToMaintenance(idx) {
     if (ctx && ctx.gardenId) g = gardensList.find(x => x.id === ctx.gardenId);
   }
 
-  const reg = (g && g.region) || (defaultRegion !== 'AUTO' ? defaultRegion : (regionsList[0] || 'אזור ראשי'));
+  const reg = (g && g.region) || (defaultRegion !== 'AUTO' ? defaultRegion : (regionsList[0] || getDefaultRegionName()));
   scannedReportItems[idx] = {
     id: makeId('rsi'),
     selected: true,
@@ -1184,7 +1230,7 @@ function promoteIgnoredItemToMaintenance(idx) {
     gardenId: g ? g.id : '',
     gardenLabel: g ? gardenDisplayTitle(g) : '',
     assignedTo: getRegionalAssignee(reg),
-    sourceLabel: 'דוח בטיחות / בריאות'
+    sourceLabel: (window.TenantEngine && window.TenantEngine.getScannerConfig) ? window.TenantEngine.getScannerConfig().sourceDefault : 'קליטת רשימה'
   };
   resetRsReviewConfirmation();
   renderReportScannerResults();
@@ -1204,7 +1250,7 @@ function renderReportScannerResults() {
   const missingAlert = document.getElementById('rsMissingGardenAlert');
   if (missingAlert) {
     if (missingGardenCount > 0) {
-      missingAlert.textContent = `🚨 שים לב: ל-${missingGardenCount} קריאות מסומנות לא זוהה מוסד — חובה לבחור להן מוסד (או לבחור ״מוסד ברירת מחדל״ למעלה) לפני ההעלאה!`;
+      missingAlert.textContent = `🚨 שים לב: ל-${missingGardenCount} פריטים מסומנים לא זוהה ${moLbl('siteShort', 'יעד')} — חובה לבחור ${moLbl('siteShort', 'יעד')} לפני האישור!`;
       missingAlert.classList.remove('hidden');
     } else {
       missingAlert.classList.add('hidden');
@@ -1223,11 +1269,11 @@ function renderReportScannerResults() {
     if (selectedCount === 0) {
       importBtn.textContent = 'לא נבחרו סעיפים להכנסה';
     } else if (missingGardenCount > 0) {
-      importBtn.textContent = `⚠️ חובה לבחור מוסד ל-${missingGardenCount} קריאות לפני אישור`;
+      importBtn.textContent = `⚠️ חובה לבחור ${moLbl('siteShort', 'יעד')} ל-${missingGardenCount} פריטים לפני אישור`;
     } else if (!rsReviewConfirmed) {
-      importBtn.textContent = `☑️ סמן אישור בדיקת פרטים למעלה (${selectedCount} קריאות)`;
+      importBtn.textContent = `☑️ סמן אישור בדיקת פרטים למעלה (${selectedCount} ${moLbl('tasks', 'משימות')})`;
     } else {
-      importBtn.textContent = `✅ אשר והכנס ${selectedCount} קריאות לאפליקציה`;
+      importBtn.textContent = `✅ אשר והכנס ${selectedCount} ${moLbl('tasks', 'משימות')} לאפליקציה`;
     }
     importBtn.disabled = !canSubmit;
     importBtn.className = canSubmit
@@ -1265,8 +1311,8 @@ function renderReportScannerResults() {
             <input value="${escapeAttr(it.title)}" onchange="updateScannedItemField(${it._idx}, 'title', this.value)" class="w-full bg-slate-50 border border-slate-200 focus:border-teal-600 rounded-lg px-2.5 py-1.5 text-xs font-extrabold text-slate-900 outline-none" />
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
               <select onchange="updateScannedItemField(${it._idx}, 'gardenId', this.value)" class="${selectCls}">
-                <option value="" ${!it.gardenId ? 'selected' : ''}>⚠️ חובה לבחור מוסד...</option>
-                ${gardensList.map(g => `<option value="${escapeAttr(g.id)}" ${it.gardenId === g.id ? 'selected' : ''}>🏫 ${escapeHtml(gardenNameWithAddressText(g))} (${escapeHtml(g.region)})</option>`).join('')}
+                <option value="" ${!it.gardenId ? 'selected' : ''}>⚠️ חובה לבחור ${moLbl('site', 'יעד')}...</option>
+                ${gardensList.map(g => `<option value="${escapeAttr(g.id)}" ${it.gardenId === g.id ? 'selected' : ''}>${moSiteIcon()} ${escapeHtml(gardenNameWithAddressText(g))} (${escapeHtml(g.region)})</option>`).join('')}
               </select>
               <select onchange="updateScannedItemField(${it._idx}, 'category', this.value)" class="bg-slate-100 border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-800">
                 ${categories.map(c => `<option value="${escapeAttr(c)}" ${it.category === c ? 'selected' : ''}>🔧 ${escapeHtml(c)}</option>`).join('')}
@@ -1357,8 +1403,8 @@ async function importScannedMaintenanceItems() {
     const bTitle = document.getElementById('reportScanBannerTitle');
     const bDesc = document.getElementById('reportScanBannerDesc');
     if (banner && bTitle && bDesc) {
-      bTitle.textContent = `✅ נקלטו ${toImport.length} ליקויי תחזוקה ושובצו בהצלחה!`;
-      bDesc.textContent = `אזורים: ${Array.from(regionsTouched).join(', ')} • מוסדות: ${Array.from(gardensTouched).join(', ')}${ignoredCount > 0 ? ` (סוננו ${ignoredCount} סעיפים שאינם שייכים לתחזוקה)` : ''}`;
+      bTitle.textContent = `✅ נקלטו ${toImport.length} ${moLbl('tasks', 'משימות')} ושובצו בהצלחה!`;
+      bDesc.textContent = `אזורים: ${Array.from(regionsTouched).join(', ')} • ${moLbl('sites', 'יעדים')}: ${Array.from(gardensTouched).join(', ')}${ignoredCount > 0 ? ` (סוננו ${ignoredCount} שורות)` : ''}`;
       banner.classList.remove('hidden');
     }
   };
@@ -1709,7 +1755,7 @@ function renderMyInstitutionsModalList() {
     return gardenDisplayTitle(a).localeCompare(gardenDisplayTitle(b), 'he');
   });
 
-  if (countEl) countEl.textContent = `${filtered.length} מוסדות`;
+  if (countEl) countEl.textContent = `${filtered.length} ${escapeHtml(moLbl('sites', 'יעדים'))}`;
 
   if (!filtered.length) {
     listEl.innerHTML = `<div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center text-xs font-bold text-slate-500">לא נמצאו מוסדות תואמים לחיפוש</div>`;
@@ -1722,7 +1768,7 @@ function renderMyInstitutionsModalList() {
       <button type="button" onclick="togglePinMyInstitution('${escapeAttr(g.id)}')" class="w-full text-right p-2.5 rounded-xl border-2 transition flex items-center justify-between gap-2 ${isPinned ? 'bg-amber-50 border-amber-400 shadow-xs' : 'bg-white border-slate-200 hover:border-teal-300'}">
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="text-xs font-extrabold text-slate-900">🏫 ${escapeHtml(gardenDisplayTitle(g))}</span>
+            <span class="text-xs font-extrabold text-slate-900">${moSiteIcon()} ${escapeHtml(gardenDisplayTitle(g))}</span>
             ${gardenAddressBadgeHtml(g, g.town)}
           </div>
           <div class="text-[10px] font-bold text-slate-500 mt-0.5">🗺️ אזור ${escapeHtml(g.region)} • 📍 ${escapeHtml(g.town || 'כללי')}</div>
@@ -1751,7 +1797,7 @@ function buildTeacherTicketProgressStepperHtml(t) {
     : 'bg-slate-200';
   const line23Cls = step3Done ? 'bg-emerald-500' : 'bg-slate-200';
 
-  const step2Label = isWaiting ? 'ממתין לחלק' : 'בטיפול';
+  const step2Label = isWaiting ? moStatusLbl('ממתין לחלק') : moStatusLbl('בטיפול');
   const step2DotCls = step2Done
     ? 'bg-emerald-600 text-white border-emerald-600'
     : (isWaiting
@@ -1769,6 +1815,7 @@ function buildTeacherTicketProgressStepperHtml(t) {
   const step3TextCls = step3Done ? 'text-emerald-800' : 'text-slate-400';
 
   let statusCalloutHtml = '';
+  const tplId = (window.TenantEngine && window.TenantEngine.getTemplateId) ? window.TenantEngine.getTemplateId() : 'maintenance';
   if (isWaiting) {
     const missingParts = (Array.isArray(t.materials) ? t.materials : [])
       .map(m => String(m || '').replace(/^חסר:\s*/, '').trim())
@@ -1776,17 +1823,20 @@ function buildTeacherTicketProgressStepperHtml(t) {
     const partsDetail = missingParts.length
       ? ` <span class="font-extrabold">(${escapeHtml(missingParts.join(', '))})</span>`
       : '';
+    const waitMsg = tplId === 'delivery'
+      ? `המשלוח בסטטוס ${moStatusLbl('ממתין לחלק')}${partsDetail} — נעדכן מיד עם תיאום המסירה.`
+      : `${moStatusLbl('ממתין לחלק')}${partsDetail} — נעדכן מיד בהמשך הטיפול.`;
     statusCalloutHtml = `
       <div class="mt-2 bg-purple-50 border border-purple-200/90 text-purple-950 rounded-xl px-2.5 py-2 text-[11px] font-bold flex items-start gap-1.5 leading-snug">
-        <span class="shrink-0">📦</span>
-        <span>הוזמן / נדרש חלק לתיקון${partsDetail} — נעדכן מיד עם הגעתו לביצוע.</span>
+        <span class="shrink-0">${moStatusIcon('ממתין לחלק')}</span>
+        <span>${waitMsg}</span>
       </div>
     `;
   } else if (isInProg) {
     statusCalloutHtml = `
       <div class="mt-2 bg-amber-50/90 border border-amber-200 text-amber-950 rounded-xl px-2.5 py-1.5 text-[11px] font-bold flex items-center gap-1.5">
-        <span>🔧</span>
-        <span>הקריאה בטיפול פעיל של צוות התחזוקה.</span>
+        <span>${moStatusIcon('בטיפול')}</span>
+        <span>${moStatusLbl('בטיפול')} — בטיפול פעיל של ${escapeHtml(moLbl('worker', 'איש הצוות'))}.</span>
       </div>
     `;
   } else if (isDone) {
@@ -1794,15 +1844,15 @@ function buildTeacherTicketProgressStepperHtml(t) {
     const closedStr = (meta && meta.closed_at) ? ` בתאריך ${formatDateOnlyShortHe(meta.closed_at)}` : '';
     statusCalloutHtml = `
       <div class="mt-2 bg-emerald-50 border border-emerald-200 text-emerald-950 rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold flex items-center gap-1.5">
-        <span>✅</span>
-        <span>הטיפול הושלם ונסגר בהצלחה${escapeHtml(closedStr)}.</span>
+        <span>${moStatusIcon('טופלה')}</span>
+        <span>${moStatusLbl('טופלה')} בהצלחה${escapeHtml(closedStr)}.</span>
       </div>
     `;
   } else {
     statusCalloutHtml = `
       <div class="mt-2 bg-slate-100/90 border border-slate-200 text-slate-700 rounded-xl px-2.5 py-1.5 text-[11px] font-bold flex items-center gap-1.5">
-        <span>📋</span>
-        <span>הקריאה התקבלה במערכת ותשובץ לטיפול צוות התחזוקה.</span>
+        <span>${moStatusIcon('פתוחה')}</span>
+        <span>${moStatusLbl('פתוחה')} — נקלט במערכת וישובץ ל${escapeHtml(moLbl('worker', 'איש הצוות'))}.</span>
       </div>
     `;
   }
@@ -1813,7 +1863,7 @@ function buildTeacherTicketProgressStepperHtml(t) {
         <!-- Step 1: Opened -->
         <div class="flex flex-col items-center gap-0.5 shrink-0 min-w-[54px]">
           <span class="w-6 h-6 rounded-full border-2 flex items-center justify-center text-[11px] font-extrabold bg-teal-700 text-white border-teal-700">✓</span>
-          <span class="text-[10px] font-extrabold text-teal-900">נפתחה</span>
+          <span class="text-[10px] font-extrabold text-teal-900">${escapeHtml(moStatusLbl('פתוחה'))}</span>
         </div>
 
         <div class="flex-1 h-1 rounded-full ${line12Cls} -mt-3.5"></div>
@@ -1821,7 +1871,7 @@ function buildTeacherTicketProgressStepperHtml(t) {
         <!-- Step 2: In Progress / Waiting Part -->
         <div class="flex flex-col items-center gap-0.5 shrink-0 min-w-[64px]">
           <span class="w-6 h-6 rounded-full border-2 flex items-center justify-center text-[11px] font-extrabold ${step2DotCls}">
-            ${step2Done ? '✓' : (isWaiting ? '📦' : (isInProg ? '🔧' : '2'))}
+            ${step2Done ? '✓' : (isWaiting ? moStatusIcon('ממתין לחלק') : (isInProg ? moStatusIcon('בטיפול') : '2'))}
           </span>
           <span class="text-[10px] font-extrabold ${step2TextCls}">${step2Label}</span>
         </div>
@@ -1833,7 +1883,7 @@ function buildTeacherTicketProgressStepperHtml(t) {
           <span class="w-6 h-6 rounded-full border-2 flex items-center justify-center text-[11px] font-extrabold ${step3DotCls}">
             ${step3Done ? '✓' : '3'}
           </span>
-          <span class="text-[10px] font-extrabold ${step3TextCls}">טופלה</span>
+          <span class="text-[10px] font-extrabold ${step3TextCls}">${escapeHtml(moStatusLbl('טופלה'))}</span>
         </div>
       </div>
       ${statusCalloutHtml}
@@ -1854,7 +1904,7 @@ function openTeacherTicketUpdateModal(ticketId) {
   const noteInp = document.getElementById('ttuNoteInput');
 
   if (idEl) idEl.textContent = t.id;
-  if (gEl) gEl.textContent = `🏫 ${ctx.displayName || t.kindergarten}`;
+  if (gEl) gEl.textContent = `${moSiteIcon()} ${ctx.displayName || t.kindergarten}`;
   if (titleEl) titleEl.textContent = t.title;
   if (noteInp) noteInp.value = '';
   clearTeacherUpdatePhoto();
@@ -2008,8 +2058,10 @@ function buildTicketPhotosStripHtml(t, sizeCls = 'w-12 h-12 rounded-lg', showCap
 
   const tidAttr = escapeAttr(t.id);
   let html = '<div class="flex gap-2 mt-2 flex-wrap">';
+  const bShort = moPhotoLbl('beforeShort');
+  const aShort = moPhotoLbl('afterShort');
   beforeList.forEach((src, i) => {
-    const lbl = beforeList.length > 1 ? `לפני ${i + 1}` : 'לפני';
+    const lbl = beforeList.length > 1 ? `${bShort} ${i + 1}` : bShort;
     html += showCaptions
       ? `<div class="text-center">
            <img onclick="event.stopPropagation(); openTicketPhotosLightbox('${tidAttr}', ${i})" src="${escapeAttr(src)}" class="${sizeCls} object-cover border border-slate-300 cursor-pointer shadow-2xs" title="${lbl}" />
@@ -2022,7 +2074,7 @@ function buildTicketPhotosStripHtml(t, sizeCls = 'w-12 h-12 rounded-lg', showCap
   });
   afterList.forEach((src, j) => {
     const globalIdx = beforeList.length + j;
-    const lbl = afterList.length > 1 ? `אחרי ${j + 1} ✅` : 'אחרי ✅';
+    const lbl = afterList.length > 1 ? `${aShort} ${j + 1}` : aShort;
     html += showCaptions
       ? `<div class="text-center">
            <img onclick="event.stopPropagation(); openTicketPhotosLightbox('${tidAttr}', ${globalIdx})" src="${escapeAttr(src)}" class="${sizeCls} object-cover border-2 border-emerald-500 cursor-pointer shadow-2xs" title="${lbl}" />
@@ -2058,7 +2110,7 @@ function renderTeacherTicketCardHtml(ot) {
 
       <div class="flex items-start justify-between gap-1.5 mt-1.5">
         <p class="text-sm font-extrabold text-slate-900">${escapeHtml(ot.title)}</p>
-        <button type="button" onclick="openTransferTicketModal('${ot.id}')" title="העבר קריאה למוסד אחר" class="shrink-0 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[10px] font-extrabold px-2 py-0.5 rounded-lg transition">🔄 מוסד</button>
+        <button type="button" onclick="openTransferTicketModal('${ot.id}')" title="העבר ל${escapeAttr(moLbl('siteShort', 'יעד'))} אחר" class="shrink-0 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[10px] font-extrabold px-2 py-0.5 rounded-lg transition">🔄 ${escapeHtml(moLbl('siteShort', 'יעד'))}</button>
       </div>
 
       ${buildTicketAgeAndAuditHtml(ot)}
@@ -2072,7 +2124,7 @@ function renderTeacherTicketCardHtml(ot) {
       <!-- Action Footer for Building Manager -->
       <div class="flex flex-wrap items-center justify-between gap-2 mt-2.5 pt-2.5 border-t border-slate-200/70">
         ${ot.assigned_to && ot.assigned_to !== 'לא משויך'
-          ? `<span class="text-[11px] font-bold text-slate-500">👷 צוות מטפל: ${escapeHtml(ot.assigned_to)}</span>`
+          ? `<span class="text-[11px] font-bold text-slate-500">👤 ${escapeHtml(moLbl('worker', 'איש צוות'))}: ${escapeHtml(ot.assigned_to)}</span>`
           : `<span class="text-[11px] font-bold text-slate-400">${getBrandCompanyName()}</span>`
         }
         <div class="flex items-center gap-1.5">
@@ -2175,15 +2227,15 @@ function renderTeacherView() {
     if (pinnedGardens.length === 1) {
       const pg = pinnedGardens[0];
       const pName = gardenDisplayTitle(pg);
-      if (heroTitle) heroTitle.textContent = `🏫 ${pName}`;
-      if (heroSub) heroSub.textContent = `📍 ${formatGardenAddressInline(pg, pg.town)} • מעקב חי אחר הקריאות שלך`;
-      if (heroPrimaryLbl) heroPrimaryLbl.textContent = `דווח תקלה ב${pName}`;
-      if (heroPinText) heroPinText.textContent = 'החלף מוסד';
+      if (heroTitle) heroTitle.textContent = `${moSiteIcon()} ${pName}`;
+      if (heroSub) heroSub.textContent = `📍 ${formatGardenAddressInline(pg, pg.town)} • מעקב חי אחר ${moLbl('tasks', 'המשימות')} שלך`;
+      if (heroPrimaryLbl) heroPrimaryLbl.textContent = `${moLbl('taskNew', 'פתיחה חדשה')} • ${pName}`;
+      if (heroPinText) heroPinText.textContent = `החלף ${moLbl('siteShort', 'יעד')}`;
     } else {
-      if (heroTitle) heroTitle.textContent = `🏫 המוסדות שלי (${pinnedGardens.length})`;
+      if (heroTitle) heroTitle.textContent = `${moSiteIcon()} ה${moLbl('sites', 'יעדים')} שלי (${pinnedGardens.length})`;
       if (heroSub) heroSub.textContent = pinnedGardens.map(g => gardenDisplayTitle(g)).join(' • ');
-      if (heroPrimaryLbl) heroPrimaryLbl.textContent = 'פתיחת קריאת תחזוקה חדשה';
-      if (heroPinText) heroPinText.textContent = 'נהל מוסדות';
+      if (heroPrimaryLbl) heroPrimaryLbl.textContent = moLbl('taskNew', 'פתיחת משימה חדשה');
+      if (heroPinText) heroPinText.textContent = `נהל ${moLbl('sites', 'יעדים')}`;
     }
 
     if (heroCounters) {
@@ -2191,19 +2243,19 @@ function renderTeacherView() {
       heroCounters.innerHTML = `
         <button type="button" onclick="setTeacherStatusFilter('open')" class="bg-white/12 hover:bg-white/20 border border-white/15 rounded-xl py-1.5 px-1 transition">
           <div class="text-base font-extrabold leading-tight">${pOpen}</div>
-          <div class="text-[10px] text-sky-100 font-bold">⏳ פתוחות</div>
+          <div class="text-[10px] text-sky-100 font-bold">${moStatusIcon('פתוחה')} ${escapeHtml(moStatusLbl('פתוחה'))}</div>
         </button>
         <button type="button" onclick="setTeacherStatusFilter('inprog')" class="bg-white/12 hover:bg-white/20 border border-white/15 rounded-xl py-1.5 px-1 transition">
           <div class="text-base font-extrabold leading-tight text-amber-300">${pInProg}</div>
-          <div class="text-[10px] text-sky-100 font-bold">🔧 בטיפול</div>
+          <div class="text-[10px] text-sky-100 font-bold">${moStatusIcon('בטיפול')} ${escapeHtml(moStatusLbl('בטיפול'))}</div>
         </button>
         <button type="button" onclick="setTeacherStatusFilter('waiting')" class="bg-white/12 hover:bg-white/20 border border-white/15 rounded-xl py-1.5 px-1 transition">
           <div class="text-base font-extrabold leading-tight text-purple-200">${pWait}</div>
-          <div class="text-[10px] text-sky-100 font-bold">📦 לחלק</div>
+          <div class="text-[10px] text-sky-100 font-bold">${moStatusIcon('ממתין לחלק')} ${escapeHtml(moStatusLbl('ממתין לחלק'))}</div>
         </button>
         <button type="button" onclick="setTeacherStatusFilter('done')" class="bg-white/12 hover:bg-white/20 border border-white/15 rounded-xl py-1.5 px-1 transition">
           <div class="text-base font-extrabold leading-tight text-emerald-300">${pDone}</div>
-          <div class="text-[10px] text-sky-100 font-bold">✅ טופלו</div>
+          <div class="text-[10px] text-sky-100 font-bold">${moStatusIcon('טופלה')} ${escapeHtml(moStatusLbl('טופלה'))}</div>
         </button>
       `;
     }
@@ -2229,21 +2281,21 @@ function renderTeacherView() {
       `;
     }
   } else {
-    if (heroTitle) heroTitle.textContent = 'קריאות ומעקב תחזוקה';
-    if (heroSub) heroSub.textContent = 'לחצי על אזור ← יישוב ← מוסד לצפייה בקריאות, או הצמידי את המוסד שלך לפתיחה ישירה';
-    if (heroPrimaryLbl) heroPrimaryLbl.textContent = 'פתיחת קריאת תחזוקה חדשה';
-    if (heroPinText) heroPinText.textContent = 'הצמד מוסד';
+    if (heroTitle) heroTitle.textContent = `${moLbl('tasks', 'משימות')} ומעקב • ${getBrandCompanyName()}`;
+    if (heroSub) heroSub.textContent = `בחר אזור ← יישוב ← ${moLbl('siteShort', 'יעד')} לצפייה ב${moLbl('tasks', 'משימות')}, או הצמד ${moLbl('siteShort', 'יעד')} קבוע לפתיחה ישירה`;
+    if (heroPrimaryLbl) heroPrimaryLbl.textContent = moLbl('taskNew', 'פתיחת משימה חדשה');
+    if (heroPinText) heroPinText.textContent = `הצמד ${moLbl('siteShort', 'יעד')}`;
     if (heroCounters) heroCounters.classList.add('hidden');
 
     if (myInstBar) {
       myInstBar.innerHTML = `
         <div class="bg-amber-50 border border-amber-300 rounded-2xl p-3 flex items-center justify-between gap-2.5 shadow-2xs">
           <div class="min-w-0">
-            <div class="text-xs font-extrabold text-amber-950">⭐ עובדת במוסד קבוע?</div>
-            <div class="text-[11px] font-semibold text-amber-900 leading-snug">הצמידי אותו פעם אחת — ומהכניסה הבאה תראי את כל הקריאות שלך מיד בפתיחה!</div>
+            <div class="text-xs font-extrabold text-amber-950">⭐ עובד/ת מול ${escapeHtml(moLbl('siteShort', 'יעד'))} קבוע?</div>
+            <div class="text-[11px] font-semibold text-amber-900 leading-snug">הצמד אותו פעם אחת — ומהכניסה הבאה תראה את כל ה${escapeHtml(moLbl('tasks', 'משימות'))} שלך מיד בפתיחה!</div>
           </div>
           <button type="button" onclick="openMyInstitutionsModal()" class="shrink-0 bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-950 text-xs font-extrabold px-3 py-2 rounded-xl shadow-xs transition">
-            ⭐ הצמד מוסד
+            ⭐ הצמד ${escapeHtml(moLbl('siteShort', 'יעד'))}
           </button>
         </div>
       `;
@@ -2269,7 +2321,7 @@ function renderTeacherView() {
           <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="text-base font-extrabold text-slate-900">🏫 ${escapeHtml(label)}</span>
+                <span class="text-base font-extrabold text-slate-900">${moSiteIcon()} ${escapeHtml(label)}</span>
                 ${gardenAddressBadgeHtml(g, g.town)}
               </div>
               <div class="flex items-center gap-1.5 flex-wrap mt-1">
@@ -2280,7 +2332,7 @@ function renderTeacherView() {
             </div>
             <button type="button" onclick="openNewTicketForGarden('${escapeAttr(g.id)}', '${escapeAttr(label)}', '${escapeAttr(g.town)}', '${escapeAttr(g.region)}')" class="shrink-0 bg-teal-700 hover:bg-teal-800 active:scale-95 text-white text-xs font-extrabold px-3 py-2 rounded-xl shadow-sm flex items-center gap-1 transition">
               <span class="text-base leading-none">+</span>
-              <span>קריאה</span>
+              <span>${escapeHtml(moLbl('taskShort', 'משימה'))}</span>
             </button>
           </div>
 
@@ -2397,7 +2449,7 @@ function renderTeacherView() {
         <div onclick="toggleRegionCollapse('${escapeAttr(regName)}')" class="bg-teal-900 text-white px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-between gap-2 cursor-pointer select-none shadow-sm">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span>🗺️ אזור ${escapeHtml(regName)}</span>
-            <span class="text-[11px] bg-white/15 px-2 py-0.5 rounded-full font-bold">${rNode.gardensCount} מוסדות</span>
+            <span class="text-[11px] bg-white/15 px-2 py-0.5 rounded-full font-bold">${rNode.gardensCount} ${escapeHtml(moLbl('sites', 'יעדים'))}</span>
           </div>
           <div class="flex items-center gap-1.5 text-[11px] font-extrabold shrink-0">
             ${rNode.activeCount > 0 ? `<span class="bg-amber-400 text-slate-950 px-2 py-0.5 rounded-md">${rNode.activeCount} פעילות</span>` : ''}
@@ -2418,7 +2470,7 @@ function renderTeacherView() {
             <div onclick="toggleTownCollapse('${escapeAttr(townKey)}')" class="bg-white/95 border border-slate-300/80 px-3 py-2 rounded-xl text-xs font-extrabold text-slate-800 flex items-center justify-between gap-2 cursor-pointer select-none">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span>📍 ${escapeHtml(townName)}</span>
-                <span class="text-[11px] font-bold text-slate-500">(${tNode.gardens.length} מוסדות)</span>
+                <span class="text-[11px] font-bold text-slate-500">(${tNode.gardens.length} ${escapeHtml(moLbl('sites', 'יעדים'))})</span>
               </div>
               <div class="flex items-center gap-1.5 text-[11px] font-bold shrink-0">
                 ${tNode.activeCount > 0 ? `<span class="text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">${tNode.activeCount} פעילות</span>` : ''}
@@ -2450,7 +2502,7 @@ function renderTeacherView() {
                   <div onclick="toggleGardenCollapse('${escapeAttr(gardenCollapseKey)}')" class="flex items-center justify-between gap-2 cursor-pointer select-none ${gCollapsed ? '' : 'pb-2.5 border-b border-slate-100'}">
                     <div class="min-w-0">
                       <div class="flex items-center gap-1.5 flex-wrap">
-                        <span class="text-sm sm:text-base font-extrabold text-slate-900">🏫 ${escapeHtml(label)}</span>
+                        <span class="text-sm sm:text-base font-extrabold text-slate-900">${moSiteIcon()} ${escapeHtml(label)}</span>
                         ${gardenAddressBadgeHtml(g, g.town)}
                       </div>
                       <div class="flex items-center gap-1.5 flex-wrap mt-1">
@@ -2475,7 +2527,7 @@ function renderTeacherView() {
                       ` : ''}
                       <button type="button" onclick="event.stopPropagation(); openNewTicketForGarden('${escapeAttr(g._isSynthetic ? '' : g.id)}', '${escapeAttr(label)}', '${escapeAttr(g.town)}', '${escapeAttr(g.region)}')" class="bg-teal-700 hover:bg-teal-800 active:scale-95 text-white text-xs font-extrabold px-3 py-2 rounded-xl shadow-sm flex items-center gap-1 transition">
                         <span class="text-base leading-none">+</span>
-                        <span>קריאה</span>
+                        <span>${escapeHtml(moLbl('taskShort', 'משימה'))}</span>
                       </button>
                       <span class="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center text-teal-900 font-extrabold text-xs">${gCollapsed ? '◀' : '▼'}</span>
                     </div>
@@ -2632,12 +2684,13 @@ function syncCompletionCardControlsUi(resetSummaryText = false) {
         summaryInp.value = '';
       }
     } else if (count === 1) {
-      summaryInp.placeholder = 'למשל: הוחלף ברז ניל ונבדקה תקינות — אין נזילה';
+      const cardCfg = (window.TenantEngine && window.TenantEngine.getCardConfig) ? window.TenantEngine.getCardConfig() : {};
+      summaryInp.placeholder = moLbl('summaryNotesPlaceholder', 'הערת סיכום ביצוע...');
       if (resetSummaryText) {
         const single = list[0];
         summaryInp.value = (single.notes || '').trim() || (
           single.status === 'טופלה'
-            ? 'התקלה טופלה ונבדקה תקינות מלאה במקום.'
+            ? (cardCfg.defaultDoneNote || 'המשימה הושלמה בהצלחה.')
             : ''
         );
       }
@@ -2665,7 +2718,7 @@ function syncCompletionCardControlsUi(resetSummaryText = false) {
     if (contactPhone || contactName) {
       contactStrip.classList.remove('hidden');
       contactStrip.innerHTML = `
-        <div class="font-extrabold text-amber-950">👤 אחראית מבנה (מתיק המבנה): ${escapeHtml(contactName || 'איש קשר')}${contactPhone ? ` • <span dir="ltr">${escapeHtml(contactPhone)}</span>` : ''}</div>
+        <div class="font-extrabold text-amber-950">👤 איש קשר (${escapeHtml(moLbl('contactFileTitle', 'כרטיס אתר'))}): ${escapeHtml(contactName || 'איש קשר')}${contactPhone ? ` • <span dir="ltr">${escapeHtml(contactPhone)}</span>` : ''}</div>
       `;
     } else {
       contactStrip.classList.add('hidden');
@@ -2673,7 +2726,7 @@ function syncCompletionCardControlsUi(resetSummaryText = false) {
   }
   if (directWaBtn) {
     directWaBtn.textContent = contactPhone
-      ? `💬 וואטסאפ ל${contactName || 'אחראית'}`
+      ? `💬 וואטסאפ ל${contactName || moLbl('requester', 'לקוח')}`
       : '💬 שלח טקסט לוואטסאפ';
   }
 }
@@ -2911,13 +2964,14 @@ function wrapCanvasTextLines(ctx, text, maxWidth, maxLines = 4) {
 }
 
 function getStatusVisualForCanvas(status) {
+  const canon = moCanonStatus(status);
   const map = {
-    'טופלה': { text: '✓ טופלה', bg: '#dcfce7', border: '#86efac', fg: '#065f46', accent: '#10b981' },
-    'בטיפול': { text: 'בטיפול', bg: '#fef3c7', border: '#fcd34d', fg: '#92400e', accent: '#f59e0b' },
-    'ממתין לחלק': { text: 'ממתין לחלק', bg: '#f3e8ff', border: '#d8b4fe', fg: '#581c87', accent: '#7c3aed' },
-    'פתוחה': { text: 'פתוחה', bg: '#e2e8f0', border: '#cbd5e1', fg: '#334155', accent: '#64748b' }
+    'טופלה': { text: `✓ ${moStatusLbl('טופלה')}`, bg: '#dcfce7', border: '#86efac', fg: '#065f46', accent: '#10b981' },
+    'בטיפול': { text: moStatusLbl('בטיפול'), bg: '#fef3c7', border: '#fcd34d', fg: '#92400e', accent: '#f59e0b' },
+    'ממתין לחלק': { text: moStatusLbl('ממתין לחלק'), bg: '#f3e8ff', border: '#d8b4fe', fg: '#581c87', accent: '#7c3aed' },
+    'פתוחה': { text: moStatusLbl('פתוחה'), bg: '#e2e8f0', border: '#cbd5e1', fg: '#334155', accent: '#64748b' }
   };
-  return map[status] || map['פתוחה'];
+  return map[canon] || map['פתוחה'];
 }
 
 async function renderCompletionCardPreview() {
@@ -3073,22 +3127,25 @@ async function renderSingleTicketCompletionCard(t, seq, canvas, loadingEl, previ
 
   c.fillStyle = '#ffffff';
   c.font = '800 44px Heebo, Arial, sans-serif';
-  const hdrTitle = t.status === 'טופלה' ? 'אישור ביצוע וסגירת עבודה' : 'עדכון סטטוס קריאת תחזוקה';
+  const cardCfg = (window.TenantEngine && window.TenantEngine.getCardConfig) ? window.TenantEngine.getCardConfig() : {};
+  const hdrTitle = t.status === 'טופלה'
+    ? (cardCfg.doneTitle || 'אישור ביצוע וסגירת עבודה')
+    : (cardCfg.activeTitle || 'עדכון סטטוס');
   c.fillText(hdrTitle, textRightX, 88);
 
   const dateRef = (t.status === 'טופלה' && meta && meta.closed_at) ? meta.closed_at : (t.created_at || new Date().toISOString());
   const dateLabel = formatDateOnlyShortHe(dateRef) || new Date().toLocaleDateString('he-IL');
   c.fillStyle = 'rgba(255,255,255,0.88)';
   c.font = '600 23px Heebo, Arial, sans-serif';
-  c.fillText(`מזהה קריאה: ${t.id}   •   תאריך: ${dateLabel}`, textRightX, 148);
+  c.fillText(`מזהה ${moLbl('taskShort', 'משימה')}: ${t.id}   •   תאריך: ${dateLabel}`, textRightX, 148);
 
   // Status Pill
   const stConfig = {
-    'טופלה': { text: '✓ טופלה והושלמה', bg: '#10b981', fg: '#ffffff' },
-    'בטיפול': { text: 'בטיפול בשטח', bg: '#f59e0b', fg: '#0f172a' },
-    'ממתין לחלק': { text: 'ממתין לחלק', bg: '#7c3aed', fg: '#ffffff' },
-    'פתוחה': { text: 'קריאה פתוחה', bg: '#e2e8f0', fg: '#0f172a' }
-  }[t.status] || { text: t.status || 'עדכון', bg: '#10b981', fg: '#ffffff' };
+    'טופלה': { text: `✓ ${moStatusLbl('טופלה')}`, bg: '#10b981', fg: '#ffffff' },
+    'בטיפול': { text: moStatusLbl('בטיפול'), bg: '#f59e0b', fg: '#0f172a' },
+    'ממתין לחלק': { text: moStatusLbl('ממתין לחלק'), bg: '#7c3aed', fg: '#ffffff' },
+    'פתוחה': { text: moStatusLbl('פתוחה'), bg: '#e2e8f0', fg: '#0f172a' }
+  }[moCanonStatus(t.status)] || { text: moStatusLbl(t.status) || 'עדכון', bg: '#10b981', fg: '#ffffff' };
 
   c.font = '800 24px Heebo, Arial, sans-serif';
   const pillW = c.measureText(stConfig.text).width + 44;
@@ -3117,7 +3174,7 @@ async function renderSingleTicketCompletionCard(t, seq, canvas, loadingEl, previ
   c.textAlign = 'right';
   c.fillStyle = '#0f766e';
   c.font = '800 22px Heebo, Arial, sans-serif';
-  c.fillText('המוסד המטופל', W - PAD - 34, y + 24);
+  c.fillText(cardCfg.siteHeader || moLbl('site', 'יעד'), W - PAD - 34, y + 24);
 
   c.fillStyle = '#0f172a';
   c.font = '800 36px Heebo, Arial, sans-serif';
@@ -3204,8 +3261,8 @@ async function renderSingleTicketCompletionCard(t, seq, canvas, loadingEl, previ
     if (isStackedMultiPhoto) {
       const bBoxH = calcGroupBoxH(beforeImgs.length);
       const aBoxH = calcGroupBoxH(afterImgs.length);
-      const bLbl = beforeImgs.length > 1 ? `לפני התיקון (${beforeImgs.length} תמונות)` : 'לפני התיקון';
-      const aLbl = afterImgs.length > 1 ? `אחרי התיקון ✓ (${afterImgs.length} תמונות)` : 'אחרי התיקון ✓';
+      const bLbl = beforeImgs.length > 1 ? `${moPhotoLbl('before')} (${beforeImgs.length} תמונות)` : moPhotoLbl('before');
+      const aLbl = afterImgs.length > 1 ? `${moPhotoLbl('after')} ✓ (${afterImgs.length} תמונות)` : `${moPhotoLbl('after')} ✓`;
       drawPhotoGroupCard(beforeImgs, y, bBoxH, false, bLbl);
       drawPhotoGroupCard(afterImgs, y + bBoxH + 20, aBoxH, true, aLbl);
     } else if (hasBefore && hasAfter) {
@@ -3227,7 +3284,7 @@ async function renderSingleTicketCompletionCard(t, seq, canvas, loadingEl, previ
       c.fillStyle = '#334155';
       c.font = '800 24px Heebo, Arial, sans-serif';
       c.textAlign = 'center';
-      c.fillText('לפני התיקון', rightX + boxW / 2, y + 16);
+      c.fillText(moPhotoLbl('before'), rightX + boxW / 2, y + 16);
 
       c.fillStyle = '#ecfdf5';
       drawRoundedRectPath(c, leftX, y, boxW, boxH, 24);
@@ -3241,13 +3298,13 @@ async function renderSingleTicketCompletionCard(t, seq, canvas, loadingEl, previ
       c.fillStyle = '#047857';
       c.font = '800 24px Heebo, Arial, sans-serif';
       c.textAlign = 'center';
-      c.fillText('אחרי התיקון ✓', leftX + boxW / 2, y + 16);
+      c.fillText(`${moPhotoLbl('after')} ✓`, leftX + boxW / 2, y + 16);
     } else {
       const onlyImgs = hasAfter ? afterImgs : beforeImgs;
       const isAfterOnly = hasAfter;
       const titleLbl = isAfterOnly
-        ? (onlyImgs.length > 1 ? `תיעוד לאחר ביצוע התיקון ✓ (${onlyImgs.length} תמונות)` : 'תיעוד לאחר ביצוע התיקון ✓')
-        : (onlyImgs.length > 1 ? `תיעוד התקלה בשטח (${onlyImgs.length} תמונות)` : 'תיעוד התקלה בשטח');
+        ? (onlyImgs.length > 1 ? `${moPhotoLbl('afterOnly')} (${onlyImgs.length} תמונות)` : moPhotoLbl('afterOnly'))
+        : (onlyImgs.length > 1 ? `${moPhotoLbl('beforeOnly')} (${onlyImgs.length} תמונות)` : moPhotoLbl('beforeOnly'));
       drawPhotoGroupCard(onlyImgs, y, photoBlockH, isAfterOnly, titleLbl);
     }
     y += photoBlockH + 26;
@@ -3269,7 +3326,7 @@ async function renderSingleTicketCompletionCard(t, seq, canvas, loadingEl, previ
     c.textAlign = 'right';
     c.fillStyle = '#065f46';
     c.font = '800 24px Heebo, Arial, sans-serif';
-    c.fillText('סיכום ביצוע:', W - PAD - 32, y + 22);
+    c.fillText(cardCfg.summaryLabel || moLbl('summaryNotesLabel', 'סיכום:'), W - PAD - 32, y + 22);
 
     c.fillStyle = '#0f172a';
     c.font = '600 28px Heebo, Arial, sans-serif';
@@ -3291,7 +3348,7 @@ async function renderSingleTicketCompletionCard(t, seq, canvas, loadingEl, previ
     c.textAlign = 'right';
     c.fillStyle = '#475569';
     c.font = '800 22px Heebo, Arial, sans-serif';
-    c.fillText('חומרים וחלקים:', W - PAD - 30, y + 20);
+    c.fillText(cardCfg.itemsLabel || `${moLbl('items', 'ציוד ופריטים')}:`, W - PAD - 30, y + 20);
 
     c.fillStyle = '#0f172a';
     c.font = '700 24px Heebo, Arial, sans-serif';
@@ -3453,18 +3510,19 @@ async function renderMultiTicketCompletionCard(ticketList, seq, canvas, loadingE
 
   c.fillStyle = '#ffffff';
   c.font = '800 42px Heebo, Arial, sans-serif';
-  c.fillText(allDone ? 'סיכום ביצוע וסגירת עבודות' : 'דוח סטטוס וביצוע עבודות', textRightX, 86);
+  const multiCardCfg = (window.TenantEngine && window.TenantEngine.getCardConfig) ? window.TenantEngine.getCardConfig() : {};
+  c.fillText(allDone ? (multiCardCfg.multiDoneTitle || 'סיכום ביצוע') : (multiCardCfg.multiActiveTitle || 'דוח סטטוס'), textRightX, 86);
 
   const breakdownParts = [];
-  if (doneCount > 0) breakdownParts.push(`${doneCount} טופלו`);
+  if (doneCount > 0) breakdownParts.push(`${doneCount} ${moStatusLbl('טופלה')}`);
   const activeCount = count - doneCount;
-  if (activeCount > 0) breakdownParts.push(`${activeCount} בתהליך / פתוחות`);
+  if (activeCount > 0) breakdownParts.push(`${activeCount} פעילות`);
   c.fillStyle = 'rgba(255,255,255,0.9)';
   c.font = '600 22px Heebo, Arial, sans-serif';
-  c.fillText(`סה״כ ${count} קריאות (${breakdownParts.join(' • ')})   •   ${todayLabel}`, textRightX, 146);
+  c.fillText(`סה״כ ${count} ${moLbl('tasks', 'משימות')} (${breakdownParts.join(' • ')})   •   ${todayLabel}`, textRightX, 146);
 
   // Top-Left Count Status Pill
-  const topPillText = allDone ? `✓ ${count} עבודות הושלמו` : `${count} קריאות נבחרות`;
+  const topPillText = allDone ? `✓ ${count} ${moStatusLbl('טופלה')}` : `${count} ${moLbl('tasks', 'משימות')}`;
   c.font = '800 23px Heebo, Arial, sans-serif';
   const topPillW = c.measureText(topPillText).width + 42;
   c.fillStyle = allDone ? '#10b981' : '#f59e0b';
@@ -3491,7 +3549,7 @@ async function renderMultiTicketCompletionCard(ticketList, seq, canvas, loadingE
   c.textAlign = 'right';
   c.fillStyle = '#0f766e';
   c.font = '800 21px Heebo, Arial, sans-serif';
-  c.fillText(instInfo.isSingleInstitution ? 'המוסד המטופל' : 'סיכום מרוכז', W - PAD - 32, y + 20);
+  c.fillText(instInfo.isSingleInstitution ? (multiCardCfg.siteHeader || moLbl('site', 'יעד')) : 'סיכום מרוכז', W - PAD - 32, y + 20);
 
   c.fillStyle = '#0f172a';
   c.font = '800 35px Heebo, Arial, sans-serif';
@@ -3618,8 +3676,8 @@ async function renderMultiTicketCompletionCard(ticketList, seq, canvas, loadingE
           c.stroke();
 
           const tagLbl = isAfter
-            ? (n > 1 ? `אחרי ${i + 1} ✓` : 'אחרי התיקון ✓')
-            : (n > 1 ? `לפני ${i + 1}` : 'לפני התיקון');
+            ? (n > 1 ? `${moPhotoLbl('afterShort')} ${i + 1}` : `${moPhotoLbl('after')} ✓`)
+            : (n > 1 ? `${moPhotoLbl('beforeShort')} ${i + 1}` : moPhotoLbl('before'));
           c.font = '800 17px Heebo, Arial, sans-serif';
           const tagW = c.measureText(tagLbl).width + 22;
           c.fillStyle = isAfter ? 'rgba(4, 120, 87, 0.9)' : 'rgba(15, 23, 42, 0.78)';
@@ -3652,7 +3710,7 @@ async function renderMultiTicketCompletionCard(ticketList, seq, canvas, loadingE
         c.fillStyle = '#ffffff';
         c.font = '800 18px Heebo, Arial, sans-serif';
         c.textAlign = 'center';
-        c.fillText('לפני', rightBoxX + halfW - 48, curY + 15);
+        c.fillText(moPhotoLbl('beforeShort'), rightBoxX + halfW - 48, curY + 15);
 
         drawImageCoverRounded(c, aImgs[0], leftBoxX, curY, halfW, rowPhotoH, 14);
         c.strokeStyle = '#10b981';
@@ -3666,7 +3724,7 @@ async function renderMultiTicketCompletionCard(ticketList, seq, canvas, loadingE
         c.fillStyle = '#ffffff';
         c.font = '800 18px Heebo, Arial, sans-serif';
         c.textAlign = 'center';
-        c.fillText('אחרי ✓', leftBoxX + halfW - 53, curY + 15);
+        c.fillText(moPhotoLbl('afterShort'), leftBoxX + halfW - 53, curY + 15);
       } else {
         const onlyImgs = aImgs.length ? aImgs : bImgs;
         drawStripRow(onlyImgs, curY, aImgs.length > 0);
@@ -3715,7 +3773,7 @@ async function renderMultiTicketCompletionCard(ticketList, seq, canvas, loadingE
   c.fillStyle = '#fde68a';
   c.font = '800 22px Heebo, Arial, sans-serif';
   c.textAlign = 'left';
-  c.fillText(`${count} קריאות  |  ${todayLabel}`, PAD, totalH - footerH + 30);
+  c.fillText(`${count} ${moLbl('tasks', 'משימות')}  |  ${todayLabel}`, PAD, totalH - footerH + 30);
 
   revokeAll();
   exportCompletionCardCanvas(canvas, seq, loadingEl, previewImg);
@@ -3749,11 +3807,12 @@ function buildCompletionCardCaptionText() {
     const ctx = resolveTicketContext(t);
     const instLabel = gardenNameWithAddressText(ctx.garden, t.kindergarten, ctx.town);
     const stIcon = getStatusIconForWa(t.status);
+    const cardCfg = (window.TenantEngine && window.TenantEngine.getCardConfig) ? window.TenantEngine.getCardConfig() : {};
     const lines = [
-      `*${t.status === 'טופלה' ? 'אישור ביצוע תחזוקה ✅' : 'עדכון תחזוקה 🛠️'} • ${getBrandCompanyName()}*`,
-      `🏫 *מוסד:* ${instLabel}`,
-      `🔧 *תקלה:* ${t.title}`,
-      `${stIcon} *סטטוס:* ${t.status}`
+      `*${t.status === 'טופלה' ? (cardCfg.doneTitle || 'אישור ביצוע') + ' ✅' : (cardCfg.activeTitle || 'עדכון') + ' ' + (moProfile().icon || '')} • ${getBrandCompanyName()}*`,
+      `${moSiteIcon()} *${moLbl('site', 'יעד')}:* ${instLabel}`,
+      `${moProfile().icon || '📋'} *${moLbl('issueField', 'פירוט')}:* ${t.title}`,
+      `${stIcon} *סטטוס:* ${moStatusLbl(t.status)}`
     ];
     if (customSummary) lines.push(`📝 *סיכום:* ${customSummary}`);
     return lines.join('\n');
@@ -3935,30 +3994,36 @@ function priorityBadge(priority) {
 }
 
 function statusBadge(status) {
-  if (status === 'טופלה') return '<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">✅ טופלה</span>';
-  if (status === 'בטיפול') return '<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800">🔧 בטיפול</span>';
-  if (status === 'ממתין לחלק') return '<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-purple-100 text-purple-900 border border-purple-200">📦 ממתין לחלק</span>';
-  return '<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-slate-200 text-slate-800">⏳ פתוחה</span>';
+  const canon = moCanonStatus(status);
+  const lbl = escapeHtml(moStatusLbl(canon));
+  const ic = moStatusIcon(canon);
+  if (canon === 'טופלה') return `<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">${ic} ${lbl}</span>`;
+  if (canon === 'בטיפול') return `<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800">${ic} ${lbl}</span>`;
+  if (canon === 'ממתין לחלק') return `<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-purple-100 text-purple-900 border border-purple-200">${ic} ${lbl}</span>`;
+  return `<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-slate-200 text-slate-800">${ic} ${lbl}</span>`;
 }
 
 function buildDirectStatusControlsHtml(t) {
+  const canon = moCanonStatus(t.status);
+  const doneMeta = (window.TenantEngine && window.TenantEngine.statusMeta) ? window.TenantEngine.statusMeta('טופלה') : { label: 'טופלה', doneBtn: '✅ סמן כטופלה' };
+  const doneBtnText = doneMeta.doneBtn || `✅ סמן כ${doneMeta.label}`;
   return `
     <div class="flex flex-wrap items-center justify-between gap-1.5 mt-2 pt-2 border-t border-slate-200/70">
       <div class="flex items-center gap-1.5">
-        <span class="text-[11px] font-bold text-slate-500">מצב קריאה:</span>
+        <span class="text-[11px] font-bold text-slate-500">סטטוס:</span>
         <select onchange="changeTicketStatusDirect('${t.id}', this.value)" class="bg-white border border-slate-300 focus:border-teal-600 rounded-lg px-2 py-1 text-[11px] font-extrabold text-slate-900 cursor-pointer">
-          <option value="פתוחה" ${t.status === 'פתוחה' ? 'selected' : ''}>⏳ פתוחה</option>
-          <option value="בטיפול" ${t.status === 'בטיפול' ? 'selected' : ''}>🔧 בטיפול</option>
-          <option value="ממתין לחלק" ${t.status === 'ממתין לחלק' ? 'selected' : ''}>📦 ממתין לחלק</option>
-          <option value="טופלה" ${t.status === 'טופלה' ? 'selected' : ''}>✅ טופלה</option>
+          <option value="פתוחה" ${canon === 'פתוחה' ? 'selected' : ''}>${moStatusIcon('פתוחה')} ${escapeHtml(moStatusLbl('פתוחה'))}</option>
+          <option value="בטיפול" ${canon === 'בטיפול' ? 'selected' : ''}>${moStatusIcon('בטיפול')} ${escapeHtml(moStatusLbl('בטיפול'))}</option>
+          <option value="ממתין לחלק" ${canon === 'ממתין לחלק' ? 'selected' : ''}>${moStatusIcon('ממתין לחלק')} ${escapeHtml(moStatusLbl('ממתין לחלק'))}</option>
+          <option value="טופלה" ${canon === 'טופלה' ? 'selected' : ''}>${moStatusIcon('טופלה')} ${escapeHtml(moStatusLbl('טופלה'))}</option>
         </select>
       </div>
-      ${t.status !== 'טופלה' ? `
+      ${canon !== 'טופלה' ? `
         <button type="button" onclick="markTicketDoneDirect('${t.id}')" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-[11px] font-extrabold px-2.5 py-1 rounded-lg shadow-sm transition">
-          ✅ סמן כטופלה
+          ${escapeHtml(doneBtnText)}
         </button>
       ` : `
-        <span class="text-[11px] font-extrabold text-emerald-700">✔️ טופלה</span>
+        <span class="text-[11px] font-extrabold text-emerald-700">✔️ ${escapeHtml(moStatusLbl('טופלה'))}</span>
       `}
     </div>
   `;
@@ -4071,7 +4136,7 @@ function renderGroupedTickets(ticketList, isLeadMode = false, sortMode = 'priori
     return `
       <div class="bg-white rounded-2xl p-8 text-center card-shadow border border-slate-200/70">
         <div class="text-3xl mb-2">🎉</div>
-        <div class="font-bold text-slate-800">אין גנים או קריאות להצגה בסינון זה</div>
+        <div class="font-bold text-slate-800">אין ${escapeHtml(moLbl('sites', 'יעדים'))} או ${escapeHtml(moLbl('tasks', 'משימות'))} להצגה בסינון זה</div>
       </div>`;
   }
 
@@ -4135,7 +4200,7 @@ function renderGroupedTickets(ticketList, isLeadMode = false, sortMode = 'priori
               <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="text-xs sm:text-sm font-extrabold text-slate-900">📍 ${escapeHtml(tNode.town)}</span>
-                  <span class="text-[11px] font-bold text-slate-500">(${tNode.gardens.size} מוסדות)</span>
+                  <span class="text-[11px] font-bold text-slate-500">(${tNode.gardens.size} ${escapeHtml(moLbl('sites', 'יעדים'))})</span>
                   ${townUrgentCount > 0 ? `<span class="text-[10px] bg-rose-100 text-rose-700 border border-rose-200 px-1.5 py-0.5 rounded-full font-extrabold">🔴 ${townUrgentCount} דחופות</span>` : ''}
                 </div>
                 <div class="flex items-center gap-2 text-xs font-bold text-teal-800 shrink-0">
@@ -4177,13 +4242,13 @@ function renderGroupedTickets(ticketList, isLeadMode = false, sortMode = 'priori
                 <div onclick="toggleGardenCollapse('${escapeAttr(gardenCollapseKey)}')" class="flex items-center justify-between gap-2 cursor-pointer select-none ${gCollapsed ? '' : 'pb-2.5 border-b border-slate-100'}">
                   <div class="min-w-0">
                     <div class="flex items-center gap-1.5 flex-wrap">
-                      <span class="text-sm sm:text-base font-extrabold text-slate-900">🏫 ${escapeHtml(gNode.label)}</span>
+                      <span class="text-sm sm:text-base font-extrabold text-slate-900">${moSiteIcon()} ${escapeHtml(gNode.label)}</span>
                       ${gardenAddressBadgeHtml(gNode.garden, gNode.town)}
                     </div>
                     <div class="flex items-center gap-1.5 flex-wrap mt-1">
-                      <span class="text-[11px] font-extrabold bg-teal-100 text-teal-900 px-2 py-0.5 rounded-full">${sortedTickets.length} ${sortedTickets.length === 1 ? 'קריאה' : 'קריאות'}</span>
+                      <span class="text-[11px] font-extrabold bg-teal-100 text-teal-900 px-2 py-0.5 rounded-full">${sortedTickets.length} ${sortedTickets.length === 1 ? escapeHtml(moLbl('taskShort', 'משימה')) : escapeHtml(moLbl('tasks', 'משימות'))}</span>
                       ${hasUrgent ? `<span class="text-[11px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200 px-2 py-0.5 rounded-full">🔴 ${urgentCount} ${urgentCount === 1 ? 'דחופה' : 'דחופות'}</span>` : ''}
-                      ${inRoute ? `<span class="text-[10px] font-extrabold bg-teal-700 text-white px-2 py-0.5 rounded-full">🚐 בסבב היום</span>` : ''}
+                      ${inRoute ? `<span class="text-[10px] font-extrabold bg-teal-700 text-white px-2 py-0.5 rounded-full">🚐 ב${escapeHtml(moLbl('routeShort', 'מסלול'))} היום</span>` : ''}
                     </div>
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0 text-teal-800 font-extrabold text-xs">
@@ -4207,7 +4272,7 @@ function renderGroupedTickets(ticketList, isLeadMode = false, sortMode = 'priori
                       ` : '<span></span>'}
                       ${isManagerMode() ? `
                         <button type="button" onclick="openAddressModal('${escapeAttr(gardenIdForEdit)}', '${escapeAttr(gNode.label)}', '${escapeAttr(gNode.town)}')" class="shrink-0 bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold px-2.5 py-1.5 rounded-lg border border-slate-200">
-                          ✏️ עריכה / תיק מבנה
+                          ✏️ עריכה / ${escapeHtml(moLbl('contactFileTitle', 'כרטיס אתר'))}
                         </button>
                       ` : ''}
                     </div>
@@ -4225,12 +4290,12 @@ function renderGroupedTickets(ticketList, isLeadMode = false, sortMode = 'priori
                     </a>
                     <button type="button" onclick="event.stopPropagation(); openMultiWhatsAppReportForGarden('${escapeAttr(gardenIdForEdit)}', '${escapeAttr(gNode.label)}')" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-extrabold text-xs py-2 px-1.5 rounded-xl flex items-center justify-center gap-1 border border-emerald-200 transition" title="שלח דיווח וואטסאפ על כל הקריאות של מוסד זה">
                       <span>💬</span>
-                      <span>דווח מוסד</span>
+                      <span>דווח ${escapeHtml(moLbl('siteShort', 'יעד'))}</span>
                     </button>
                     ${isManagerMode() ? `
                       <button type="button" onclick="openNewTicketForGarden('${escapeAttr(gardenIdForEdit)}', '${escapeAttr(gNode.label)}', '${escapeAttr(gNode.town)}', '${escapeAttr(gNode.region)}')" class="bg-teal-50 hover:bg-teal-100 text-teal-900 font-extrabold text-xs py-2 px-1.5 rounded-xl flex items-center justify-center gap-1 border border-teal-200 transition">
                         <span>+</span>
-                        <span>קריאה</span>
+                        <span>${escapeHtml(moLbl('taskShort', 'משימה'))}</span>
                       </button>
                     ` : ''}
                   </div>
@@ -4272,7 +4337,7 @@ function renderGroupedTickets(ticketList, isLeadMode = false, sortMode = 'priori
                       `
                       : `
                         <div class="flex items-center justify-between gap-2 mt-2 pt-2 border-t border-slate-200/70">
-                          <span class="text-[11px] font-bold text-slate-500">👷 משויך ל: ${escapeHtml(t.assigned_to)}</span>
+                          <span class="text-[11px] font-bold text-slate-500">👤 ${escapeHtml(moLbl('worker', 'איש צוות'))}: ${escapeHtml(t.assigned_to)}</span>
                           <div class="flex items-center gap-1.5">
                             ${(t.status === 'טופלה' || hasTicketAnyPhoto(t)) ? `<button type="button" onclick="event.stopPropagation(); openCompletionCardModal('${escapeAttr(t.id)}')" title="כרטיס סגירת עבודה ממותג לשליחה" class="bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-300 text-xs font-bold py-1.5 px-2.5 rounded-xl">🖼️</button>` : ''}
                             <button type="button" onclick="event.stopPropagation(); shareTicketWhatsAppById('${escapeAttr(t.id)}')" title="שלח סיכום בוואטסאפ" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-bold py-1.5 px-2.5 rounded-xl">💬</button>
@@ -4298,7 +4363,7 @@ function renderGroupedTickets(ticketList, isLeadMode = false, sortMode = 'priori
                         <div class="flex items-start justify-between gap-1.5 mt-1.5">
                           <p class="text-sm font-extrabold text-slate-900">${escapeHtml(t.title)}</p>
                           <div class="flex items-center gap-1 shrink-0">
-                            <button type="button" onclick="openTransferTicketModal('${t.id}')" title="העבר קריאה למוסד אחר" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] font-extrabold px-2 py-0.5 rounded-lg transition">🔄 מוסד</button>
+                            <button type="button" onclick="openTransferTicketModal('${t.id}')" title="העבר ל${escapeAttr(moLbl('siteShort', 'יעד'))} אחר" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] font-extrabold px-2 py-0.5 rounded-lg transition">🔄 ${escapeHtml(moLbl('siteShort', 'יעד'))}</button>
                             ${isManagerMode() ? `<button type="button" onclick="openWorkModalFocusTitle('${t.id}')" title="ערוך שם קריאה" class="bg-white hover:bg-teal-50 text-teal-800 border border-slate-300 hover:border-teal-400 text-[11px] font-bold px-2 py-0.5 rounded-lg transition">✏️ שם</button>` : ''}
                           </div>
                         </div>
@@ -4324,7 +4389,7 @@ function renderGroupedTickets(ticketList, isLeadMode = false, sortMode = 'priori
 
           if (quietGardens.length) {
             if (activeGardens.length) {
-              html += `<div class="text-[11px] font-extrabold text-slate-500 px-1 pt-1">✅ מוסדות ללא קריאות פתוחות ביישוב (${quietGardens.length}):</div>`;
+              html += `<div class="text-[11px] font-extrabold text-slate-500 px-1 pt-1">✅ ${escapeHtml(moLbl('sites', 'יעדים'))} ללא ${escapeHtml(moLbl('tasks', 'משימות'))} פתוחות ביישוב (${quietGardens.length}):</div>`;
             }
 
             quietGardens.forEach(gNode => {
@@ -4339,7 +4404,7 @@ function renderGroupedTickets(ticketList, isLeadMode = false, sortMode = 'priori
                   <div class="flex items-center justify-between gap-2">
                     <div class="min-w-0">
                       <div class="flex items-center gap-1.5 flex-wrap">
-                        <span class="text-sm font-extrabold text-slate-800">🏫 ${escapeHtml(gNode.label)}</span>
+                        <span class="text-sm font-extrabold text-slate-800">${moSiteIcon()} ${escapeHtml(gNode.label)}</span>
                         ${gardenAddressBadgeHtml(gNode.garden, gNode.town)}
                         <span class="text-[11px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">0 פתוחות</span>
                       </div>
@@ -4369,7 +4434,7 @@ function renderGroupedTickets(ticketList, isLeadMode = false, sortMode = 'priori
 
                   ${(isHistExpanded && lastMaint.closedTickets.length) ? `
                     <div class="pt-2 border-t border-slate-100 space-y-1.5">
-                      <div class="text-[11px] font-bold text-slate-500">היסטוריית קריאות שטופלו בגן:</div>
+                      <div class="text-[11px] font-bold text-slate-500">היסטוריית ${escapeHtml(moLbl('tasks', 'משימות'))} שהושלמו ב${escapeHtml(moLbl('siteShort', 'יעד'))}:</div>
                       ${lastMaint.closedTickets.slice(0, 5).map(ct => `
                         <div onclick="openWorkModal('${ct.id}')" class="bg-slate-50 hover:bg-slate-100 p-2 rounded-lg border border-slate-200/70 flex items-center justify-between gap-2 cursor-pointer text-xs">
                           <span class="font-bold text-slate-800 truncate">✅ ${escapeHtml(ct.title)}</span>
@@ -4400,7 +4465,7 @@ function renderFlatTickets(ticketList, isLeadMode = false, sortMode = 'priority_
     return `
       <div class="bg-white rounded-2xl p-8 text-center card-shadow border border-slate-200/70">
         <div class="text-3xl mb-2">🎉</div>
-        <div class="font-bold text-slate-800">אין קריאות להצגה בסינון זה</div>
+        <div class="font-bold text-slate-800">אין ${escapeHtml(moLbl('tasks', 'משימות'))} להצגה בסינון זה</div>
       </div>`;
   }
 
@@ -4429,7 +4494,7 @@ function renderFlatTickets(ticketList, isLeadMode = false, sortMode = 'priority_
               ${priorityBadge(t.priority)}
             </div>
             <div class="flex items-center gap-1.5 flex-wrap mt-1">
-              <h3 class="text-base font-extrabold text-slate-900">🏫 ${escapeHtml(ctx.displayName)}</h3>
+              <h3 class="text-base font-extrabold text-slate-900">${moSiteIcon()} ${escapeHtml(ctx.displayName)}</h3>
               ${gardenAddressBadgeHtml(ctx.garden, ctx.town, ctx.address)}
             </div>
             ${(ctx.garden && typeof ctx.garden.lat === 'number' && typeof ctx.garden.lng === 'number') ? `
@@ -4442,7 +4507,7 @@ function renderFlatTickets(ticketList, isLeadMode = false, sortMode = 'priority_
         <div class="flex items-start justify-between gap-1.5 mt-2">
           <p class="text-sm font-bold text-slate-800">${escapeHtml(t.title)}</p>
           <div class="flex items-center gap-1 shrink-0">
-            <button type="button" onclick="openTransferTicketModal('${t.id}')" title="העבר קריאה למוסד אחר" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] font-extrabold px-2 py-0.5 rounded-lg transition">🔄 מוסד</button>
+            <button type="button" onclick="openTransferTicketModal('${t.id}')" title="העבר ל${escapeAttr(moLbl('siteShort', 'יעד'))} אחר" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] font-extrabold px-2 py-0.5 rounded-lg transition">🔄 ${escapeHtml(moLbl('siteShort', 'יעד'))}</button>
             ${isManagerMode() ? `<button type="button" onclick="openWorkModalFocusTitle('${t.id}')" title="ערוך שם קריאה" class="bg-slate-50 hover:bg-teal-50 text-teal-800 border border-slate-300 hover:border-teal-400 text-[11px] font-bold px-2 py-0.5 rounded-lg transition">✏️ שם</button>` : ''}
           </div>
         </div>
@@ -4687,7 +4752,7 @@ function renderAdminView() {
           <span class="text-slate-800 flex items-center gap-1.5 flex-wrap">
             <span class="w-3 h-3 rounded-full inline-block shrink-0 border" style="background:${theme.fill}; border-color:${theme.stroke};"></span>
             <span>🗺️ ${escapeHtml(reg)}</span>
-            <span class="text-slate-400 font-medium">(${regGardensCount} מוסדות${mgrs ? ' • מנהל: ' + escapeHtml(mgrs) : ''}${regTeam ? ' • צוות: ' + escapeHtml(regTeam) : ''})</span>
+            <span class="text-slate-400 font-medium">(${regGardensCount} ${escapeHtml(moLbl('sites', 'יעדים'))}${mgrs ? ' • מנהל: ' + escapeHtml(mgrs) : ''}${regTeam ? ' • צוות: ' + escapeHtml(regTeam) : ''})</span>
           </span>
           <span class="text-slate-500 shrink-0">${st.done}/${st.total} טופלו (${pct}%)</span>
         </div>
@@ -4706,7 +4771,7 @@ function renderAdminView() {
     return `
       <div>
         <div class="flex justify-between text-xs font-bold mb-1">
-          <span class="text-slate-800">${escapeHtml(town)} <span class="text-slate-400 font-medium">(${townGardensCount} מוסדות)</span></span>
+          <span class="text-slate-800">${escapeHtml(town)} <span class="text-slate-400 font-medium">(${townGardensCount} ${escapeHtml(moLbl('sites', 'יעדים'))})</span></span>
           <span class="text-slate-500">${st.done}/${st.total} טופלו (${pct}%)</span>
         </div>
         <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
@@ -5375,7 +5440,7 @@ function buildAdminMapPopupHtml(pt) {
           <button type="button" onclick="openWorkModal('${escapeAttr(t.id)}')" class="w-full text-right bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-400 rounded-xl px-2.5 py-1.5 transition block">
             <div class="flex items-center justify-between gap-1">
               <span class="text-[11px] font-extrabold text-slate-900 truncate">${t.priority === 'דחופה' ? '🔴 ' : (t.priority === 'גבוהה' ? '🟠 ' : '🟢 ')}${escapeHtml(t.title)}</span>
-              <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600 shrink-0">${escapeHtml(t.status)}</span>
+              <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600 shrink-0">${escapeHtml(moStatusLbl(t.status))}</span>
             </div>
             <div class="text-[10px] text-slate-500 font-semibold mt-0.5">${escapeHtml(t.id)} • 👷 ${escapeHtml(t.assigned_to || 'לא משויך')}</div>
           </button>
@@ -5383,7 +5448,7 @@ function buildAdminMapPopupHtml(pt) {
         ${pt.openCount > 5 ? `<div class="text-center text-[10px] font-extrabold text-teal-800 pt-0.5">+ עוד ${pt.openCount - 5} קריאות פתוחות</div>` : ''}
       </div>
     `
-    : `<div class="bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl px-2.5 py-2 text-[11px] font-extrabold text-center">✅ אין קריאות פתוחות במוסד זה</div>`;
+    : `<div class="bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl px-2.5 py-2 text-[11px] font-extrabold text-center">✅ אין ${escapeHtml(moLbl('tasks', 'משימות'))} פתוחות ב${escapeHtml(moLbl('siteShort', 'יעד'))} זה</div>`;
 
   return `
     <div style="font-family:'Heebo',sans-serif; direction:rtl;">
@@ -5391,14 +5456,14 @@ function buildAdminMapPopupHtml(pt) {
         <div class="flex items-center gap-1.5 flex-wrap pl-5">
           <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full" style="background:${theme.stroke}; color:#ffffff;">👔 ${escapeHtml(pt.managerName)} • ${escapeHtml(g.region || 'כללי')}</span>
         </div>
-        <div class="text-sm font-extrabold text-slate-950 mt-1 leading-snug">🏫 ${escapeHtml(label)}</div>
+        <div class="text-sm font-extrabold text-slate-950 mt-1 leading-snug">${moSiteIcon()} ${escapeHtml(label)}</div>
         <div class="text-[11px] font-semibold text-slate-700 mt-0.5">📍 ${escapeHtml(addrLine)}</div>
         <div class="mt-0.5">${precisionNote}</div>
       </div>
 
       <div class="p-3 space-y-2.5 bg-white">
         <div class="flex items-center justify-between text-[11px] font-extrabold">
-          <span class="text-slate-700">קריאות פתוחות (${pt.openCount})</span>
+          <span class="text-slate-700">${escapeHtml(moLbl('tasks', 'משימות'))} פתוחות (${pt.openCount})</span>
           ${pt.urgentCount > 0 ? `<span class="bg-rose-600 text-white px-2 py-0.5 rounded-full text-[10px]">🔴 ${pt.urgentCount} דחופות</span>` : ''}
         </div>
 
@@ -5411,7 +5476,7 @@ function buildAdminMapPopupHtml(pt) {
           ` : `
             <button type="button" onclick="openMultiWhatsAppReportForGarden('', '${escapeAttr(label)}')" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-[11px] font-extrabold py-1.5 px-2 rounded-xl transition">💬 דווח מוסד</button>
           `}
-          <button type="button" onclick="openNewTicketForGarden('${escapeAttr(g._fromTicket ? '' : g.id)}', '${escapeAttr(label)}', '${escapeAttr(g.town || '')}', '${escapeAttr(g.region || '')}')" class="bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-extrabold py-1.5 px-2 rounded-xl transition">+ קריאה חדשה</button>
+          <button type="button" onclick="openNewTicketForGarden('${escapeAttr(g._fromTicket ? '' : g.id)}', '${escapeAttr(label)}', '${escapeAttr(g.town || '')}', '${escapeAttr(g.region || '')}')" class="bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-extrabold py-1.5 px-2 rounded-xl transition">+ ${escapeHtml(moLbl('task', 'משימה'))}</button>
           <button type="button" onclick="openMultiWhatsAppReportForGarden('${escapeAttr(g._fromTicket ? '' : g.id)}', '${escapeAttr(label)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold py-1.5 px-2 rounded-xl transition">💬 וואטסאפ</button>
         </div>
       </div>
@@ -5863,7 +5928,7 @@ function checkNewTicketDuplicates() {
         <span class="font-extrabold text-slate-900">${escapeHtml(t.title)}</span>
         <span class="text-slate-500 mr-1">(${escapeHtml(t.category || 'כללי')} • ${escapeHtml(formatDateOnlyShortHe(t.created_at) || 'פתוחה')})</span>
       </div>
-      <span class="shrink-0 font-extrabold text-amber-900 bg-amber-100 px-1.5 py-0.5 rounded">${escapeHtml(t.status)}</span>
+      <span class="shrink-0 font-extrabold text-amber-900 bg-amber-100 px-1.5 py-0.5 rounded">${escapeHtml(moStatusLbl(t.status))}</span>
     </div>
   `).join('');
   box.classList.remove('hidden');
@@ -5906,7 +5971,7 @@ function configureNewTicketModalRoleUi() {
       if (sel && sel.value === '__CUSTOM__') addrWrap.classList.remove('hidden');
       else addrWrap.classList.add('hidden');
     }
-    if (submitBtn) submitBtn.textContent = 'שלח קריאת תחזוקה';
+    if (submitBtn) submitBtn.textContent = `שלח ${moLbl('task', 'משימה')}`;
   }
 }
 
@@ -6139,7 +6204,7 @@ async function submitNewTicket(e) {
   let townVal = selectedTownFromUi || 'כללי';
   let regionVal = (rawRegionSel && rawRegionSel !== 'ALL')
     ? rawRegionSel
-    : (inferRegionFromTown(townVal) || regionsList[0] || 'אזור ראשי');
+    : (inferRegionFromTown(townVal) || regionsList[0] || getDefaultRegionName());
   const addressVal = document.getElementById('ntAddress').value.trim();
 
   let kindergartenDisplay = '';
@@ -6513,10 +6578,7 @@ function selectWorkPriority(pr) {
 }
 
 function getStatusIconForWa(status) {
-  if (status === 'טופלה') return '✅';
-  if (status === 'בטיפול') return '🔧';
-  if (status === 'ממתין לחלק') return '📦';
-  return '⏳';
+  return moStatusIcon(status);
 }
 
 function buildWhatsAppSummaryMessage(ticketData) {
@@ -6527,17 +6589,18 @@ function buildWhatsAppSummaryMessage(ticketData) {
   const notes = (ticketData.notes || '').trim();
   const instWithAddr = gardenNameWithAddressText(ctx.garden, ticketData.kindergarten, ctx.town);
   const stIcon = getStatusIconForWa(ticketData.status);
+  const stLabel = moStatusLbl(ticketData.status);
 
   const lines = [
-    '*עדכון תחזוקה • ${getBrandCompanyName()}* 🛠️',
-    `🏫 *מוסד:* ${instWithAddr}${ctx.region ? ` (${ctx.region})` : ''}`,
-    `🔧 *תקלה:* ${ticketData.title}`,
-    `${stIcon} *סטטוס:* ${ticketData.status}`
+    `*עדכון ${moLbl('domainAction', 'תפעול')} • ${getBrandCompanyName()}* ${moProfile().icon || ''}`,
+    `${moSiteIcon()} *${moLbl('site', 'יעד')}:* ${instWithAddr}${ctx.region ? ` (${ctx.region})` : ''}`,
+    `${moProfile().icon || '📋'} *${moLbl('issueField', 'פירוט')}:* ${ticketData.title}`,
+    `${stIcon} *סטטוס:* ${stLabel}`
   ];
-  if (notes) lines.push(`📝 *סיכום ביצוע:* ${notes}`);
-  if (mats) lines.push(`🔩 *חומרים:* ${mats}`);
+  if (notes) lines.push(`📝 *${moLbl('summaryNotesLabel', 'סיכום:')}* ${notes}`);
+  if (mats) lines.push(`📦 *${moLbl('items', 'פריטים')}:* ${mats}`);
   if (ticketData.assigned_to && ticketData.assigned_to !== 'לא משויך') {
-    lines.push(`👷 *איש צוות:* ${ticketData.assigned_to}`);
+    lines.push(`👤 *${moLbl('worker', 'איש צוות')}:* ${ticketData.assigned_to}`);
   }
   lines.push('');
   lines.push(`🔗 *לפתיחת האפליקציה:* ${safeGetAppBaseUrl()}`);
@@ -6644,7 +6707,7 @@ function renderTransferGardensList() {
     return true;
   }).sort((a, b) => gardenDisplayTitle(a).localeCompare(gardenDisplayTitle(b), 'he'));
 
-  if (countEl) countEl.textContent = `${filtered.length} מוסדות`;
+  if (countEl) countEl.textContent = `${filtered.length} ${escapeHtml(moLbl('sites', 'יעדים'))}`;
 
   if (!filtered.length) {
     container.innerHTML = `<div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center text-xs font-bold text-slate-500">לא נמצאו מוסדות תואמים לחיפוש</div>`;
@@ -6656,7 +6719,7 @@ function renderTransferGardensList() {
         <button type="button" onclick="selectTransferTargetGarden('${escapeAttr(g.id)}')" class="w-full text-right p-2.5 rounded-xl border-2 transition flex items-center justify-between gap-2 ${isSelected ? 'bg-indigo-50 border-indigo-600 shadow-xs' : 'bg-white border-slate-200 hover:border-indigo-300'}">
           <div class="min-w-0">
             <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="text-xs font-extrabold text-slate-900">🏫 ${escapeHtml(gardenDisplayTitle(g))}</span>
+              <span class="text-xs font-extrabold text-slate-900">${moSiteIcon()} ${escapeHtml(gardenDisplayTitle(g))}</span>
               ${gardenAddressBadgeHtml(g, g.town)}
               ${isCurrent ? '<span class="text-[10px] font-extrabold bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded">מוסד נוכחי</span>' : ''}
             </div>
@@ -6928,7 +6991,7 @@ function renderMultiWhatsAppTicketsList() {
               ${statusBadge(t.status)}
             </div>
             <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="text-xs font-extrabold text-slate-900">🏫 ${escapeHtml(ctx.displayName)}</span>
+              <span class="text-xs font-extrabold text-slate-900">${moSiteIcon()} ${escapeHtml(ctx.displayName)}</span>
               ${gardenAddressBadgeHtml(ctx.garden, ctx.town, ctx.address)}
             </div>
             <div class="text-xs font-bold text-slate-800">${escapeHtml(t.title)}</div>
@@ -7031,27 +7094,26 @@ function buildMultiTicketsWhatsAppMessage(ticketArray) {
 
   const todayStr = new Date().toLocaleDateString('he-IL');
   const lines = [
-    `*סיכום תחזוקה • ${getBrandCompanyName()}* 🛠️`
+    `*סיכום ${moLbl('domainAction', 'פעילות')} • ${getBrandCompanyName()}* ${moProfile().icon || ''}`
   ];
 
   if (singleInst) {
-    lines.push(`🏫 *מוסד:* ${singleInst.instWithAddr}${singleRegion ? ` (${singleRegion})` : ''}`);
+    lines.push(`${moSiteIcon()} *${moLbl('site', 'יעד')}:* ${singleInst.instWithAddr}${singleRegion ? ` (${singleRegion})` : ''}`);
   } else if (singleRegion) {
     lines.push(`🗺️ *אזור:* ${singleRegion}`);
   }
 
   const metaParts = [`📅 ${todayStr}`];
-  if (singleAssignee) metaParts.push(`👷 ${singleAssignee}`);
+  if (singleAssignee) metaParts.push(`👤 ${singleAssignee}`);
   lines.push(metaParts.join(' | '));
 
   if (singleStatus) {
     const stIcon = getStatusIconForWa(singleStatus);
-    const sharedStatusLabel = singleStatus === 'טופלה'
-      ? `כולן טופלו (${enriched.length} קריאות)`
-      : `${singleStatus} (${enriched.length} קריאות)`;
+    const stLbl = moStatusLbl(singleStatus);
+    const sharedStatusLabel = `${stLbl} (${enriched.length} ${moLbl('tasks', 'משימות')})`;
     lines.push(`${stIcon} *סטטוס:* ${sharedStatusLabel}`);
   } else {
-    lines.push(`📋 *סה״כ:* ${enriched.length} קריאות`);
+    lines.push(`📋 *סה״כ:* ${enriched.length} ${moLbl('tasks', 'משימות')}`);
   }
 
   lines.push('');
@@ -7063,7 +7125,7 @@ function buildMultiTicketsWhatsAppMessage(ticketArray) {
 
     const inlineTags = [];
     if (!singleStatus) {
-      inlineTags.push(`${getStatusIconForWa(status)} ${status}`);
+      inlineTags.push(`${getStatusIconForWa(status)} ${moStatusLbl(status)}`);
     }
     if (status !== 'טופלה' && t.priority === 'דחופה') {
       inlineTags.push('🔴 דחופה');
@@ -7075,7 +7137,7 @@ function buildMultiTicketsWhatsAppMessage(ticketArray) {
     const tagSuffix = inlineTags.length ? ` (${inlineTags.join(' • ')})` : '';
     lines.push(`${num}. *${t.title}*${tagSuffix}`);
     if (notes) lines.push(`   ← ${notes}`);
-    if (mats) lines.push(`   🔩 חומרים: ${mats}`);
+    if (mats) lines.push(`   📦 ${moLbl('items', 'פריטים')}: ${mats}`);
   };
 
   if (singleInst) {
@@ -7091,7 +7153,7 @@ function buildMultiTicketsWhatsAppMessage(ticketArray) {
     byInst.forEach(group => {
       const first = group[0];
       const regSuffix = (!singleRegion && first.region) ? ` (${first.region})` : '';
-      lines.push(`🏫 *${first.instWithAddr}*${regSuffix}`);
+      lines.push(`${moSiteIcon()} *${first.instWithAddr}*${regSuffix}`);
       group.forEach((item, idx) => appendTicketLines(item, idx + 1));
       lines.push('');
     });
@@ -7429,8 +7491,8 @@ function openTicketPhotosLightbox(ticketId, startIndex = 0) {
   const items = [];
   const beforeList = parsePhotoList(t.photo_before);
   const afterList = parsePhotoList(t.photo_after);
-  beforeList.forEach((src, i) => items.push({ src, label: beforeList.length > 1 ? `לפני ${i + 1}` : 'לפני' }));
-  afterList.forEach((src, i) => items.push({ src, label: afterList.length > 1 ? `אחרי ${i + 1}` : 'אחרי' }));
+  beforeList.forEach((src, i) => items.push({ src, label: beforeList.length > 1 ? `${moPhotoLbl('before')} ${i + 1}` : moPhotoLbl('before') }));
+  afterList.forEach((src, i) => items.push({ src, label: afterList.length > 1 ? `${moPhotoLbl('after')} ${i + 1}` : moPhotoLbl('after') }));
   const bmUpdates = getTicketBuildingUpdates(t.id);
   bmUpdates.forEach((u, uIdx) => {
     const uPhotos = parsePhotoList(u.photo);
@@ -7460,8 +7522,8 @@ function openDraftLightbox(mode, startIndex = 0) {
   if (mode === 'newTicket') {
     newTicketPhotoBefore.forEach((src, i) => items.push({ src, label: newTicketPhotoBefore.length > 1 ? `לפני ${i + 1}` : 'לפני' }));
   } else if (mode === 'work') {
-    workDraftBefore.forEach((src, i) => items.push({ src, label: workDraftBefore.length > 1 ? `לפני ${i + 1}` : 'לפני' }));
-    workDraftAfter.forEach((src, i) => items.push({ src, label: workDraftAfter.length > 1 ? `אחרי ${i + 1}` : 'אחרי' }));
+    workDraftBefore.forEach((src, i) => items.push({ src, label: workDraftBefore.length > 1 ? `${moPhotoLbl('before')} ${i + 1}` : moPhotoLbl('before') }));
+    workDraftAfter.forEach((src, i) => items.push({ src, label: workDraftAfter.length > 1 ? `${moPhotoLbl('after')} ${i + 1}` : moPhotoLbl('after') }));
   } else if (mode === 'teacher') {
     teacherUpdatePhotoDraft.forEach((src, i) => items.push({ src, label: teacherUpdatePhotoDraft.length > 1 ? `עדכון ${i + 1}` : 'עדכון' }));
   }
@@ -7510,7 +7572,9 @@ async function exportCSV() {
   if (!archiveLoaded) {
     await ensureArchiveLoaded(true);
   }
-  const headers = ['מזהה', 'אזור', 'יישוב', 'מוסד', 'כתובת', 'תחום', 'תקלה', 'דחיפות', 'סטטוס', 'איש צוות', 'תאריך פתיחה', 'ימים פתוחה', 'תאריך סגירה', 'נסגר על ידי', 'חומרים', 'הערות'];
+  const headers = (window.TenantEngine && window.TenantEngine.getCsvHeaders)
+    ? window.TenantEngine.getCsvHeaders()
+    : ['מזהה', 'אזור', 'יישוב', 'יעד', 'כתובת', 'קטגוריה', 'פירוט', 'דחיפות', 'סטטוס', 'איש צוות', 'תאריך פתיחה', 'ימים פתוח', 'תאריך סגירה', 'בוצע ע״י', 'ציוד', 'הערות'];
   const rows = tickets.map(t => {
     const ctx = resolveTicketContext(t);
     const meta = getTicketMeta(t.id);
@@ -7524,7 +7588,7 @@ async function exportCSV() {
       t.category,
       `"${(t.title || '').replace(/"/g, '""')}"`,
       t.priority,
-      t.status,
+      moStatusLbl(t.status),
       t.assigned_to,
       formatDateOnlyShortHe(t.created_at),
       ageDays,
@@ -7539,7 +7603,8 @@ async function exportCSV() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${window.TenantEngine ? window.TenantEngine.getSafeSlug() : 'multiorder'}-export-${new Date().toISOString().slice(0,10)}.csv`;
+  const tplSlug = (window.TenantEngine && window.TenantEngine.getTemplateId) ? window.TenantEngine.getTemplateId() : 'general';
+  a.download = `${window.TenantEngine ? window.TenantEngine.getSafeSlug() : 'multiorder'}-${tplSlug}-${new Date().toISOString().slice(0,10)}.csv`;
   a.click();
 }
 
