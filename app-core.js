@@ -30,6 +30,88 @@ function getActiveTemplateCategories() {
   return (window.TenantEngine && window.TenantEngine.getCategories()) || ['כללי'];
 }
 
+function moProfile() {
+  return (window.TenantEngine && window.TenantEngine.getIndustryProfile)
+    ? window.TenantEngine.getIndustryProfile()
+    : {
+        id: 'maintenance',
+        name_he: 'תפעול ושטח',
+        icon: '📋',
+        labels: {
+          site: 'אתר', sites: 'אתרים', siteShort: 'אתר', siteIcon: '📍',
+          task: 'משימה', tasks: 'משימות', taskShort: 'משימה', taskNew: 'פתיחת משימה חדשה',
+          worker: 'איש צוות', workers: 'אנשי צוות', requester: 'מזמין עבודה',
+          manager: 'מנהל', managers: 'מנהלים', items: 'ציוד ופריטים',
+          issueField: 'פירוט משימה', domainAction: 'תפעול', vehicle: 'רכב',
+          routeTitle: 'המסלול של היום', routeShort: 'המסלול',
+          shoppingTitle: 'רשימת ציוד והצטיידות', shoppingShort: 'הצטיידות',
+          contactFileTitle: 'כרטיס אתר', regionDefault: 'אזור פעילות'
+        },
+        statuses: {
+          'פתוחה': { label: 'פתוחה', icon: '⏳', doneBtn: '' },
+          'בטיפול': { label: 'בטיפול', icon: '🔧', doneBtn: '' },
+          'ממתין לחלק': { label: 'ממתין לחלק', icon: '📦', doneBtn: '' },
+          'טופלה': { label: 'טופלה', icon: '✅', doneBtn: '✅ סמן כטופלה' }
+        },
+        photos: { before: 'לפני', after: 'אחרי', beforeShort: 'לפני', afterShort: 'אחרי ✓', beforeOnly: 'תיעוד לפני', afterOnly: 'תיעוד אחרי ✓' },
+        presetMaterials: [],
+        materialsDict: []
+      };
+}
+
+function moLbl(key, fallback = '') {
+  return (window.TenantEngine && window.TenantEngine.label)
+    ? window.TenantEngine.label(key, fallback)
+    : (fallback || key);
+}
+
+function moSiteIcon() {
+  return moLbl('siteIcon', '📍');
+}
+
+function moCanonStatus(st) {
+  return (window.TenantEngine && window.TenantEngine.normalizeCanonicalStatus)
+    ? window.TenantEngine.normalizeCanonicalStatus(st)
+    : (st || 'פתוחה');
+}
+
+function moStatusLbl(st) {
+  return (window.TenantEngine && window.TenantEngine.statusLabel)
+    ? window.TenantEngine.statusLabel(st)
+    : (st || 'פתוחה');
+}
+
+function moStatusIcon(st) {
+  return (window.TenantEngine && window.TenantEngine.statusIcon)
+    ? window.TenantEngine.statusIcon(st)
+    : '⏳';
+}
+
+function moPhotoLbl(key) {
+  return (window.TenantEngine && window.TenantEngine.photoLabel)
+    ? window.TenantEngine.photoLabel(key)
+    : (key === 'after' ? 'אחרי' : 'לפני');
+}
+
+function getDefaultRegionName() {
+  return moLbl('regionDefault', 'אזור פעילות');
+}
+
+function reloadTemplateDefaultsForActiveOrg(syncToCloud = false) {
+  const tplId = (window.TenantEngine && window.TenantEngine.getTemplateId) ? window.TenantEngine.getTemplateId() : 'maintenance';
+  const freshDict = (window.TenantEngine && window.TenantEngine.getDefaultMaterialsDict)
+    ? window.TenantEngine.getDefaultMaterialsDict()
+    : [];
+  materialsDictionary = freshDict.map(normalizeMaterialDictRule);
+  try {
+    orgStorageSet(STORAGE_KEY_MATERIALS_DICT, JSON.stringify(materialsDictionary));
+    orgStorageSet('mo_materials_dict_tpl_v1', tplId);
+  } catch (e) {}
+  if (syncToCloud) {
+    persistMaterialsDictionaryState();
+  }
+}
+
 function orgStorageGet(key) {
   try {
     const k = window.TenantEngine ? window.TenantEngine.scopedStorageKey(key) : key;
@@ -117,9 +199,9 @@ let unlockTargetLocked = false;
 let pendingEditAction = null;
 let changePinTarget = 'teacher';
 
-const DEFAULT_REGIONS = ['אזור ראשי'];
+const DEFAULT_REGIONS = ['אזור פעילות'];
 const DEFAULT_MANAGERS = [
-  { id: 'am-1', name: 'מנהל', region: 'אזור ראשי', phone: '', staff: [] }
+  { id: 'am-1', name: 'מנהל', region: 'אזור פעילות', phone: '', staff: [] }
 ];
 const DEFAULT_STAFF = ['מנהל'];
 const DEFAULT_GARDEN_STRINGS = [];
@@ -464,17 +546,17 @@ function restoreLastSavedBackup() {
 const MAX_GARDENS_HISTORY_ENTRIES = 20;
 
 function getSeedInstitutionsFromFile() {
-  if (Array.isArray(window.PERACH_SEED_INSTITUTIONS) && window.PERACH_SEED_INSTITUTIONS.length > 0) {
-    return window.PERACH_SEED_INSTITUTIONS.map((item, i) => normalizeGarden(item, i));
-  }
-  return [];
+  const src = (Array.isArray(window.MO_SEED_SITES) && window.MO_SEED_SITES.length > 0)
+    ? window.MO_SEED_SITES
+    : ((Array.isArray(window.PERACH_SEED_INSTITUTIONS) && window.PERACH_SEED_INSTITUTIONS.length > 0) ? window.PERACH_SEED_INSTITUTIONS : []);
+  return src.map((item, i) => normalizeGarden(item, i));
 }
 
 function getSeedRegionsFromFile() {
-  if (Array.isArray(window.PERACH_SEED_REGIONS) && window.PERACH_SEED_REGIONS.length > 0) {
-    return window.PERACH_SEED_REGIONS.map(r => String(r || '').trim()).filter(Boolean);
-  }
-  return [];
+  const src = (Array.isArray(window.MO_SEED_REGIONS) && window.MO_SEED_REGIONS.length > 0)
+    ? window.MO_SEED_REGIONS
+    : ((Array.isArray(window.PERACH_SEED_REGIONS) && window.PERACH_SEED_REGIONS.length > 0) ? window.PERACH_SEED_REGIONS : []);
+  return src.map(r => String(r || '').trim()).filter(Boolean);
 }
 
 function gardenIdentityKey(g) {
@@ -687,7 +769,7 @@ function closeBackupRestoreModal() {
 async function createManualBackupCheckpoint() {
   if (!isManagerMode()) return;
   if (!gardensList.length) {
-    alert('אין כרגע מוסדות לשמור בנקודת שחזור.');
+    alert(`אין כרגע ${moLbl('sites', 'אתרים')} לשמור בנקודת שחזור.`);
     return;
   }
   const noteInp = document.getElementById('brManualCheckpointNote');
@@ -888,10 +970,10 @@ function normalizeTicketForBackup(raw, idx = 0) {
     town: String(raw.town || extractTownFromGarden(kindergarten) || 'כללי').trim(),
     kindergarten: kindergarten || 'כללי',
     category: String(raw.category || 'כללי').trim(),
-    title: title || 'קריאת תחזוקה',
+    title: title || moLbl('task', 'משימה'),
     description: String(raw.description || '').trim(),
     priority: String(raw.priority || 'רגילה').trim(),
-    status: String(raw.status || 'פתוחה').trim(),
+    status: moCanonStatus(raw.status || 'פתוחה'),
     assigned_to: String(raw.assigned_to || 'לא משויך').trim(),
     materials: Array.isArray(raw.materials) ? raw.materials.map(m => String(m || '').trim()).filter(Boolean) : [],
     photo_before: String(raw.photo_before || ''),
@@ -1567,11 +1649,11 @@ function renderDeletedTicketsTrashList() {
           <div class="min-w-0">
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="text-[10px] font-extrabold text-teal-700 bg-teal-50 border border-teal-200 px-1.5 py-0.5 rounded">${escapeHtml(tk.id)}</span>
-              <span class="text-[10px] font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">${escapeHtml(tk.status || 'פתוחה')}</span>
+              <span class="text-[10px] font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">${escapeHtml(moStatusLbl(tk.status || 'פתוחה'))}</span>
               <span class="text-[10px] font-bold text-slate-500">🗑️ ${escapeHtml(formatDateTimeShortHe(entry.deleted_at))}${entry.deleted_by ? ' • ע״י ' + escapeHtml(entry.deleted_by) : ''}</span>
             </div>
             <div class="text-xs font-extrabold text-slate-900 mt-1">${escapeHtml(tk.title || 'קריאה')}</div>
-            <div class="text-[11px] font-semibold text-slate-600 truncate">🏫 ${escapeHtml(instLabel)}</div>
+            <div class="text-[11px] font-semibold text-slate-600 truncate">${moSiteIcon()} ${escapeHtml(instLabel)}</div>
           </div>
           <button type="button" onclick="permanentlyDeleteTicketFromTrash('${escapeAttr(tk.id)}')" title="מחק לצמיתות מהסל" class="shrink-0 text-slate-400 hover:text-rose-600 text-xs font-extrabold px-1.5 py-1 rounded-lg">✕</button>
         </div>
@@ -1661,7 +1743,7 @@ function renderBackupRestoreModal() {
             <div class="flex items-center gap-1.5 flex-wrap mt-1 text-[11px] font-bold text-slate-600">
               <span>🕒 ${escapeHtml(formatDateTimeShortHe(h.timestamp))}</span>
               <span>•</span>
-              <span class="text-teal-900 font-extrabold">🏫 ${h.count} מוסדות</span>
+              <span class="text-teal-900 font-extrabold">${moSiteIcon()} ${h.count} מוסדות</span>
               ${diffBadge}
             </div>
           </div>
@@ -1717,11 +1799,11 @@ function selectGateRole(role) {
   const hint = document.getElementById('gateRoleHint');
   if (hint) {
     if (role === 'manager') {
-      hint.textContent = 'מנהל אזור: גישה מלאה לניהול אזורים, גנים, צוות, דוחות ושינוי קודים';
+      hint.textContent = `${moLbl('manager', 'מנהל')}: גישה מלאה לניהול אזורים, ${moLbl('sites', 'אתרים')}, צוות, דוחות ושינוי קודים`;
     } else if (role === 'building') {
-      hint.textContent = 'אחראית מבנה: פתיחת קריאות חדשות ומעקב אחר כל הקריאות (פתוחות, בטיפול וסגורות)';
+      hint.textContent = `${moLbl('requester', 'מזמין עבודה')}: פתיחת ${moLbl('tasks', 'משימות')} חדשות ומעקב בזמן אמת אחר כל הסטטוסים`;
     } else {
-      hint.textContent = 'איש שטח: צפייה בקריאות, עדכון סטטוס וסימון קריאות שטופלו';
+      hint.textContent = `${moLbl('worker', 'איש צוות')}: צפייה ב${moLbl('tasks', 'משימות')}, עדכון סטטוס וסימון ${moStatusLbl('טופלה')}`;
     }
   }
 
@@ -2060,8 +2142,8 @@ function updateEditModeUi(skipRender = false) {
   if (editMode === 'manager') {
 
     if (menuRoleIcon) menuRoleIcon.textContent = '🔓';
-    if (menuRoleTitle) menuRoleTitle.textContent = 'מנהל אזור';
-    if (menuRoleSub) menuRoleSub.textContent = 'גישה מלאה לניהול מוסדות, צוות וקודים';
+    if (menuRoleTitle) menuRoleTitle.textContent = moLbl('manager', 'מנהל');
+    if (menuRoleSub) menuRoleSub.textContent = `גישה מלאה לניהול ${moLbl('sites', 'אתרים')}, צוות וקודים`;
     if (menuManagerSection) menuManagerSection.classList.remove('hidden');
     if (menuDailyRouteBtn) menuDailyRouteBtn.classList.remove('hidden');
     if (menuShoppingBtn) menuShoppingBtn.classList.remove('hidden');
@@ -2081,8 +2163,8 @@ function updateEditModeUi(skipRender = false) {
       mainNav.classList.add('grid-cols-3');
     }
     if (tabAdmin) tabAdmin.classList.remove('hidden');
-    if (tabTechLabel) tabTechLabel.textContent = 'איש שטח';
-    if (tabLeadLabel) tabLeadLabel.textContent = 'מנהל אזור';
+    if (tabTechLabel) tabTechLabel.textContent = moLbl('worker', 'איש צוות');
+    if (tabLeadLabel) tabLeadLabel.textContent = moLbl('manager', 'מנהל');
     if (teacherView) teacherView.classList.add('hidden');
 
     document.getElementById('techProgressStats')?.classList.remove('hidden');
@@ -2108,9 +2190,9 @@ function updateEditModeUi(skipRender = false) {
     switchRole(currentRole || 'tech', skipRender);
   } else if (editMode === 'teacher') {
 
-    if (menuRoleIcon) menuRoleIcon.textContent = '🏫';
-    if (menuRoleTitle) menuRoleTitle.textContent = 'אחראית מבנה';
-    if (menuRoleSub) menuRoleSub.textContent = 'פתיחת קריאות ומעקב אחר כל הקריאות';
+    if (menuRoleIcon) menuRoleIcon.textContent = moSiteIcon();
+    if (menuRoleTitle) menuRoleTitle.textContent = moLbl('requester', 'מזמין עבודה');
+    if (menuRoleSub) menuRoleSub.textContent = `פתיחת ${moLbl('tasks', 'משימות')} ומעקב בזמן אמת`;
     if (menuManagerSection) menuManagerSection.classList.add('hidden');
     if (menuDailyRouteBtn) menuDailyRouteBtn.classList.add('hidden');
     if (menuShoppingBtn) menuShoppingBtn.classList.add('hidden');
@@ -2137,9 +2219,9 @@ function updateEditModeUi(skipRender = false) {
     }
   } else {
 
-    if (menuRoleIcon) menuRoleIcon.textContent = '🛠️';
-    if (menuRoleTitle) menuRoleTitle.textContent = 'איש שטח';
-    if (menuRoleSub) menuRoleSub.textContent = 'צפייה בקריאות, סבב יומי ועדכון סטטוס';
+    if (menuRoleIcon) menuRoleIcon.textContent = moProfile().icon || '🛠️';
+    if (menuRoleTitle) menuRoleTitle.textContent = moLbl('worker', 'איש צוות');
+    if (menuRoleSub) menuRoleSub.textContent = `צפייה ב${moLbl('tasks', 'משימות')}, ${moLbl('routeShort', 'מסלול יומי')} ועדכון סטטוס`;
     if (menuManagerSection) menuManagerSection.classList.add('hidden');
     if (menuDailyRouteBtn) menuDailyRouteBtn.classList.remove('hidden');
     if (menuShoppingBtn) menuShoppingBtn.classList.remove('hidden');
@@ -2160,7 +2242,7 @@ function updateEditModeUi(skipRender = false) {
       mainNav.classList.add('grid-cols-2');
     }
     if (tabAdmin) tabAdmin.classList.add('hidden');
-    if (tabTechLabel) tabTechLabel.textContent = 'כל הקריאות הפתוחות';
+    if (tabTechLabel) tabTechLabel.textContent = `כל ה${moLbl('tasks', 'משימות')} הפעילות`;
     if (tabLeadLabel) tabLeadLabel.textContent = 'לפי אזור ויישוב';
     if (teacherView) teacherView.classList.add('hidden');
 
@@ -2227,9 +2309,9 @@ function updateUnlockRoleBadges() {
 }
 
 function getRoleDisplayNameHe(target) {
-  if (target === 'manager') return 'מנהל אזור';
-  if (target === 'teacher') return 'אחראית מבנה';
-  return 'איש שטח';
+  if (target === 'manager') return moLbl('manager', 'מנהל');
+  if (target === 'teacher') return moLbl('requester', 'מזמין עבודה');
+  return moLbl('worker', 'איש צוות');
 }
 
 function selectUnlockTarget(target, isUserClick = false) {
@@ -2267,14 +2349,14 @@ function selectUnlockTarget(target, isUserClick = false) {
       ? 'py-2 px-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1 text-slate-400 opacity-50 cursor-not-allowed'
       : 'py-2 px-1.5 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1 text-slate-600 hover:bg-white/70';
     infoBox.className = 'bg-amber-50/80 border border-amber-200 rounded-xl px-3 py-2 text-[11px] font-bold text-amber-950 text-center';
-    infoBox.textContent = 'מנהל אזור: גישה מלאה לעריכת כל הנתונים, הגדרות ושינוי קודים';
+    infoBox.textContent = `${moLbl('manager', 'מנהל')}: גישה מלאה לעריכת כל הנתונים, הגדרות ושינוי קודים`;
   } else if (target === 'teacher') {
     tchTab.className = 'py-2 px-1.5 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1 bg-sky-700 text-white shadow-sm';
     mgrTab.className = unlockTargetLocked
       ? 'py-2 px-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1 text-slate-400 opacity-50 cursor-not-allowed'
       : 'py-2 px-1.5 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1 text-slate-600 hover:bg-white/70';
     infoBox.className = 'bg-sky-50/90 border border-sky-200 rounded-xl px-3 py-2 text-[11px] font-bold text-sky-950 text-center';
-    infoBox.textContent = 'אחראית מבנה: פתיחת קריאות חדשות וצפייה בכל הקריאות (פתוחות, בטיפול וסגורות)';
+    infoBox.textContent = `${moLbl('requester', 'מזמין עבודה')}: פתיחת ${moLbl('tasks', 'משימות')} חדשות ומעקב מלא אחר כל הסטטוסים`;
   } else {
     mgrTab.className = unlockTargetLocked
       ? 'py-2 px-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1 text-slate-400 opacity-50 cursor-not-allowed'
@@ -2283,7 +2365,7 @@ function selectUnlockTarget(target, isUserClick = false) {
       ? 'py-2 px-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1 text-slate-400 opacity-50 cursor-not-allowed'
       : 'py-2 px-1.5 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1 text-slate-600 hover:bg-white/70';
     infoBox.className = 'bg-teal-50 border border-teal-200 rounded-xl px-3 py-2 text-[11px] font-bold text-teal-950 text-center';
-    infoBox.textContent = 'איש שטח: צפייה בקריאות ועדכון סטטוס קריאות';
+    infoBox.textContent = `${moLbl('worker', 'איש צוות')}: צפייה ב${moLbl('tasks', 'משימות')} ועדכון סטטוס בשטח`;
   }
 
   const inp = document.getElementById('pinUnlockInput');
@@ -2517,13 +2599,13 @@ function selectChangePinTarget(target) {
   }
 
   if (target === 'tech') {
-    roleLabel.textContent = 'קוד איש שטח פעיל כרגע:';
+    roleLabel.textContent = `קוד ${moLbl('worker', 'איש צוות')} פעיל כרגע:`;
     curDisplay.textContent = currentTechPin;
   } else if (target === 'teacher') {
-    roleLabel.textContent = 'קוד אחראית מבנה פעיל כרגע:';
+    roleLabel.textContent = `קוד ${moLbl('requester', 'מזמין עבודה')} פעיל כרגע:`;
     curDisplay.textContent = currentTeacherPin;
   } else {
-    roleLabel.textContent = 'קוד מנהל אזור פעיל כרגע:';
+    roleLabel.textContent = `קוד ${moLbl('manager', 'מנהל')} פעיל כרגע:`;
     curDisplay.textContent = currentManagerPin;
   }
 }
@@ -2631,9 +2713,9 @@ function generateUniqueTicketId() {
 
 function inferRegionFromTown(town) {
   const t = String(town || '').trim();
-  if (SHOMRON_TOWNS.includes(t)) return (regionsList[0] || 'אזור ראשי');
+  if (SHOMRON_TOWNS.includes(t)) return (regionsList[0] || getDefaultRegionName());
   if (t === 'אלעד') return 'אלעד';
-  return regionsList[0] || 'אזור ראשי';
+  return regionsList[0] || getDefaultRegionName();
 }
 
 function extractTownFromAddress(address) {
@@ -2776,7 +2858,7 @@ function normalizeGarden(item, idx = 0) {
 
 function normalizeManager(item, idx = 0) {
   if (typeof item === 'string') {
-    return { id: 'am-' + idx, name: item.trim(), region: regionsList[0] || 'אזור ראשי', phone: '', staff: [] };
+    return { id: 'am-' + idx, name: item.trim(), region: regionsList[0] || getDefaultRegionName(), phone: '', staff: [] };
   }
   const rawStaff = Array.isArray(item.staff) ? item.staff : [];
   const uniqueStaff = Array.from(new Set(rawStaff.map(s => String(s || '').trim()).filter(Boolean)));
@@ -3282,7 +3364,7 @@ function getLastMaintenanceInfoForGarden(gardenObj, fallbackLabel) {
   return {
     hasHistory: false,
     closedTickets: [],
-    label: 'טרם תועדו טיפולים קודמים בגן זה'
+    label: `טרם תועדו פעולות קודמות ב${moLbl('siteShort', 'יעד')} זה`
   };
 }
 
@@ -3331,7 +3413,7 @@ function buildNavigationInfo(gardenObj, fallbackLabel, fallbackTown) {
   const fallbackQuery = [fallbackLabel, town, 'ישראל'].filter(Boolean).join(', ');
   return {
     hasExact: false,
-    label: '⚠️ לא הוגדרה כתובת רחוב / GPS לגן זה',
+    label: `⚠️ לא הוגדרה כתובת / GPS ל${moLbl('siteShort', 'יעד')} זה`,
     wazeUrl: `https://waze.com/ul?q=${encodeURIComponent(fallbackQuery)}&navigate=yes`,
     mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fallbackQuery)}`
   };
@@ -3755,7 +3837,7 @@ function getAllSearchableGardens() {
       id: 'tk:' + encodeURIComponent(`${rawDisp}||${tTown}||${tAddr}`).slice(0, 60),
       name: rawDisp,
       town: tTown,
-      region: ctx.region || inferRegionFromTown(tTown) || regionsList[0] || 'אזור ראשי',
+      region: ctx.region || inferRegionFromTown(tTown) || regionsList[0] || getDefaultRegionName(),
       address: tAddr,
       lat: null,
       lng: null,
@@ -4145,10 +4227,10 @@ function buildUrgentTeamLeadMessage(ticketObj, targetManager = null) {
   const nav = buildNavigationInfo(ctx.garden, ticketObj.kindergarten, ctx.town);
   const instWithAddr = gardenNameWithAddressText(ctx.garden, ticketObj.kindergarten, ctx.town);
   const lines = [
-    `🚨 *התראת קריאה דחופה ל${leadName} (${ctx.region}) • ${getBrandCompanyName()}*`,
-    `🏫 *מוסד:* ${instWithAddr}`,
-    `🔧 *תקלה:* ${ticketObj.title}`,
-    `👷 *משויך:* ${ticketObj.assigned_to || 'לא משויך'}`
+    `🚨 *התראת ${moLbl('task', 'משימה')} דחופה ל${leadName} (${ctx.region}) • ${getBrandCompanyName()}*`,
+    `${moSiteIcon()} *${moLbl('site', 'יעד')}:* ${instWithAddr}`,
+    `${moProfile().icon || '📋'} *${moLbl('issueField', 'פירוט')}:* ${ticketObj.title}`,
+    `👤 *${moLbl('worker', 'איש צוות')}:* ${ticketObj.assigned_to || 'לא משויך'}`
   ];
   if (ticketObj.description) lines.push(`📝 *פירוט:* ${ticketObj.description}`);
   if (nav.hasExact) lines.push(`🧭 *Waze:* ${nav.wazeUrl}`);
@@ -4218,7 +4300,7 @@ function dispatchUrgentTicketAlert(ticketObj, options = {}) {
     titleEl.textContent = `🚨 קריאה דחופה באזור ${ctx.region} — ${mgrNamesLabel}`;
   }
   if (descEl) {
-    descEl.textContent = `🏫 ${instWithAddr} • ${ticketObj.title}`;
+    descEl.textContent = `${moSiteIcon()} ${instWithAddr} • ${ticketObj.title}`;
   }
   if (btnsWrap) {
     if (regionalManagers.length > 0) {
@@ -4500,7 +4582,13 @@ async function syncFromCloud(seedIfEmpty = false) {
     }
 
     if (materialsDictRow && Array.isArray(materialsDictRow.value) && materialsDictRow.value.length) {
-      materialsDictionary = materialsDictRow.value.map(normalizeMaterialDictRule);
+      const curTpl = (window.TenantEngine && window.TenantEngine.getTemplateId) ? window.TenantEngine.getTemplateId() : 'maintenance';
+      if (curTpl !== 'maintenance' && isLegacyMaintenanceDictOnly(materialsDictRow.value)) {
+        materialsDictionary = getTemplateDefaultMaterialsDict();
+        upserts.push({ key: 'materials_dictionary', value: materialsDictionary, updated_at: new Date().toISOString() });
+      } else {
+        materialsDictionary = materialsDictRow.value.map(normalizeMaterialDictRule);
+      }
     } else if (seedIfEmpty) {
       upserts.push({ key: 'materials_dictionary', value: materialsDictionary, updated_at: new Date().toISOString() });
     }
@@ -4693,7 +4781,7 @@ function syncDirectoryControls() {
   techRegSel.value = (prevTechReg === 'ALL' || regions.includes(prevTechReg)) ? prevTechReg : 'ALL';
 
   const mgrSel = document.getElementById('leadManagerSelector');
-  mgrSel.innerHTML = `<option value="ALL">כל מנהלי האזור (${areaManagersList.length})</option>` +
+  mgrSel.innerHTML = `<option value="ALL">כל ה${moLbl('managers', 'מנהלים')} (${areaManagersList.length})</option>` +
     areaManagersList.map(m => {
       const teamCnt = (m.staff || []).length;
       const teamTxt = teamCnt > 0 ? ` • ${teamCnt} בשטח` : '';
@@ -4895,7 +4983,7 @@ function renderNewTicketQuickResultsList(selectedId = '') {
       <button type="button" onclick="pickNewTicketGardenFromSearch('${escapeAttr(g.id)}')" class="w-full text-right px-2.5 py-2 rounded-lg border transition flex items-center justify-between gap-2 ${isSelected ? 'bg-teal-50 border-teal-600 shadow-2xs' : 'bg-white border-slate-200 hover:border-teal-400'}">
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="text-xs font-extrabold text-slate-900">🏫 ${escapeHtml(gardenDisplayTitle(g))}</span>
+            <span class="text-xs font-extrabold text-slate-900">${moSiteIcon()} ${escapeHtml(gardenDisplayTitle(g))}</span>
             ${!hasAddr ? '<span class="text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.2 rounded">ללא כתובת</span>' : ''}
             ${showRegionTag ? `<span class="text-[10px] font-extrabold bg-indigo-50 text-indigo-800 border border-indigo-200 px-1.5 py-0.2 rounded">🗺️ ${escapeHtml(g.region)}</span>` : ''}
           </div>
@@ -4983,17 +5071,17 @@ function populateNewTicketGardens(preferredGardenId = null) {
   }
 
   if (listToUse.length === 0) {
-    ntGardenSel.innerHTML = `<option value="__CUSTOM__">לא נמצא מוסד תואם — הקלד שם מוסד חדש...</option>`;
+    ntGardenSel.innerHTML = `<option value="__CUSTOM__">לא נמצא ${moLbl('siteShort', 'יעד')} תואם — הקלד חדש...</option>`;
     ntGardenSel.value = '__CUSTOM__';
   } else {
     const showRegSuffix = !isSpecificReg || searchedNationwide;
     ntGardenSel.innerHTML =
-      `<option value="">-- נא לבחור מוסד --</option>` +
+      `<option value="">-- נא לבחור ${moLbl('site', 'יעד')} --</option>` +
       listToUse.map(g => {
         const regTag = (showRegSuffix && g.region) ? ` [${g.region}]` : '';
         return `<option value="${escapeAttr(g.id)}">${escapeHtml(gardenNameWithAddressText(g))}${escapeHtml(regTag)}</option>`;
       }).join('') +
-      `<option value="__CUSTOM__">+ הקלד שם מוסד אחר...</option>`;
+      `<option value="__CUSTOM__">+ הקלד שם ${moLbl('siteShort', 'יעד')} אחר...</option>`;
 
     if (preferredGardenId === '__CUSTOM__') {
       ntGardenSel.value = '__CUSTOM__';
@@ -5217,17 +5305,8 @@ async function persistShoppingItemsState(undoSnap = null, actionLabel = 'עוד�
 }
 
 function guessShoppingCategoryFromText(text) {
-  const lower = String(text || '').toLowerCase();
-  const rules = [
-    { cat: 'אינסטלציה', words: ['ברז', 'ניל', 'סיפון', 'ניאגרה', 'מצוף', 'אסלה', 'כיור', 'צינור', 'טפלון', 'גומיי', 'אטם', 'ביוב', 'מערבל', 'תרמוסטט', 'דוד', 'שרשורי', 'סיקה'] },
-    { cat: 'חשמל', words: ['שקע', 'מפסק', 'גוויס', 'נורה', 'לד', 'תאורה', 'מנורה', 'פחת', 'מהדק', 'איזולירבנד', 'כבל', 'חשמל', 'פרוז', 'תאורת חירום', 'סולל'] },
-    { cat: 'מיזוג', words: ['מזגן', 'מיזוג', 'שלט', 'פילטר', 'סוללה', 'גז', 'כרטיס למזגן'] },
-    { cat: 'נגרות ואלומיניום', words: ['צילינדר', 'מנעול', 'מפתח', 'ידית', 'דלת', 'משקוף', 'חלון', 'תריס', 'רשת יתושים', 'מגביל פתיחה', 'בורג', 'ברגים', 'דיבל', 'ציר לדלת', 'ארון'] },
-    { cat: 'מסגרות ובנייה', words: ['שער', 'גדר', 'ציר', 'ריתוך', 'אלקטרוד', 'ג׳מבו', 'גמבו', 'קפיץ', 'בריח', 'צבע', 'רולר', 'שפכטל', 'קלסימו', 'טיח', 'רובה', 'אריח', 'קרמיקה', 'גבס', 'פרופיל', 'אקוסטי', 'סילר'] },
-    { cat: 'בטיחות וחצר', words: ['מגן אצבעות', 'אצבעות', 'חצר', 'הצללה', 'רשת צל', 'אזיקונ', 'דשא', 'ארגז חול', 'מטף', 'בטיחות', 'שילוט', 'פקק'] }
-  ];
-  for (const r of rules) {
-    if (r.words.some(w => lower.includes(w))) return r.cat;
+  if (window.TenantEngine && window.TenantEngine.guessCategory) {
+    return window.TenantEngine.guessCategory(text);
   }
   return 'כללי';
 }
@@ -5247,7 +5326,7 @@ function resolveShoppingItemGarden(item) {
   return {
     garden: g,
     isRouted: Boolean(g || item.gardenLabel),
-    displayName: g ? gardenDisplayTitle(g) : (item.gardenLabel || 'מלאי כללי / רכב (ללא מוסד)'),
+    displayName: g ? gardenDisplayTitle(g) : (item.gardenLabel || `כללי / ${moLbl('vehicle', 'רכב')} (ללא ${moLbl('siteShort', 'יעד')})`),
     town: (g && g.town) || item.town || '',
     region: (g && g.region) || item.region || '',
     address: (g && g.address) || ''
@@ -5569,8 +5648,8 @@ function populateShopSingleGardenOptions() {
 
   if (countEl) countEl.textContent = `${list.length} מוסדות`;
 
-  sel.innerHTML = `<option value="">📦 מלאי כללי / חיפוש קריאה בכל הארץ</option>` +
-    list.map(g => `<option value="${escapeAttr(g.id)}">🏫 ${escapeHtml(gardenNameWithAddressText(g))} (${escapeHtml(g.region)})</option>`).join('');
+  sel.innerHTML = `<option value="">📦 כללי / חיפוש ${moLbl('task', 'משימה')} בכל הארץ</option>` +
+    list.map(g => `<option value="${escapeAttr(g.id)}">${moSiteIcon()} ${escapeHtml(gardenNameWithAddressText(g))} (${escapeHtml(g.region)})</option>`).join('');
 
   if (q && list.length > 0) {
     sel.value = list[0].id;
@@ -5594,7 +5673,7 @@ function populateShopBulkDefaultGardenOptions() {
 
   sel.innerHTML = `<option value="AUTO">🔍 זיהוי מוסד אוטומטי מכל שורה (או כללי)</option>` +
     `<option value="">📦 מלאי כללי / רכב</option>` +
-    list.map(g => `<option value="${escapeAttr(g.id)}">🏫 ${escapeHtml(gardenNameWithAddressText(g))}</option>`).join('');
+    list.map(g => `<option value="${escapeAttr(g.id)}">${moSiteIcon()} ${escapeHtml(gardenNameWithAddressText(g))}</option>`).join('');
 
   if (q && list.length > 0) {
     sel.value = list[0].id;
@@ -5853,7 +5932,7 @@ function populateSntpGardenOptions(preferredGardenId = null) {
   list.sort((a, b) => gardenDisplayTitle(a).localeCompare(gardenDisplayTitle(b), 'he'));
 
   sel.innerHTML = `<option value="">⚠️ בחר מוסד לפתיחת הקריאה...</option>` +
-    list.map(g => `<option value="${escapeAttr(g.id)}">🏫 ${escapeHtml(gardenNameWithAddressText(g))} (${escapeHtml(g.region)})</option>`).join('');
+    list.map(g => `<option value="${escapeAttr(g.id)}">${moSiteIcon()} ${escapeHtml(gardenNameWithAddressText(g))} (${escapeHtml(g.region)})</option>`).join('');
 
   if (q && list.length > 0) {
     sel.value = list[0].id;
@@ -5979,7 +6058,7 @@ function renderSntpBulkItemsList() {
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
         <select onchange="updateSntpBulkRow(${idx}, 'gardenId', this.value)" class="${it.gardenId ? 'bg-white border-teal-300' : 'bg-amber-50 border-amber-400'} border rounded-lg px-2 py-1 text-[11px] font-extrabold text-slate-900 outline-none">
           <option value="" ${!it.gardenId ? 'selected' : ''}>⚠️ בחר מוסד...</option>
-          ${sortedGardens.map(g => `<option value="${escapeAttr(g.id)}" ${it.gardenId === g.id ? 'selected' : ''}>🏫 ${escapeHtml(gardenNameWithAddressText(g))}</option>`).join('')}
+          ${sortedGardens.map(g => `<option value="${escapeAttr(g.id)}" ${it.gardenId === g.id ? 'selected' : ''}>${moSiteIcon()} ${escapeHtml(gardenNameWithAddressText(g))}</option>`).join('')}
         </select>
         <input value="${escapeAttr(it.newTicketTitle)}" onchange="updateSntpBulkRow(${idx}, 'newTicketTitle', this.value)" placeholder="כותרת קריאה..." class="bg-white border border-slate-300 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-800 outline-none" />
       </div>
@@ -6323,7 +6402,7 @@ function renderBulkShoppingPreview() {
       : 'w-full bg-slate-300 text-slate-600 font-extrabold text-xs sm:text-sm py-3 rounded-xl cursor-not-allowed';
   }
 
-  const categories = ['אינסטלציה', 'חשמל', 'מיזוג', 'נגרות ואלומיניום', 'מסגרות ובנייה', 'בטיחות וחצר', 'כללי'];
+  const categories = getActiveTemplateCategories();
   const sortedGardens = gardensList.slice().sort((a, b) => gardenDisplayTitle(a).localeCompare(gardenDisplayTitle(b), 'he'));
 
   if (!parsedBulkShoppingDrafts.length) {
@@ -6347,8 +6426,8 @@ function renderBulkShoppingPreview() {
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-[1fr_125px] gap-1.5">
           <select onchange="updateBulkShoppingDraft(${idx}, 'gardenId', this.value)" class="${it.gardenId ? 'bg-teal-50 border-teal-300 text-teal-950' : 'bg-slate-50 border-slate-300 text-slate-700'} border rounded-lg px-2 py-1 text-[11px] font-extrabold outline-none">
-            <option value="" ${!it.gardenId ? 'selected' : ''}>📦 מלאי כללי / ללא מוסד</option>
-            ${sortedGardens.map(g => `<option value="${escapeAttr(g.id)}" ${it.gardenId === g.id ? 'selected' : ''}>🏫 ${escapeHtml(gardenNameWithAddressText(g))}</option>`).join('')}
+            <option value="" ${!it.gardenId ? 'selected' : ''}>📦 כללי / ללא ${moLbl('siteShort', 'יעד')}</option>
+            ${sortedGardens.map(g => `<option value="${escapeAttr(g.id)}" ${it.gardenId === g.id ? 'selected' : ''}>${moSiteIcon()} ${escapeHtml(gardenNameWithAddressText(g))}</option>`).join('')}
           </select>
           <select onchange="updateBulkShoppingDraft(${idx}, 'category', this.value)" class="bg-slate-100 border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-800 outline-none">
             ${categories.map(c => `<option value="${escapeAttr(c)}" ${it.category === c ? 'selected' : ''}>${getCategoryIcon(c)} ${escapeHtml(c)}</option>`).join('')}
@@ -6658,7 +6737,7 @@ function renderShoppingLinkTicketsList() {
               ${priorityBadge(m.ticket.priority)}
             </div>
             <div class="text-xs font-extrabold text-slate-900">${escapeHtml(m.ticket.title)}</div>
-            <div class="text-[10px] font-bold text-slate-500">🏫 ${escapeHtml(m.gardenLabel)} • ${escapeHtml(m.ticket.status)}</div>
+            <div class="text-[10px] font-bold text-slate-500">${moSiteIcon()} ${escapeHtml(m.gardenLabel)} • ${escapeHtml(moStatusLbl(m.ticket.status))}</div>
           </div>
           <span class="shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center text-[11px] font-extrabold ${isSelected ? 'bg-teal-700 border-teal-700 text-white' : 'border-slate-300 bg-white'}">${isSelected ? '✓' : ''}</span>
         </button>
@@ -6801,7 +6880,7 @@ function renderShoppingRouteGardensList() {
     html += `
       <button type="button" onclick="selectShoppingRouteTargetGarden('')" class="w-full text-right p-2.5 rounded-xl border-2 transition flex items-center justify-between gap-2 ${generalSelected ? 'bg-purple-50 border-purple-600 shadow-xs' : 'bg-slate-50 border-slate-200 hover:border-purple-300'}">
         <div class="min-w-0">
-          <div class="text-xs font-extrabold text-slate-900">📦 מלאי כללי / רכב (ללא מוסד ספציפי)</div>
+          <div class="text-xs font-extrabold text-slate-900">📦 כללי / ${moLbl('vehicle', 'רכב')} (ללא ${moLbl('siteShort', 'יעד')} ספציפי)</div>
           <div class="text-[10px] font-bold text-slate-500">ציוד כללי לטנדר או לניתוב בהמשך</div>
         </div>
         <span class="shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center text-[11px] font-extrabold ${generalSelected ? 'bg-purple-700 border-purple-700 text-white' : 'border-slate-300 bg-white'}">${generalSelected ? '✓' : ''}</span>
@@ -6810,7 +6889,7 @@ function renderShoppingRouteGardensList() {
   }
 
   if (!filtered.length) {
-    html += `<div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center text-xs font-bold text-slate-500">לא נמצאו מוסדות תואמים לחיפוש</div>`;
+    html += `<div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center text-xs font-bold text-slate-500">לא נמצאו ${moLbl('sites', 'יעדים')} תואמים לחיפוש</div>`;
   } else {
     html += filtered.map(g => {
       const isSelected = g.id === selectedRouteShoppingGardenId;
@@ -6818,7 +6897,7 @@ function renderShoppingRouteGardensList() {
         <button type="button" onclick="selectShoppingRouteTargetGarden('${escapeAttr(g.id)}')" class="w-full text-right p-2.5 rounded-xl border-2 transition flex items-center justify-between gap-2 ${isSelected ? 'bg-purple-50 border-purple-600 shadow-xs' : 'bg-white border-slate-200 hover:border-purple-300'}">
           <div class="min-w-0">
             <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="text-xs font-extrabold text-slate-900">🏫 ${escapeHtml(gardenDisplayTitle(g))}</span>
+              <span class="text-xs font-extrabold text-slate-900">${moSiteIcon()} ${escapeHtml(gardenDisplayTitle(g))}</span>
               ${gardenAddressBadgeHtml(g, g.town)}
             </div>
             <div class="text-[10px] font-bold text-slate-500 mt-0.5">🗺️ אזור ${escapeHtml(g.region)} • 📍 ${escapeHtml(g.town || 'כללי')}</div>
@@ -6891,16 +6970,10 @@ async function confirmShoppingItemRoute() {
 }
 
 function getCategoryIcon(cat) {
-  const map = {
-    'אינסטלציה': '💧',
-    'חשמל': '💡',
-    'מיזוג': '❄️',
-    'נגרות ואלומיניום': '🚪',
-    'מסגרות ובנייה': '🔧',
-    'בטיחות וחצר': '🛡️',
-    'כללי': '📦'
-  };
-  return map[cat] || '📦';
+  if (window.TenantEngine && window.TenantEngine.getCategoryIcon) {
+    return window.TenantEngine.getCategoryIcon(cat);
+  }
+  return '📦';
 }
 
 function renderManualShoppingItemCard(item, hideInstitutionHeader = false) {
@@ -6911,8 +6984,8 @@ function renderManualShoppingItemCard(item, hideInstitutionHeader = false) {
     ? `<span class="text-[11px] font-extrabold bg-purple-700 text-white px-2 py-0.5 rounded-full">×${item.qty}</span>`
     : '';
   const routeChip = res.isRouted
-    ? `<span class="text-[11px] font-extrabold text-teal-900 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-md">🏫 ${escapeHtml(res.displayName)}${res.town ? ' • ' + escapeHtml(res.town) : ''}</span>`
-    : `<span class="text-[11px] font-extrabold text-amber-900 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-md">⚠️ ללא מוסד (מלאי כללי)</span>`;
+    ? `<span class="text-[11px] font-extrabold text-teal-900 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-md">${moSiteIcon()} ${escapeHtml(res.displayName)}${res.town ? ' • ' + escapeHtml(res.town) : ''}</span>`
+    : `<span class="text-[11px] font-extrabold text-amber-900 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-md">⚠️ ללא ${moLbl('siteShort', 'יעד')} (כללי)</span>`;
 
   const ticketBadgeHtml = linkedTicket
     ? `
@@ -6960,11 +7033,11 @@ function renderManualShoppingItemCard(item, hideInstitutionHeader = false) {
           ${linkedTicket ? '🔗 שנה קריאה' : '🔗 שייך לקריאה'}
         </button>
         <button type="button" onclick="openShoppingRouteModal('${escapeAttr(item.id)}')" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-[11px] font-extrabold py-1.5 px-2.5 rounded-xl transition">
-          ${res.isRouted ? '🔄 מוסד' : '🏫 נתב למוסד'}
+          ${res.isRouted ? `🔄 ${moLbl('siteShort', 'יעד')}` : `${moSiteIcon()} נתב ל${moLbl('siteShort', 'יעד')}`}
         </button>
         ${isBought ? `
           <button type="button" onclick="markShoppingItemDelivered('${escapeAttr(item.id)}')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold py-1.5 px-2.5 rounded-xl shadow-xs transition">
-            🏫 נמסר / הושלם
+            ${moStatusIcon('טופלה')} ${moStatusLbl('טופלה')}
           </button>
         ` : `
           <button type="button" onclick="toggleShoppingItemBought('${escapeAttr(item.id)}')" class="flex-1 bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-extrabold py-1.5 px-2.5 rounded-xl shadow-xs transition">
@@ -6993,7 +7066,7 @@ function renderWaitingTicketShoppingCard(t, hideInstitutionHeader = false) {
           </div>
           ${!hideInstitutionHeader ? `
             <div class="flex items-center gap-1.5 flex-wrap mt-1">
-              <h4 class="text-sm font-extrabold text-slate-900">🏫 ${escapeHtml(ctx.displayName)}</h4>
+              <h4 class="text-sm font-extrabold text-slate-900">${moSiteIcon()} ${escapeHtml(ctx.displayName)}</h4>
               ${gardenAddressBadgeHtml(ctx.garden, ctx.town, ctx.address)}
             </div>
           ` : ''}
@@ -7004,7 +7077,7 @@ function renderWaitingTicketShoppingCard(t, hideInstitutionHeader = false) {
       ${partsBadgeHtml}
       <div class="flex items-center gap-2 pt-1.5 border-t border-purple-200/70">
         <button type="button" onclick="markPartSupplied('${t.id}')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold py-2 px-3 rounded-xl shadow-sm transition">
-          ✅ החלק סופק ← העבר לבטיפול
+          ✅ סופק ← העבר ל${moStatusLbl('בטיפול')}
         </button>
         <button type="button" onclick="requireManagerEditMode(() => { closeShoppingModal(); openWorkModal('${t.id}'); })" class="bg-white border border-slate-300 text-slate-800 text-xs font-bold py-2 px-3 rounded-xl">
           ${isManagerMode() ? 'ערוך' : '🔒 ערוך'}
@@ -7068,7 +7141,7 @@ function renderShoppingList() {
     container.innerHTML = `
       <div class="bg-slate-50 rounded-2xl p-6 text-center border border-slate-200/80 space-y-2.5">
         <div class="text-3xl">${hasAnyAtAll ? '🔍' : '🛒'}</div>
-        <div class="text-sm font-extrabold text-slate-800">${hasAnyAtAll ? 'אין פריטים התואמים לסינון הנוכחי' : 'רשימת הקניות ריקה כרגע'}</div>
+        <div class="text-sm font-extrabold text-slate-800">${hasAnyAtAll ? 'אין פריטים התואמים לסינון הנוכחי' : `${moLbl('shoppingTitle', 'הרשימה')} ריקה כרגע`}</div>
         <p class="text-xs text-slate-500 leading-relaxed">אפשר להכניס כאן פריט בודד או להדביק רשימת קניות שלמה — המערכת משייכת אוטומטית לקריאות פתוחות או מציעה לפתוח קריאה חדשה.</p>
         ${!hasAnyAtAll ? `
           <button type="button" onclick="switchShoppingTab('add')" class="bg-purple-700 hover:bg-purple-800 text-white text-xs font-extrabold px-4 py-2.5 rounded-xl shadow-sm transition">
@@ -7119,7 +7192,7 @@ function renderShoppingList() {
         <div class="space-y-2">
           <div class="${isUnrouted ? 'bg-amber-600' : 'bg-teal-900'} text-white px-3 py-2 rounded-xl flex items-center justify-between gap-2">
             <div class="min-w-0">
-              <div class="text-xs sm:text-sm font-extrabold truncate">${isUnrouted ? '⚠️ ' : '🏫 '}${escapeHtml(grp.label)}</div>
+              <div class="text-xs sm:text-sm font-extrabold truncate">${isUnrouted ? '⚠️ ' : `${moSiteIcon()} `}${escapeHtml(grp.label)}</div>
               ${!isUnrouted && grp.town ? `<div class="text-[10px] text-white/80 font-semibold">${escapeHtml(grp.region ? grp.region + ' • ' : '')}${escapeHtml(formatGardenAddressInline(grp.garden, grp.town))}</div>` : ''}
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
@@ -7151,7 +7224,7 @@ function renderShoppingList() {
   filteredManual.forEach(it => ensureCat(it.category).manual.push(it));
   filteredTickets.forEach(t => ensureCat(t.category).tickets.push(t));
 
-  const preferredOrder = ['אינסטלציה', 'חשמל', 'מיזוג', 'נגרות ואלומיניום', 'מסגרות ובנייה', 'בטיחות וחצר', 'כללי'];
+  const preferredOrder = getActiveTemplateCategories();
   const sortedCats = Array.from(byCat.keys()).sort((a, b) => {
     const ia = preferredOrder.indexOf(a);
     const ib = preferredOrder.indexOf(b);
@@ -7193,7 +7266,7 @@ function buildShoppingListWhatsAppText() {
   if (!filteredManual.length && !filteredTickets.length) return '';
 
   const lines = [
-    `*רשימת קניות והצטיידות (${shoppingGroupMode === 'institution' ? 'לפי מוסד' : 'לפי קטגוריות'}) • ${getBrandCompanyName()}* 🛒`,
+    `*${moLbl('shoppingTitle', 'רשימת ציוד והצטיידות')} (${shoppingGroupMode === 'institution' ? `לפי ${moLbl('siteShort', 'יעד')}` : 'לפי קטגוריות'}) • ${getBrandCompanyName()}* 🛒`,
     ''
   ];
 
@@ -7226,7 +7299,7 @@ function buildShoppingListWhatsAppText() {
     });
 
     byInst.forEach((items, instTitle) => {
-      lines.push(`*🏫 ${instTitle}:*`);
+      lines.push(`*${moSiteIcon()} ${instTitle}:*`);
       items.forEach(l => lines.push(`  ${l}`));
       lines.push('');
     });
@@ -7356,7 +7429,7 @@ function renderDirectoryLists() {
           ${regions.length > 1 ? `<button type="button" onclick="removeRegionItem(${idx})" class="bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold px-2 py-1.5 rounded-lg">✕</button>` : ''}
         </div>
         <div class="text-[11px] text-slate-500 flex flex-wrap justify-between gap-1 px-1">
-          <span>🏫 ${gCount} מוסדות</span>
+          <span>${moSiteIcon()} ${gCount} מוסדות</span>
           <span>👔 ${escapeHtml(mgrNames)}${regStaff.length ? ` • 👷 ${escapeHtml(regStaff.join(', '))}` : ''}</span>
         </div>
       </div>
@@ -7365,7 +7438,7 @@ function renderDirectoryLists() {
 
   const mgrBox = document.getElementById('managersManageList');
   if (!areaManagersList.length) {
-    mgrBox.innerHTML = '<div class="text-xs text-slate-500 text-center py-2">לא הוגדרו מנהלי אזור עדיין</div>';
+    mgrBox.innerHTML = `<div class="text-xs text-slate-500 text-center py-2">לא הוגדרו ${moLbl('managers', 'מנהלים')} עדיין</div>`;
   } else {
     mgrBox.innerHTML = areaManagersList.map((m, idx) => {
       const assignedStaff = Array.isArray(m.staff) ? m.staff : [];
@@ -7404,7 +7477,7 @@ function renderDirectoryLists() {
               <span class="text-[11px] font-extrabold text-slate-700">👷 אנשי שטח משויכים ל${escapeHtml(m.name)} (${assignedStaff.length}):</span>
               ${isThisDeviceMgr
                 ? '<span class="text-[10px] font-extrabold bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full">🔔 המנהל במכשיר זה</span>'
-                : `<button type="button" onclick="setMyManagerId('${escapeAttr(m.id)}')" class="text-[10px] font-bold text-teal-800 hover:underline">קבע כמנהל במכשיר זה</button>`
+                : `<button type="button" onclick="setMyManagerId('${escapeAttr(m.id)}')" class="text-[10px] font-bold text-teal-800 hover:underline">קבע כ${moLbl('manager', 'מנהל')} במכשיר זה</button>`
               }
             </div>
             <div class="flex flex-wrap gap-1.5">${staffChipsHtml}</div>
@@ -7428,7 +7501,7 @@ function renderDirectoryLists() {
         <div class="flex items-center gap-2">
           <span class="text-[11px] font-bold text-slate-500 shrink-0">👔 מנהל אזור:</span>
           <select onchange="assignStaffToManagerByName('${escapeAttr(name)}', this.value)" class="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs font-bold text-slate-800 outline-none">
-            <option value="" ${primaryMgrId === '' ? 'selected' : ''}>ללא שיוך למנהל אזור</option>
+            <option value="" ${primaryMgrId === '' ? 'selected' : ''}>ללא שיוך ל${moLbl('manager', 'מנהל')}</option>
             ${primaryMgrId === '__MULTI__' ? `<option value="__MULTI__" selected>משויך ל-${assignedMgrs.length} מנהלים (${escapeHtml(assignedMgrs.map(x => x.name).join(', '))})</option>` : ''}
             ${areaManagersList.map(m => `<option value="${escapeAttr(m.id)}" ${primaryMgrId === m.id ? 'selected' : ''}>${escapeHtml(m.name)} (${escapeHtml(m.region === 'ALL' ? 'ארצי' : m.region)})</option>`).join('')}
           </select>
@@ -7447,7 +7520,7 @@ function renderDirectoryLists() {
 
   const gardensBox = document.getElementById('gardensManageList');
   if (!filteredGardens.length) {
-    gardensBox.innerHTML = '<div class="text-xs text-slate-500 text-center py-3">לא נמצאו גנים להצגה</div>';
+    gardensBox.innerHTML = `<div class="text-xs text-slate-500 text-center py-3">לא נמצאו ${moLbl('sites', 'יעדים')} להצגה</div>`;
     return;
   }
 
@@ -7529,7 +7602,7 @@ async function addAreaManager() {
   areaManagersList.push({
     id: makeId('am'),
     name,
-    region: regSel.value || regionsList[0] || 'אזור ראשי',
+    region: regSel.value || regionsList[0] || getDefaultRegionName(),
     phone: (phoneInp ? phoneInp.value : '').trim(),
     staff: []
   });
@@ -7692,7 +7765,7 @@ function toggleBulkPaste() {
 async function applyBulkGardens(replaceAll) {
   if (!isManagerMode()) return;
   const raw = document.getElementById('bulkGardensTextarea').value;
-  const selectedRegion = document.getElementById('bulkRegionSelect').value || regionsList[0] || 'אזור ראשי';
+  const selectedRegion = document.getElementById('bulkRegionSelect').value || regionsList[0] || getDefaultRegionName();
   const lines = raw.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   if (!lines.length) return;
 
@@ -7875,11 +7948,11 @@ function checkGardenMergePreview() {
     const targetLoc = targetLocParts.length ? ` (${targetLocParts.join(' • ')})` : '';
     detailsEl.textContent = `בשמירה, המוסד הנוכחי יאוחד לתוך "${gardenDisplayTitle(target)}"${targetLoc} וכל הקריאות של שניהם יסונכרנו יחד.`;
     noticeBox.classList.remove('hidden');
-    saveBtn.textContent = '🔄 שמור ואחד מוסדות';
+    saveBtn.textContent = `🔄 שמור ואחד ${moLbl('sites', 'יעדים')}`;
     saveBtn.className = 'flex-1 bg-indigo-700 hover:bg-indigo-800 text-white font-bold py-3 rounded-xl shadow transition';
   } else {
     noticeBox.classList.add('hidden');
-    saveBtn.textContent = 'שמור פרטי גן';
+    saveBtn.textContent = `שמור פרטי ${moLbl('siteShort', 'יעד')}`;
     saveBtn.className = 'flex-1 bg-teal-700 hover:bg-teal-800 text-white font-bold py-3 rounded-xl shadow transition';
   }
 }
@@ -7936,7 +8009,7 @@ async function saveAddressModal() {
   const idx = gardensList.findIndex(g => g.id === activeAddressGardenId);
   if (idx < 0) return;
   await flushPreviousUndoIfPending();
-  const addrUndoSnap = cloneStateSnapshot('עודכנו פרטי גן');
+  const addrUndoSnap = cloneStateSnapshot(`עודכנו פרטי ${moLbl('siteShort', 'יעד')}`);
 
   const oldGarden = { ...gardensList[idx] };
   const newTown = document.getElementById('amTownInput').value.trim() || oldGarden.town;
@@ -8174,7 +8247,7 @@ function buildBuildingUpdatesStripHtml(ticketId, compact = false) {
   return `
     <div class="mt-2 bg-sky-50/90 border border-sky-200/90 rounded-xl ${compact ? 'p-2' : 'p-2.5'} space-y-1.5">
       <div class="flex items-center justify-between gap-1">
-        <span class="text-[11px] font-extrabold text-sky-950">💬 עדכונים מאחראית מבנה (${updates.length}):</span>
+        <span class="text-[11px] font-extrabold text-sky-950">💬 עדכונים מ${moLbl('requester', 'מזמין העבודה')} (${updates.length}):</span>
       </div>
       <div class="space-y-1.5">
         ${updates.map((u, uIdx) => {
@@ -8349,7 +8422,7 @@ function buildBuildingFileHtml(gardenObj, compact = false) {
     <div class="bg-amber-50/80 border border-amber-200/90 rounded-xl ${compact ? 'p-2' : 'p-2.5'} space-y-1.5 text-xs">
       <div class="flex items-center justify-between gap-2 flex-wrap">
         <div class="flex items-center gap-1.5 flex-wrap">
-          <span class="text-[11px] font-extrabold text-amber-950">🗂️ תיק מבנה</span>
+          <span class="text-[11px] font-extrabold text-amber-950">🗂️ ${moLbl('contactFileTitle', 'כרטיס אתר')}</span>
           ${gardenObj.gate_code ? `<span class="bg-white border border-amber-300 text-amber-950 text-[11px] font-extrabold px-2 py-0.5 rounded-md">🔑 קוד שער: ${escapeHtml(gardenObj.gate_code)}</span>` : ''}
         </div>
         ${phoneClean ? `
@@ -8358,7 +8431,7 @@ function buildBuildingFileHtml(gardenObj, compact = false) {
               <span>📞</span>
               <span>${gardenObj.contact_name ? escapeHtml(gardenObj.contact_name) : 'חייג'}</span>
             </a>
-            ${waPhone ? `<a href="https://wa.me/${escapeAttr(waPhone)}" target="_blank" onclick="event.stopPropagation()" title="שלח וואטסאפ לאחראית מבנה" class="bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 text-[11px] font-extrabold px-2 py-1 rounded-lg transition">💬</a>` : ''}
+            ${waPhone ? `<a href="https://wa.me/${escapeAttr(waPhone)}" target="_blank" onclick="event.stopPropagation()" title="שלח וואטסאפ ל${moLbl('requester', 'איש הקשר')}" class="bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 text-[11px] font-extrabold px-2 py-1 rounded-lg transition">💬</a>` : ''}
           </div>
         ` : (gardenObj.contact_name ? `<span class="text-[11px] font-bold text-amber-900">👤 ${escapeHtml(gardenObj.contact_name)}</span>` : '')}
       </div>
@@ -8657,18 +8730,40 @@ function normalizeMaterialDictRule(r, idx = 0) {
   };
 }
 
+function getTemplateDefaultMaterialsDict() {
+  if (window.TenantEngine && window.TenantEngine.getDefaultMaterialsDict) {
+    return window.TenantEngine.getDefaultMaterialsDict().map(normalizeMaterialDictRule);
+  }
+  return DEFAULT_MATERIALS_DICTIONARY.map(normalizeMaterialDictRule);
+}
+
+function isLegacyMaintenanceDictOnly(list) {
+  if (!Array.isArray(list) || !list.length) return false;
+  const legacyIds = new Set(DEFAULT_MATERIALS_DICTIONARY.map(r => r.id));
+  return list.every(r => r && legacyIds.has(r.id));
+}
+
 function loadMaterialsDictionaryState() {
+  const curTpl = (window.TenantEngine && window.TenantEngine.getTemplateId) ? window.TenantEngine.getTemplateId() : 'maintenance';
   try {
+    const savedTpl = orgStorageGet('mo_materials_dict_tpl_v1');
     const raw = orgStorageGet(STORAGE_KEY_MATERIALS_DICT);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length) {
-        materialsDictionary = parsed.map(normalizeMaterialDictRule);
-        return;
+        const isStaleMaintOnOtherTpl = curTpl !== 'maintenance' && (isLegacyMaintenanceDictOnly(parsed) || (savedTpl && savedTpl !== curTpl));
+        if (!isStaleMaintOnOtherTpl) {
+          materialsDictionary = parsed.map(normalizeMaterialDictRule);
+          return;
+        }
       }
     }
   } catch (e) {}
-  materialsDictionary = DEFAULT_MATERIALS_DICTIONARY.map(normalizeMaterialDictRule);
+  materialsDictionary = getTemplateDefaultMaterialsDict();
+  try {
+    orgStorageSet(STORAGE_KEY_MATERIALS_DICT, JSON.stringify(materialsDictionary));
+    orgStorageSet('mo_materials_dict_tpl_v1', curTpl);
+  } catch (e) {}
 }
 
 function loadCustomMaterialsLocal() {
@@ -8720,7 +8815,10 @@ function getAllAvailablePresetMaterials() {
       out.push(part);
     });
   };
-  PRESET_MATERIALS.forEach(addRaw);
+  const tplPresets = (window.TenantEngine && window.TenantEngine.getPresetMaterials)
+    ? window.TenantEngine.getPresetMaterials()
+    : PRESET_MATERIALS;
+  tplPresets.forEach(addRaw);
   materialsDictionary.forEach(rule => {
     (rule.materials || []).forEach(addRaw);
   });
@@ -9049,11 +9147,11 @@ function renderDailyRouteModal() {
         return gardenDisplayTitle(a).localeCompare(gardenDisplayTitle(b), 'he');
       });
 
-    addSel.innerHTML = `<option value="">+ בחר מוסד להוספה לסבב היום...</option>` +
+    addSel.innerHTML = `<option value="">+ בחר ${moLbl('site', 'יעד')} להוספה ל${moLbl('routeTitle', 'מסלול')}...</option>` +
       available.map(g => {
         const cnt = activeByGarden.get(g.id) || 0;
         const suffix = cnt > 0 ? ` (${cnt} פתוחות)` : '';
-        return `<option value="${escapeAttr(g.id)}">🏫 ${escapeHtml(gardenDisplayTitle(g))} • ${escapeHtml(g.town)}${suffix}</option>`;
+        return `<option value="${escapeAttr(g.id)}">${moSiteIcon()} ${escapeHtml(gardenDisplayTitle(g))} • ${escapeHtml(g.town)}${suffix}</option>`;
       }).join('');
   }
 
@@ -9074,7 +9172,7 @@ function renderDailyRouteModal() {
   }
 
   if (!validStops.length) {
-    if (subEl) subEl.textContent = 'טרם נבחרו מוסדות למסלול היום';
+    if (subEl) subEl.textContent = `טרם נבחרו ${moLbl('sites', 'יעדים')} ל${moLbl('routeTitle', 'מסלול היום')}`;
     nextBox.innerHTML = '';
     if (loadStrip) {
       loadStrip.innerHTML = loadData.manualItems.length > 0 ? `
@@ -9087,7 +9185,7 @@ function renderDailyRouteModal() {
     stopsBox.innerHTML = `
       <div class="bg-slate-50 border border-slate-200 rounded-2xl p-6 text-center space-y-3">
         <div class="text-3xl">🚐</div>
-        <div class="text-sm font-extrabold text-slate-800">הסבב של היום עדיין ריק</div>
+        <div class="text-sm font-extrabold text-slate-800">${moLbl('routeTitle', 'המסלול של היום')} עדיין ריק</div>
         <p class="text-xs text-slate-500 leading-relaxed">בחר מוסד מהרשימה למעלה, לחץ על <b>🚐 לסבב</b> על כל מוסד באפליקציה, או טען אוטומטית את המוסדות עם הקריאות הפתוחות:</p>
         <button type="button" onclick="autoPopulateDailyRouteFromActiveTickets()" class="bg-teal-700 hover:bg-teal-800 active:scale-95 text-white text-xs font-extrabold px-4 py-2.5 rounded-xl shadow-sm transition">
           ⚡ טען אוטומטית מוסדות עם קריאות פתוחות
@@ -9135,7 +9233,7 @@ function renderDailyRouteModal() {
         <div class="flex items-center justify-between gap-2">
           <div>
             <div class="text-[11px] font-bold text-teal-100">🎯 היעד הבא במסלול (תחנה #${stopIdx}):</div>
-            <div class="text-base font-extrabold mt-0.5">🏫 ${escapeHtml(gardenDisplayTitle(nextStop.g))}</div>
+            <div class="text-base font-extrabold mt-0.5">${moSiteIcon()} ${escapeHtml(gardenDisplayTitle(nextStop.g))}</div>
             <div class="text-[11px] text-teal-100/95">📍 ${escapeHtml(formatGardenAddressInline(nextStop.g, nextStop.g.town))} • ${nextStop.activeTks.length} קריאות פתוחות</div>
           </div>
           <a href="${nextStop.nav.wazeUrl}" target="_blank" class="shrink-0 bg-amber-300 hover:bg-amber-200 text-slate-950 font-extrabold text-xs px-3.5 py-2.5 rounded-xl shadow flex items-center gap-1.5 active:scale-95 transition">
@@ -9148,7 +9246,7 @@ function renderDailyRouteModal() {
   } else {
     nextBox.innerHTML = `
       <div class="bg-emerald-600 text-white rounded-2xl p-3.5 text-center shadow-sm">
-        <div class="text-sm font-extrabold">🎉 כל הקריאות בכל תחנות הסבב של היום הושלמו!</div>
+        <div class="text-sm font-extrabold">🎉 כל ה${moLbl('tasks', 'משימות')} בכל התחנות של היום הושלמו!</div>
       </div>
     `;
   }
@@ -9159,7 +9257,7 @@ function renderDailyRouteModal() {
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span class="w-6 h-6 rounded-lg ${s.done ? 'bg-emerald-600' : 'bg-teal-800'} text-white text-xs font-extrabold inline-flex items-center justify-center shrink-0">${s.done ? '✓' : (idx + 1)}</span>
-            <span class="text-sm font-extrabold text-slate-900">🏫 ${escapeHtml(gardenDisplayTitle(s.g))}</span>
+            <span class="text-sm font-extrabold text-slate-900">${moSiteIcon()} ${escapeHtml(gardenDisplayTitle(s.g))}</span>
             ${gardenAddressBadgeHtml(s.g, s.g.town)}
           </div>
         </div>
@@ -9175,8 +9273,8 @@ function renderDailyRouteModal() {
 
       ${s.done ? `
         <div class="bg-white/90 border border-emerald-200 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-          <span class="text-xs font-extrabold text-emerald-700">✅ כל הקריאות בתחנה זו טופלו!</span>
-          <button type="button" onclick="openMultiWhatsAppReportForGarden('${escapeAttr(s.g.id)}', '${escapeAttr(gardenDisplayTitle(s.g))}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold px-2.5 py-1 rounded-lg shadow-2xs transition">💬 שלח סיכום למוסד</button>
+          <span class="text-xs font-extrabold text-emerald-700">✅ כל ה${moLbl('tasks', 'משימות')} בתחנה זו הושלמו!</span>
+          <button type="button" onclick="openMultiWhatsAppReportForGarden('${escapeAttr(s.g.id)}', '${escapeAttr(gardenDisplayTitle(s.g))}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold px-2.5 py-1 rounded-lg shadow-2xs transition">💬 שלח סיכום ל${moLbl('siteShort', 'יעד')}</button>
         </div>
       ` : `
         <div class="space-y-1.5">
@@ -9190,7 +9288,7 @@ function renderDailyRouteModal() {
                 ${buildTicketAgeAndAuditHtml(t)}
               </div>
               <div class="flex items-center gap-1 shrink-0">
-                <button type="button" onclick="markTicketDoneFromRoute('${escapeAttr(t.id)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg shadow-xs transition">✅ טופלה</button>
+                <button type="button" onclick="markTicketDoneFromRoute('${escapeAttr(t.id)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg shadow-xs transition">${moStatusIcon('טופלה')} ${moStatusLbl('טופלה')}</button>
                 <button type="button" onclick="openWorkModalFromDailyRoute('${escapeAttr(t.id)}')" class="bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-bold px-2 py-1.5 rounded-lg transition">🛠️</button>
               </div>
             </div>
@@ -9536,7 +9634,7 @@ function renderTruckLoadingChecklist() {
     html += `
       <div class="space-y-1.5">
         <div class="flex items-center justify-between bg-rose-700 text-white px-3 py-1.5 rounded-xl text-xs font-extrabold">
-          <span>🔴 חובה להעמיס — חלקים שהוזמנו לקריאות הסבב (${data.mustLoad.length})</span>
+          <span>🔴 חובה להעמיס — ${moLbl('items', 'פריטים')} ל${moLbl('tasks', 'משימות')} שבמסלול (${data.mustLoad.length})</span>
           <span class="text-[10px] bg-white/20 px-2 py-0.5 rounded-full">100% ודאות</span>
         </div>
         <div class="space-y-1.5">
@@ -9551,7 +9649,7 @@ function renderTruckLoadingChecklist() {
                     ${it.count > 1 ? `<span class="text-[11px] font-extrabold bg-rose-600 text-white px-2 py-0.5 rounded-full">×${it.count}</span>` : ''}
                     ${it.hasOrderedFlag ? `<span class="text-[10px] font-extrabold bg-purple-100 text-purple-900 border border-purple-300 px-1.5 py-0.5 rounded">📦 ממתין לחלק</span>` : ''}
                   </div>
-                  <div class="text-[11px] text-slate-600 font-semibold mt-0.5">🏫 ${escapeHtml(it.sources.join(' • '))}</div>
+                  <div class="text-[11px] text-slate-600 font-semibold mt-0.5">${moSiteIcon()} ${escapeHtml(it.sources.join(' • '))}</div>
                 </div>
               </div>
             `;
@@ -9566,7 +9664,7 @@ function renderTruckLoadingChecklist() {
     html += `
       <div class="space-y-1.5">
         <div class="flex items-center justify-between bg-teal-800 text-white px-3 py-1.5 rounded-xl text-xs font-extrabold">
-          <span>🧠 ערכת גיבוי חכמה לפי התקלות בסבב (${data.backupKit.length})</span>
+          <span>🧠 ציוד מומלץ לפי ה${moLbl('tasks', 'משימות')} שבמסלול (${data.backupKit.length})</span>
           <button type="button" onclick="switchDailyRouteTab('dict')" class="text-[10px] bg-white/15 hover:bg-white/25 px-2 py-0.5 rounded-full transition">⚙️ ערוך מילון</button>
         </div>
         <div class="space-y-1.5">
@@ -9580,7 +9678,7 @@ function renderTruckLoadingChecklist() {
                     <span class="text-xs font-extrabold ${checked ? 'line-through text-slate-500' : 'text-slate-900'}">${escapeHtml(it.name)}</span>
                     ${it.count > 1 ? `<span class="text-[10px] font-extrabold bg-teal-100 text-teal-900 border border-teal-300 px-1.5 py-0.5 rounded-full">×${it.count}</span>` : ''}
                   </div>
-                  <div class="text-[10px] text-slate-500 font-semibold mt-0.5">🏫 ${escapeHtml(it.sources.join(' • '))}</div>
+                  <div class="text-[10px] text-slate-500 font-semibold mt-0.5">${moSiteIcon()} ${escapeHtml(it.sources.join(' • '))}</div>
                 </div>
               </div>
             `;
@@ -9624,7 +9722,7 @@ function renderTruckLoadingChecklist() {
     html += `
       <div class="bg-amber-50 border border-amber-300 rounded-2xl p-3 space-y-1.5">
         <div class="text-xs font-extrabold text-amber-950">🔍 דורש אבחון בשטח — אין חלק מוגדר מראש (${data.diagnosticTickets.length}):</div>
-        <p class="text-[11px] text-amber-900 font-medium">הקריאות הבאות כלליות ולכן מומלץ לוודא שיש ברכב ארגז כלים בסיסי, סולם ורב-מודד:</p>
+        <p class="text-[11px] text-amber-900 font-medium">${(window.TenantEngine && window.TenantEngine.getTemplateId() === 'delivery') ? 'למשלוחים הבאים לא צוינו פריטים מיוחדים — מומלץ לוודא שברכב יש מדבקות כתובת, סרט הדבקה, ציוד קשירה ועגלת משא:' : `ל${moLbl('tasks', 'משימות')} הבאות לא הוגדר ציוד ספציפי — מומלץ לוודא שיש ב${moLbl('vehicle', 'רכב')} את ערכת הציוד הבסיסית שלך:`}</p>
         <div class="space-y-1 pt-0.5">
           ${data.diagnosticTickets.map(({ ticket, gardenLabel }) => `
             <div class="bg-white/90 border border-amber-200 rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-slate-800 flex items-center justify-between gap-2">
@@ -9657,7 +9755,7 @@ function buildTruckChecklistMessage() {
 
   const todayStr = new Date().toLocaleDateString('he-IL');
   const lines = [
-    `*צ׳ק-ליסט העמסה לרכב • ${getBrandCompanyName()}* 🚐📦`,
+    `*צ׳ק-ליסט העמסה ל${moLbl('vehicle', 'רכב')} (${moLbl('routeTitle', 'מסלול יומי')}) • ${getBrandCompanyName()}* 🚐📦`,
     `📅 *תאריך:* ${todayStr} | *תחנות:* ${validStops.length}`
   ];
 
@@ -9675,7 +9773,7 @@ function buildTruckChecklistMessage() {
   }
 
   if (data.mustLoad.length) {
-    lines.push('*🔴 חובה להעמיס (חלקים מוזמנים לקריאות):*');
+    lines.push(`*🔴 חובה להעמיס (${moLbl('items', 'פריטים')} ל${moLbl('tasks', 'משימות')}):*`);
     data.mustLoad.forEach(it => {
       const qty = it.count > 1 ? ` (×${it.count})` : '';
       lines.push(`${data.checkedSet.has(it.key) ? '✅' : '⬜'} *${it.name}${qty}* — ${it.sources.join(', ')}`);
@@ -9848,8 +9946,9 @@ function deleteMaterialDictRule(idx) {
 }
 
 function resetMaterialsDictionaryToDefault() {
-  if (!confirm('לאפס את מילון החומרים חזרה לרשימת ברירת המחדל?')) return;
-  materialsDictionary = DEFAULT_MATERIALS_DICTIONARY.map(normalizeMaterialDictRule);
+  if (!confirm(`לאפס את מילון ה${moLbl('items', 'ציוד והחומרים')} חזרה לברירת המחדל של ${moProfile().name_he}?`)) return;
+  materialsDictionary = getTemplateDefaultMaterialsDict();
+  try { orgStorageSet('mo_materials_dict_tpl_v1', (window.TenantEngine && window.TenantEngine.getTemplateId) ? window.TenantEngine.getTemplateId() : 'maintenance'); } catch (e) {}
   persistMaterialsDictionaryState();
   renderMaterialsDictionaryTab();
   renderTruckLoadingChecklist();
@@ -10414,7 +10513,7 @@ function initUpcomingScheduleFormDefaults() {
   const regions = getAllRegions();
   const regSel = document.getElementById('usRegionSelect');
   if (regSel) {
-    const defaultReg = (homeRegion && regions.includes(homeRegion)) ? homeRegion : (regions[0] || (regionsList[0] || 'אזור ראשי'));
+    const defaultReg = (homeRegion && regions.includes(homeRegion)) ? homeRegion : (regions[0] || (regionsList[0] || getDefaultRegionName()));
     regSel.innerHTML = regions.map(r => `<option value="${escapeAttr(r)}">${escapeHtml(r)}</option>`).join('');
     regSel.value = defaultReg;
   }
@@ -10465,7 +10564,7 @@ function populateUsFormGardens(preferredGardenId = '') {
   list = list.slice().sort((a, b) => gardenDisplayTitle(a).localeCompare(gardenDisplayTitle(b), 'he'));
 
   sel.innerHTML = `<option value="">-- עבודה כללית באזור (ללא מוסד ספציפי) --</option>` +
-    list.map(g => `<option value="${escapeAttr(g.id)}">🏫 ${escapeHtml(gardenNameWithAddressText(g))}${g.region && g.region !== regVal ? ' [' + escapeHtml(g.region) + ']' : ''}</option>`).join('');
+    list.map(g => `<option value="${escapeAttr(g.id)}">${moSiteIcon()} ${escapeHtml(gardenNameWithAddressText(g))}${g.region && g.region !== regVal ? ' [' + escapeHtml(g.region) + ']' : ''}</option>`).join('');
 
   if (preferredGardenId && list.some(g => g.id === preferredGardenId)) {
     sel.value = preferredGardenId;
@@ -10540,11 +10639,10 @@ function toggleUsDraftTicket(ticketId) {
 }
 
 function guessScheduleTicketCategory(text) {
-  const lower = String(text || '').toLowerCase();
-  if (['מפוח', 'גיזום', 'עשבייה', 'עשביה', 'עלים', 'ניקוי חצר', 'ניקיון חצר', 'חצר', 'הצללה'].some(w => lower.includes(w))) {
-    return 'בטיחות וחצר';
-  }
-  return guessShoppingCategoryFromText(text);
+  const cats = getActiveTemplateCategories();
+  const guessed = guessShoppingCategoryFromText(text);
+  if (guessed && cats.includes(guessed)) return guessed;
+  return cats.includes('כללי') ? 'כללי' : (cats[0] || 'כללי');
 }
 
 function guessScheduleTicketPriority(text) {
@@ -11201,7 +11299,7 @@ function buildScheduleItemCardHtml(item, options = {}) {
         ${item.ticketIds.map(tid => {
           const liveTk = tickets.find(x => String(x.id) === String(tid));
           const titleStr = liveTk ? liveTk.title : ((item.ticketTitles && item.ticketTitles[tid]) || tid);
-          const stText = liveTk ? liveTk.status : 'טופלה/ארכיון';
+          const stText = liveTk ? moStatusLbl(liveTk.status) : `${moStatusLbl('טופלה')}/ארכיון`;
           const isTkDone = liveTk && liveTk.status === 'טופלה';
           const clickAttr = (canOpenTicket && liveTk) ? `onclick="event.stopPropagation(); openTicketFromUpcomingSchedule('${escapeAttr(tid)}')"` : '';
           return `
@@ -11229,7 +11327,7 @@ function buildScheduleItemCardHtml(item, options = {}) {
           </div>
           ${instTitle ? `
             <div class="flex items-center gap-1.5 flex-wrap mt-1">
-              <span class="text-xs sm:text-sm font-extrabold ${item.done ? 'line-through text-slate-500' : 'text-slate-900'}">🏫 ${escapeHtml(instTitle)}</span>
+              <span class="text-xs sm:text-sm font-extrabold ${item.done ? 'line-through text-slate-500' : 'text-slate-900'}">${moSiteIcon()} ${escapeHtml(instTitle)}</span>
               ${gardenAddressBadgeHtml(gObj, item.town, item.address)}
             </div>
           ` : ''}
@@ -11239,7 +11337,7 @@ function buildScheduleItemCardHtml(item, options = {}) {
 
         <div class="flex items-center gap-1 shrink-0">
           ${(canOpenTicket && nav) ? `<a href="${nav.wazeUrl}" target="_blank" onclick="event.stopPropagation()" title="נווט ב-Waze" class="w-7 h-7 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 text-xs font-extrabold flex items-center justify-center">🧭</a>` : ''}
-          ${(canOpenTicket && gObj && gObj.id) ? `<button type="button" onclick="event.stopPropagation(); toggleGardenInDailyRoute('${escapeAttr(gObj.id)}'); renderUpcomingScheduleTopBanner();" title="${inRoute ? 'בסבב היום' : 'הוסף לסבב היום'}" class="w-7 h-7 rounded-lg border text-xs font-extrabold flex items-center justify-center ${inRoute ? 'bg-teal-700 text-white border-teal-700' : 'bg-slate-50 hover:bg-teal-50 text-teal-900 border-slate-200'}">🚐</button>` : ''}
+          ${(canOpenTicket && gObj && gObj.id) ? `<button type="button" onclick="event.stopPropagation(); toggleGardenInDailyRoute('${escapeAttr(gObj.id)}'); renderUpcomingScheduleTopBanner();" title="${inRoute ? `ב${moLbl('routeShort', 'מסלול')} היום` : `הוסף ל${moLbl('routeShort', 'מסלול')} היום`}" class="w-7 h-7 rounded-lg border text-xs font-extrabold flex items-center justify-center ${inRoute ? 'bg-teal-700 text-white border-teal-700' : 'bg-slate-50 hover:bg-teal-50 text-teal-900 border-slate-200'}">🚐</button>` : ''}
           ${(canOpenTicket || canEdit) ? `<button type="button" onclick="event.stopPropagation(); toggleUpcomingScheduleItemDone('${escapeAttr(item.id)}')" title="${item.done ? 'החזר לפעיל' : 'סמן כבוצע'}" class="w-7 h-7 rounded-lg border text-xs font-extrabold flex items-center justify-center ${item.done ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'}">✓</button>` : ''}
         </div>
       </div>
@@ -11419,7 +11517,7 @@ function shareUpcomingScheduleWhatsApp() {
     byDate.get(it.date).push(it);
   });
 
-  const lines = ['*לו״ז עבודה לימים הקרובים • ${getBrandCompanyName()}* 📅🛠️', ''];
+  const lines = [`*לו״ז ${moLbl('domainAction', 'עבודה')} לימים הקרובים • ${getBrandCompanyName()}* 📅${moProfile().icon || ''}`, ''];
   byDate.forEach((dayItems, dateKey) => {
     lines.push(`*📆 ${formatHebrewScheduleDayHeader(dateKey)}:*`);
     dayItems.forEach((it, idx) => {
