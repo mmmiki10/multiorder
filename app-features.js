@@ -671,6 +671,7 @@ function loadExternalScriptOnce(url) {
 }
 
 function openReportScannerModal() {
+  if (window.BillingEngine && !window.BillingEngine.canUseFeature('report_scanner', true)) return;
   const regions = getAllRegions();
   const regSel = document.getElementById('rsDefaultRegion');
   if (regSel) {
@@ -1434,6 +1435,12 @@ async function initApp() {
   if (window.I18n && window.I18n.init) {
     window.I18n.init();
   }
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+  if (window.BillingEngine && window.BillingEngine.init) {
+    await window.BillingEngine.init(typeof sb !== 'undefined' ? sb : null);
+  }
   // 1. Handle ?join=INVITE_CODE direct team invite links before anything else
   try {
     const _urlParams = new URLSearchParams(window.location.search);
@@ -1505,6 +1512,7 @@ async function manualRefresh() {
 }
 
 async function saveTicket(ticketObj, undoLabel = '', closedByOverride = '') {
+  if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
   await flushPreviousUndoIfPending();
   const idx = tickets.findIndex(t => t.id === ticketObj.id);
   const isNew = idx < 0;
@@ -2644,6 +2652,7 @@ function openCompletionCardModal(ticketId, draftOverride = null) {
 }
 
 function openCompletionCardModalMultiple(ticketArray, options = {}) {
+  if (window.BillingEngine && !window.BillingEngine.canUseFeature('completion_cards', true)) return;
   const cleanList = (Array.isArray(ticketArray) ? ticketArray : []).filter(Boolean).map(t => ({ ...t }));
   if (!cleanList.length) return;
 
@@ -5632,6 +5641,18 @@ async function initOrUpdateAdminNationalMap(shouldFitBounds = false) {
   const mapEl = document.getElementById('adminNationalMapCanvas');
   const loadingEl = document.getElementById('adminMapLoadingOverlay');
   if (!mapEl) return;
+  if (window.BillingEngine && !window.BillingEngine.canUseFeature('national_map', false)) {
+    if (loadingEl) {
+      const en = isEnUi();
+      loadingEl.innerHTML = `
+        <div class="text-2xl">🗺️🔒</div>
+        <div class="text-xs font-extrabold text-slate-800">${en ? 'Operations Command Map is available on Business & Enterprise plans' : 'מפת השליטה האזורית זמינה החל מחבילת "עסקים וצוותים"'}</div>
+        <button type="button" onclick="BillingEngine.openBillingModal()" class="bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold px-4 py-2 rounded-xl shadow-sm mt-1">${en ? 'Upgrade Plan' : 'צפה בחבילות ושדרג'}</button>
+      `;
+      loadingEl.classList.remove('hidden');
+    }
+    return;
+  }
 
   try {
     const L = await ensureLeafletLoaded();
@@ -6051,6 +6072,7 @@ function configureNewTicketModalRoleUi() {
 }
 
 function openNewTicketModal() {
+  if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
   if (!canOpenTickets()) {
     openPinUnlockModal(() => openNewTicketModal(), 'teacher', false);
     return;
@@ -6075,6 +6097,7 @@ function openNewTicketModal() {
 }
 
 function openNewTicketForGarden(gardenId, fallbackLabel, fallbackTown, fallbackRegion) {
+  if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
   if (!canOpenTickets()) {
     openPinUnlockModal(() => openNewTicketForGarden(gardenId, fallbackLabel, fallbackTown, fallbackRegion), 'teacher', false);
     return;
@@ -7650,6 +7673,7 @@ document.addEventListener('keydown', function(e) {
 })();
 
 async function exportCSV() {
+  if (window.BillingEngine && !window.BillingEngine.canUseFeature('csv_export', true)) return;
   if (!archiveLoaded) {
     await ensureArchiveLoaded(true);
   }

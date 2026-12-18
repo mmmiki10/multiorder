@@ -1550,22 +1550,51 @@ window.TenantEngine = (function () {
     }
   }
 
+  function pickOrgMetaFields(o) {
+    return {
+      id: o.id,
+      invite_code: o.invite_code,
+      company_name: o.company_name,
+      template_id: o.template_id || 'maintenance',
+      brand_color: o.brand_color || '#0f766e',
+      logo_url: o.logo_url || '',
+      lang: o.lang || 'he',
+      owner_user_id: o.owner_user_id || null,
+      owner_email: o.owner_email || '',
+      plan: o.plan || 'trial',
+      billing_cycle: o.billing_cycle || 'monthly',
+      subscription_status: o.subscription_status || 'trialing',
+      trial_ends_at: o.trial_ends_at || null,
+      current_period_end: o.current_period_end || null,
+      billing_provider: o.billing_provider || '',
+      parent_org_id: o.parent_org_id || '',
+      created_at: o.created_at || new Date().toISOString()
+    };
+  }
+
+  function mergeSavedOrgs(orgRows) {
+    if (!Array.isArray(orgRows) || !orgRows.length) return;
+    try {
+      const existing = getSavedOrgsList();
+      const map = new Map();
+      existing.forEach(o => { if (o && o.id) map.set(o.id, o); });
+      orgRows.forEach(o => {
+        if (o && o.id) {
+          map.set(o.id, { ...(map.get(o.id) || {}), ...pickOrgMetaFields(o) });
+        }
+      });
+      localStorage.setItem(SAVED_ORGS_KEY, JSON.stringify(Array.from(map.values()).slice(0, 16)));
+    } catch (e) {}
+  }
+
   function saveActiveOrg(org) {
     activeOrg = org || null;
     try {
       if (activeOrg) {
         localStorage.setItem(ACTIVE_ORG_KEY, JSON.stringify(activeOrg));
         const saved = getSavedOrgsList().filter(x => x && x.id !== activeOrg.id);
-        saved.unshift({
-          id: activeOrg.id,
-          invite_code: activeOrg.invite_code,
-          company_name: activeOrg.company_name,
-          template_id: activeOrg.template_id,
-          brand_color: activeOrg.brand_color,
-          logo_url: activeOrg.logo_url || '',
-          lang: activeOrg.lang || 'he'
-        });
-        localStorage.setItem(SAVED_ORGS_KEY, JSON.stringify(saved.slice(0, 12)));
+        saved.unshift(pickOrgMetaFields(activeOrg));
+        localStorage.setItem(SAVED_ORGS_KEY, JSON.stringify(saved.slice(0, 16)));
       } else {
         localStorage.removeItem(ACTIVE_ORG_KEY);
       }
@@ -1699,12 +1728,21 @@ window.TenantEngine = (function () {
     return (activeOrg && activeOrg.company_name) ? String(activeOrg.company_name).trim() : (getConfig().APP_NAME || 'MultiOrder');
   }
 
+  function isBrandingAllowedByPlan() {
+    if (window.BillingEngine && window.BillingEngine.canUseFeature) {
+      return window.BillingEngine.canUseFeature('branding', false);
+    }
+    return true;
+  }
+
   function getLogoUrl() {
+    if (!isBrandingAllowedByPlan()) return getConfig().DEFAULT_LOGO_URL || './icon.svg';
     if (activeOrg && activeOrg.logo_url) return String(activeOrg.logo_url);
     return getConfig().DEFAULT_LOGO_URL || './icon.svg';
   }
 
   function getBrandColor() {
+    if (!isBrandingAllowedByPlan()) return getConfig().DEFAULT_BRAND_COLOR || '#0f766e';
     const tpl = getActiveTemplate();
     return (activeOrg && activeOrg.brand_color) || tpl.default_color || getConfig().DEFAULT_BRAND_COLOR || '#0f766e';
   }
@@ -1919,7 +1957,14 @@ window.TenantEngine = (function () {
         custom_categories: activeOrg.custom_categories || [],
         updated_at: new Date().toISOString()
       };
-      const { error } = await sbClient.from('organizations').upsert(row, { onConflict: 'id' });
+      if (activeOrg.owner_user_id) row.owner_user_id = activeOrg.owner_user_id;
+      if (activeOrg.owner_email) row.owner_email = activeOrg.owner_email;
+      if (activeOrg.parent_org_id) row.parent_org_id = activeOrg.parent_org_id;
+      const { data, error } = await sbClient.from('organizations').upsert(row, { onConflict: 'id' }).select().maybeSingle();
+      if (!error && data && data.id) {
+        activeOrg = { ...activeOrg, ...data };
+        saveActiveOrg(activeOrg);
+      }
       return !error;
     } catch (e) {
       return false;
@@ -1941,10 +1986,23 @@ window.TenantEngine = (function () {
           template_id: data.template_id || activeOrg.template_id || 'maintenance',
           lang: data.lang || activeOrg.lang || 'he',
           custom_labels: data.custom_labels || {},
-          custom_categories: data.custom_categories || []
+          custom_categories: data.custom_categories || [],
+          owner_user_id: data.owner_user_id || activeOrg.owner_user_id || null,
+          owner_email: data.owner_email || activeOrg.owner_email || '',
+          plan: data.plan || activeOrg.plan || 'trial',
+          billing_cycle: data.billing_cycle || activeOrg.billing_cycle || 'monthly',
+          subscription_status: data.subscription_status || activeOrg.subscription_status || 'trialing',
+          trial_ends_at: data.trial_ends_at || activeOrg.trial_ends_at || null,
+          current_period_end: data.current_period_end || activeOrg.current_period_end || null,
+          billing_provider: data.billing_provider || activeOrg.billing_provider || '',
+          parent_org_id: data.parent_org_id || activeOrg.parent_org_id || '',
+          created_at: data.created_at || activeOrg.created_at || new Date().toISOString()
         };
         saveActiveOrg(activeOrg);
         applyBrandingToDom();
+        if (window.BillingEngine && window.BillingEngine.refreshUi) {
+          window.BillingEngine.refreshUi();
+        }
         if (templateChanged && typeof window.reloadTemplateDefaultsForActiveOrg === 'function') {
           window.reloadTemplateDefaultsForActiveOrg();
         }
@@ -2446,6 +2504,10 @@ window.TenantEngine = (function () {
     const mgrPin = (pinInp ? pinInp.value : '').trim();
     const validPin = mgrPin.length >= 4 ? mgrPin : '1234';
 
+    const authUser = (window.BillingEngine && window.BillingEngine.getCurrentAuthUser) ? window.BillingEngine.getCurrentAuthUser() : null;
+    const nowIso = new Date().toISOString();
+    const trialDays = (getConfig().BILLING && getConfig().BILLING.TRIAL_DAYS) || 14;
+    const trialEndIso = new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000).toISOString();
     const newOrg = {
       id: generateOrgId(),
       invite_code: generateInviteCode(),
@@ -2456,7 +2518,15 @@ window.TenantEngine = (function () {
       lang: uiLang,
       custom_labels: {},
       custom_categories: [],
-      created_at: new Date().toISOString()
+      owner_user_id: authUser ? authUser.id : null,
+      owner_email: authUser ? (authUser.email || '') : '',
+      plan: 'trial',
+      billing_cycle: 'monthly',
+      subscription_status: 'trialing',
+      trial_ends_at: trialEndIso,
+      current_period_end: null,
+      parent_org_id: '',
+      created_at: nowIso
     };
 
     saveActiveOrg(newOrg);
@@ -2572,9 +2642,56 @@ window.TenantEngine = (function () {
     document.getElementById('orgBrandingModal')?.classList.add('hidden');
   }
 
+  async function createSubDepartment(sbClient, opts) {
+    const tplId = (opts && opts.templateId) || 'cleaning';
+    const tpl = BUILTIN_TEMPLATES[tplId] || BUILTIN_TEMPLATES.custom;
+    const subOrg = {
+      id: generateOrgId(),
+      invite_code: generateInviteCode(),
+      company_name: (opts && opts.companyName) || tpl.name_he,
+      logo_url: (activeOrg && activeOrg.logo_url) || '',
+      brand_color: tpl.default_color || '#0f766e',
+      template_id: tplId,
+      lang: getLang(),
+      custom_labels: {},
+      custom_categories: [],
+      owner_user_id: (opts && opts.ownerUserId) || null,
+      owner_email: (opts && opts.ownerEmail) || '',
+      plan: 'enterprise',
+      subscription_status: 'active',
+      parent_org_id: (opts && opts.parentOrgId) || '',
+      created_at: new Date().toISOString()
+    };
+    if (sbClient) {
+      const { data, error } = await sbClient.from('organizations').upsert({
+        id: subOrg.id,
+        invite_code: subOrg.invite_code,
+        company_name: subOrg.company_name,
+        logo_url: subOrg.logo_url,
+        brand_color: subOrg.brand_color,
+        template_id: subOrg.template_id,
+        lang: subOrg.lang,
+        owner_user_id: subOrg.owner_user_id,
+        owner_email: subOrg.owner_email,
+        parent_org_id: subOrg.parent_org_id
+      }, { onConflict: 'id' }).select().maybeSingle();
+      if (!error && data && data.id) {
+        mergeSavedOrgs([data]);
+        return data;
+      }
+    }
+    mergeSavedOrgs([subOrg]);
+    return subOrg;
+  }
+
   async function saveBrandingModal(e) {
     if (e) e.preventDefault();
     if (!activeOrg) return;
+    if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
+    const brandingChanged = (editDraftLogo !== (activeOrg.logo_url || '')) || (editDraftColor !== (activeOrg.brand_color || '#0f766e'));
+    if (brandingChanged && window.BillingEngine && !window.BillingEngine.canUseFeature('branding', true)) {
+      return;
+    }
     const nameVal = (document.getElementById('brandEditNameInput')?.value || '').trim();
     if (!nameVal) {
       alert('נא להזין שם חברה.');
@@ -2714,6 +2831,9 @@ window.TenantEngine = (function () {
     handleEditLogoUpload,
     clearEditLogo,
     saveBrandingModal,
+    getSavedOrgsList,
+    mergeSavedOrgs,
+    createSubDepartment,
     copyTeamInviteLink,
     shareTeamInviteWhatsApp,
     refreshVisibleSetupOrBranding

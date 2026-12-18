@@ -1876,6 +1876,16 @@ function onGatePinTyping() {
   const entered = inp.value.trim();
   const res = evaluateRolePin(entered, selectedGateRole);
   if (res && res.ok) {
+    if (window.BillingEngine && window.BillingEngine.canRoleLogin) {
+      const roleCheck = window.BillingEngine.canRoleLogin(res.mode);
+      if (!roleCheck.ok) {
+        if (err) {
+          err.textContent = '🔒 ' + roleCheck.message;
+          err.classList.remove('hidden');
+        }
+        return;
+      }
+    }
     completeGateLogin(res.mode, entered);
     return;
   }
@@ -2072,6 +2082,9 @@ function completeGateLogin(targetMode, enteredPin = '') {
 
   applyGateVisibility();
   updateEditModeUi(true);
+  if (window.BillingEngine && window.BillingEngine.refreshUi) {
+    window.BillingEngine.refreshUi();
+  }
   renderAll();
   restoreDailyRouteIfPinned();
 }
@@ -3585,6 +3598,13 @@ async function flushOfflineOutbox() {
 
         const { error } = await sb.from('tickets').upsert({ ...payload, organization_id: orgId }, { onConflict: 'organization_id,id' });
         if (error) {
+          if (String(error.message || '').includes('MO_SUBSCRIPTION_EXPIRED')) {
+            if (window.BillingEngine && window.BillingEngine.handleServerExpiredError) {
+              window.BillingEngine.handleServerExpiredError();
+            }
+            hadError = true;
+            continue;
+          }
           remaining.push({ ...op, payload });
           hadError = true;
         } else if (replacedLocalPhoto) {
@@ -4456,6 +4476,10 @@ async function syncFromCloud(seedIfEmpty = false) {
     if (window.TenantEngine) {
       await window.TenantEngine.syncTemplatesFromCloud(sb);
       await window.TenantEngine.pullActiveOrgFromCloud(sb);
+    }
+    if (window.BillingEngine && window.BillingEngine.syncServerClock) {
+      await window.BillingEngine.syncServerClock(sb);
+      window.BillingEngine.refreshUi();
     }
     if (offlineOutbox.length > 0) {
       setSyncState('syncing');
@@ -7592,6 +7616,7 @@ function renderDirectoryLists() {
 
 async function addRegionItem() {
   if (!isManagerMode()) return;
+  if (window.BillingEngine && !window.BillingEngine.canAddResource('regions', regionsList.length, 1)) return;
   await flushPreviousUndoIfPending();
   const snap = cloneStateSnapshot('נוסף אזור חדש');
   const inp = document.getElementById('newRegionNameInput');
@@ -7636,6 +7661,7 @@ async function removeRegionItem(idx) {
 
 async function addAreaManager() {
   if (!isManagerMode()) return;
+  if (window.BillingEngine && !window.BillingEngine.canAddResource('staff', Math.max(staffList.length, areaManagersList.length), 1)) return;
   await flushPreviousUndoIfPending();
   const snap = cloneStateSnapshot('נוסף מנהל אזור');
   const nameInp = document.getElementById('newManagerNameInput');
@@ -7739,6 +7765,7 @@ async function removeAreaManager(idx) {
 
 async function addStaffMember() {
   if (!isManagerMode()) return;
+  if (window.BillingEngine && !window.BillingEngine.canAddResource('staff', staffList.length, 1)) return;
   await flushPreviousUndoIfPending();
   const snap = cloneStateSnapshot('נוסף איש שטח');
   const inp = document.getElementById('newStaffNameInput');
@@ -7812,6 +7839,8 @@ async function applyBulkGardens(replaceAll) {
   const selectedRegion = document.getElementById('bulkRegionSelect').value || regionsList[0] || getDefaultRegionName();
   const lines = raw.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   if (!lines.length) return;
+  const baseCount = replaceAll ? 0 : gardensList.length;
+  if (window.BillingEngine && !window.BillingEngine.canAddResource('sites', baseCount, lines.length)) return;
 
   if (replaceAll && gardensList.length > 0) {
     const ok = confirm(`⚠️ אזהרה: פעולת "החלף רשימה" תמחק את כל ${gardensList.length} הגנים הקיימים ותחליף אותם ב-${lines.length} גנים חדשים.\n\nהאם להמשיך? (תהיה לך אפשרות לבטל תוך 5 שניות)`);
@@ -7877,6 +7906,7 @@ async function clearAllGardens() {
 
 async function addGardenItem() {
   if (!isManagerMode()) return;
+  if (window.BillingEngine && !window.BillingEngine.canAddResource('sites', gardensList.length, 1)) return;
   const nameInp = document.getElementById('newGardenNameInput');
   const townInp = document.getElementById('newGardenTownInput');
   const regSel = document.getElementById('newGardenRegionSelect');
@@ -8494,6 +8524,9 @@ function buildBuildingFileHtml(gardenObj, compact = false) {
 function openAppMenuModal() {
   syncDirectoryControls();
   updateInstallAppUi();
+  if (window.BillingEngine && window.BillingEngine.refreshUi) {
+    window.BillingEngine.refreshUi();
+  }
   document.getElementById('appMenuModal')?.classList.remove('hidden');
 }
 
@@ -9066,6 +9099,7 @@ function switchDailyRouteTab(tab) {
 }
 
 function openDailyRouteModal(defaultTab = 'route') {
+  if (window.BillingEngine && !window.BillingEngine.canUseFeature('daily_route', true)) return;
   setDailyRoutePinnedState(true, defaultTab);
   renderDailyRouteModal();
   renderTruckLoadingChecklist();
@@ -10473,6 +10507,7 @@ function handleScheduleEditToggleBtn() {
 }
 
 function openUpcomingScheduleModal(ensureEditMode = false) {
+  if (window.BillingEngine && !window.BillingEngine.canUseFeature('upcoming_schedule', true)) return;
   if (editMode === 'teacher' && !scheduleEditUnlocked) {
     openSchedulePinModal(() => openUpcomingScheduleModal(true));
     return;
