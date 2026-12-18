@@ -2474,170 +2474,176 @@
 
   <!-- ==================== MODAL: ORGANIZED APP MENU ==================== -->
   <div id="appMenuModal" onclick="if(event.target===this) closeAppMenuModal()" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl max-h-[92vh] overflow-y-auto space-y-4">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl bg-teal-50 border border-teal-200 p-1 flex items-center justify-center">
-            <img data-brand-logo src="./icon.svg" alt="MultiOrder" class="w-full h-full object-contain" />
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl p-4 shadow-2xl max-h-[92vh] overflow-y-auto space-y-3">
+      <!-- Compact Header + Inline Language Selector -->
+      <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-8 h-8 shrink-0 rounded-xl bg-teal-50 border border-teal-200 p-0.5 flex items-center justify-center">
+            <img data-brand-logo src="./icon.svg" alt="MultiOrder" class="w-full h-full object-contain rounded-lg" />
           </div>
-          <div>
-            <h3 class="text-base font-extrabold text-slate-900">תפריט וכלים</h3>
-            <p class="text-[11px] text-slate-500"><span data-brand-full-title>MultiOrder</span> • v<span data-app-version>1.3.0</span></p>
+          <div class="min-w-0">
+            <h3 class="text-sm font-extrabold text-slate-900 leading-tight">תפריט</h3>
+            <p class="text-[10px] text-slate-500 truncate"><span data-brand-full-title>MultiOrder</span> • v<span data-app-version>1.3.0</span></p>
           </div>
         </div>
-        <button type="button" onclick="closeAppMenuModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center">✕</button>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <select data-lang-select data-no-i18n onchange="I18n.setLang(this.value, { saveToOrg: false })" title="שפה / Language" class="bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-xl px-2 py-1 text-[11px] font-extrabold text-slate-800 outline-none cursor-pointer transition">
+            <option value="he">🇮🇱 עב</option>
+            <option value="en">🇺🇸 EN</option>
+          </select>
+          <button type="button" onclick="closeAppMenuModal()" class="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold flex items-center justify-center transition">✕</button>
+        </div>
       </div>
 
-      <!-- Current Role Status Card -->
-      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2.5">
+      <!-- Compact Role & Device Settings Card -->
+      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-2.5 space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <span id="menuRoleIcon" class="text-xl">🛠️</span>
-            <div>
-              <div id="menuRoleTitle" class="text-xs font-extrabold text-slate-900"><span data-lbl-worker>איש צוות</span></div>
-              <div id="menuRoleSub" class="text-[11px] text-slate-500">מצב גישה פעיל</div>
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="menuRoleIcon" class="text-lg shrink-0">🛠️</span>
+            <div class="min-w-0">
+              <div id="menuRoleTitle" class="text-xs font-extrabold text-slate-900 truncate"><span data-lbl-worker>איש צוות</span></div>
+              <div id="menuRoleSub" class="text-[10px] font-semibold text-slate-500 truncate">תפעול שטח</div>
             </div>
           </div>
-          <div class="flex items-center gap-1.5">
-            <button id="menuSwitchRoleBtn" type="button" onclick="closeAppMenuModal(); handleEditModeHeaderClick();" class="bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl transition">🔄 החלף תפקיד</button>
-            <button type="button" onclick="closeAppMenuModal(); lockEditMode();" class="bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl transition">🔒 התנתק</button>
+          <div class="flex items-center gap-1 shrink-0">
+            <button id="menuSwitchRoleBtn" type="button" onclick="closeAppMenuModal(); handleEditModeHeaderClick();" class="bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-[11px] font-extrabold px-2 py-1 rounded-lg transition">🔄 תפקיד</button>
+            <button type="button" onclick="closeAppMenuModal(); lockEditMode();" class="bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-extrabold px-2 py-1 rounded-lg transition">🔒 נעל</button>
           </div>
         </div>
 
-        <!-- Active Manager & Home Region Selector (Per Device - Tech / Manager) -->
-        <div id="menuHomeRegionWrapper" class="pt-2 border-t border-slate-200/80 space-y-2">
-          <div class="space-y-1">
-            <label for="menuMyManagerSelect" class="block text-[11px] font-extrabold text-rose-900">🔔 מנהל האזור במכשיר זה (מסנן התראות דחופות לאזור שלך):</label>
-            <select id="menuMyManagerSelect" onchange="setMyManagerId(this.value)" class="w-full bg-white border border-rose-200 rounded-xl px-3 py-2 text-xs font-extrabold text-slate-900 outline-none"></select>
+        <!-- Compact Side-by-Side Manager & Home Region Selectors -->
+        <div id="menuHomeRegionWrapper" class="grid grid-cols-2 gap-1.5 pt-2 border-t border-slate-200/80">
+          <div class="min-w-0">
+            <label for="menuMyManagerSelect" class="block text-[10px] font-extrabold text-rose-800 mb-0.5 truncate">🔔 התראות למנהל</label>
+            <select id="menuMyManagerSelect" onchange="setMyManagerId(this.value)" class="w-full bg-white border border-rose-200 rounded-lg px-2 py-1.5 text-[11px] font-bold text-slate-900 outline-none truncate"></select>
           </div>
-          <div class="space-y-1">
-            <label for="menuHomeRegionSelect" class="block text-[11px] font-extrabold text-teal-900">🏠 אזור הבית שלי (נפתח אוטומטית בכניסה במכשיר זה):</label>
-            <select id="menuHomeRegionSelect" onchange="setHomeRegion(this.value)" class="w-full bg-white border border-teal-200 rounded-xl px-3 py-2 text-xs font-extrabold text-slate-900 outline-none"></select>
+          <div class="min-w-0">
+            <label for="menuHomeRegionSelect" class="block text-[10px] font-extrabold text-teal-800 mb-0.5 truncate">🏠 אזור בית</label>
+            <select id="menuHomeRegionSelect" onchange="setHomeRegion(this.value)" class="w-full bg-white border border-teal-200 rounded-lg px-2 py-1.5 text-[11px] font-bold text-slate-900 outline-none truncate"></select>
           </div>
         </div>
 
-        <!-- Pinned Institutions Shortcut (Building Manager) -->
-        <button type="button" id="menuMyInstitutionsBtn" onclick="closeAppMenuModal(); openMyInstitutionsModal();" class="hidden w-full bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-950 rounded-xl px-3 py-2.5 flex items-center justify-between text-xs font-extrabold transition">
-          <span class="flex items-center gap-2"><span>⭐</span><span>ה<span data-lbl-sites>יעדים</span> המוצמדים שלי (פתיחה ישירה)</span></span>
-          <span id="menuMyInstitutionsBadge" class="bg-sky-700 text-white text-[11px] px-2 py-0.5 rounded-full">0</span>
+        <!-- Pinned Institutions Shortcut (Requester Mode) -->
+        <button type="button" id="menuMyInstitutionsBtn" onclick="closeAppMenuModal(); openMyInstitutionsModal();" class="hidden w-full bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-950 rounded-xl px-2.5 py-2 flex items-center justify-between text-xs font-extrabold transition">
+          <span class="flex items-center gap-1.5 truncate"><span>⭐</span><span class="truncate">המוצמדים שלי</span></span>
+          <span id="menuMyInstitutionsBadge" class="shrink-0 bg-sky-700 text-white text-[10px] px-2 py-0.5 rounded-full">0</span>
         </button>
       </div>
 
       <!-- Enterprise Multi-Department Quick Switcher (Enterprise Plan Only) -->
-      <div id="menuEnterpriseDeptsQuickBox" class="hidden bg-purple-50/90 border-2 border-purple-200 rounded-2xl p-3 space-y-2">
+      <div id="menuEnterpriseDeptsQuickBox" class="hidden bg-purple-50/90 border border-purple-200 rounded-2xl p-2.5 space-y-1.5">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-extrabold text-purple-950">🏢 מחלקות ותחומים בארגון</span>
-          <button type="button" onclick="closeAppMenuModal(); BillingEngine.openBillingModal();" class="text-[10px] font-extrabold text-purple-800 hover:underline">+ ניהול מחלקות</button>
+          <span class="text-[11px] font-extrabold text-purple-950">🏢 מחלקות בארגון</span>
+          <button type="button" onclick="closeAppMenuModal(); BillingEngine.openBillingModal();" class="text-[10px] font-extrabold text-purple-800 hover:underline">+ ניהול</button>
         </div>
-        <div id="menuEnterpriseDeptsQuickList" class="space-y-1.5"></div>
+        <div id="menuEnterpriseDeptsQuickList" class="space-y-1"></div>
       </div>
 
-      <!-- Interface Language Switcher -->
-      <div class="bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
-        <span class="text-xs font-extrabold text-slate-800 flex items-center gap-1.5"><span>🌐</span><span data-no-i18n>שפה / Language</span></span>
-        <select data-lang-select data-no-i18n onchange="I18n.setLang(this.value, { saveToOrg: false })" class="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-extrabold text-slate-900 outline-none cursor-pointer">
-          <option value="he">🇮🇱 עברית</option>
-          <option value="en">🇺🇸 English (US)</option>
-        </select>
-      </div>
-
-      <!-- Field Tools Grid -->
+      <!-- Section 1: Field Tools (Compact 2-Column Grid) -->
       <div class="space-y-1.5">
-        <div class="text-[11px] font-extrabold text-slate-400 px-1">כלים ופעולות שטח</div>
-        <div class="grid grid-cols-1 gap-2">
-          <button type="button" id="menuUpcomingScheduleBtn" onclick="closeAppMenuModal(); openUpcomingScheduleFromMenu();" class="w-full bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-950 rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs font-extrabold transition">
-            <span class="flex items-center gap-2"><span class="text-base">📅</span><span id="menuUpcomingScheduleLabel">לו״ז לימים הקרובים</span></span>
-            <span id="menuUpcomingScheduleBadge" class="bg-indigo-700 text-white text-[11px] px-2 py-0.5 rounded-full">0</span>
+        <div class="text-[10px] font-extrabold text-slate-400 px-0.5">כלי עבודה</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button type="button" id="menuUpcomingScheduleBtn" onclick="closeAppMenuModal(); openUpcomingScheduleFromMenu();" class="bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-950 rounded-xl px-2.5 py-2 flex items-center justify-between gap-1 text-xs font-extrabold transition">
+            <span class="flex items-center gap-1.5 min-w-0"><span class="text-sm shrink-0">📅</span><span id="menuUpcomingScheduleLabel" class="truncate">לו״ז קרוב</span></span>
+            <span id="menuUpcomingScheduleBadge" class="shrink-0 bg-indigo-700 text-white text-[10px] px-1.5 py-0.5 rounded-full">0</span>
           </button>
 
-          <button type="button" id="menuDailyRouteBtn" onclick="closeAppMenuModal(); openDailyRouteModal('route');" class="w-full bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-950 rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs font-extrabold transition">
-            <span class="flex items-center gap-2"><span class="text-base">🚐</span><span><span data-lbl-route>המסלול של היום</span> + צ׳ק-ליסט העמסה</span></span>
-            <span id="menuDailyRouteBadge" class="bg-teal-700 text-white text-[11px] px-2 py-0.5 rounded-full">0</span>
+          <button type="button" id="menuDailyRouteBtn" onclick="closeAppMenuModal(); openDailyRouteModal('route');" class="bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-950 rounded-xl px-2.5 py-2 flex items-center justify-between gap-1 text-xs font-extrabold transition">
+            <span class="flex items-center gap-1.5 min-w-0"><span class="text-sm shrink-0">🚐</span><span data-lbl-route-short class="truncate">המסלול</span></span>
+            <span id="menuDailyRouteBadge" class="shrink-0 bg-teal-700 text-white text-[10px] px-1.5 py-0.5 rounded-full">0</span>
           </button>
 
-          <button type="button" id="menuShoppingBtn" onclick="closeAppMenuModal(); openShoppingModal();" class="w-full bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-950 rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs font-extrabold transition">
-            <span class="flex items-center gap-2"><span class="text-base">🛒</span><span data-lbl-shopping>רשימת ציוד והצטיידות</span></span>
-            <span id="menuShoppingBadge" class="bg-purple-700 text-white text-[11px] px-2 py-0.5 rounded-full">0</span>
+          <button type="button" id="menuShoppingBtn" onclick="closeAppMenuModal(); openShoppingModal();" class="bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-950 rounded-xl px-2.5 py-2 flex items-center justify-between gap-1 text-xs font-extrabold transition">
+            <span class="flex items-center gap-1.5 min-w-0"><span class="text-sm shrink-0">🛒</span><span data-lbl-shopping-short class="truncate">הצטיידות</span></span>
+            <span id="menuShoppingBadge" class="shrink-0 bg-purple-700 text-white text-[10px] px-1.5 py-0.5 rounded-full">0</span>
           </button>
 
-          <button id="menuScannerBtn" type="button" onclick="closeAppMenuModal(); openReportScannerModal();" class="w-full bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-950 rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs font-extrabold transition">
-            <span class="flex items-center gap-2"><span class="text-base">📄</span><span id="menuScannerLabel">קליטת רשימה / סריקת מסמך</span></span>
-            <span class="text-sky-600">◀</span>
+          <button id="menuScannerBtn" type="button" onclick="closeAppMenuModal(); openReportScannerModal();" class="bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-950 rounded-xl px-2.5 py-2 flex items-center justify-between gap-1 text-xs font-extrabold transition">
+            <span class="flex items-center gap-1.5 min-w-0"><span class="text-sm shrink-0">📄</span><span id="menuScannerLabel" class="truncate">סריקת רשימה</span></span>
+            <span class="shrink-0 text-sky-500 text-[10px]">◀</span>
           </button>
 
-          <button type="button" onclick="closeAppMenuModal(); openWhatsAppHubModal('intake');" class="w-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-950 rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs font-extrabold transition">
-            <span class="flex items-center gap-2"><span class="text-base">💬</span><span>מרכז וואטסאפ (קליטה / קישורים / דיווח)</span></span>
-            <span class="text-emerald-600">◀</span>
+          <button type="button" onclick="closeAppMenuModal(); openWhatsAppHubModal('intake');" class="bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-950 rounded-xl px-2.5 py-2 flex items-center justify-between gap-1 text-xs font-extrabold transition">
+            <span class="flex items-center gap-1.5 min-w-0"><span class="text-sm shrink-0">💬</span><span class="truncate">מרכז וואטסאפ</span></span>
+            <span class="shrink-0 text-emerald-500 text-[10px]">◀</span>
           </button>
 
-          <button type="button" id="menuLoadArchiveBtn" onclick="loadArchiveFromMenu()" class="w-full bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-800 rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs font-extrabold transition">
-            <span class="flex items-center gap-2"><span class="text-base">📦</span><span id="menuArchiveLabel">טען ארכיון שהושלם</span></span>
-            <span id="menuArchiveBadge" class="bg-slate-200 text-slate-700 text-[11px] px-2 py-0.5 rounded-full">0</span>
+          <button type="button" id="menuLoadArchiveBtn" onclick="loadArchiveFromMenu()" class="bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-800 rounded-xl px-2.5 py-2 flex items-center justify-between gap-1 text-xs font-extrabold transition">
+            <span class="flex items-center gap-1.5 min-w-0"><span class="text-sm shrink-0">📦</span><span id="menuArchiveLabel" class="truncate">ארכיון</span></span>
+            <span id="menuArchiveBadge" class="shrink-0 bg-slate-200 text-slate-700 text-[10px] px-1.5 py-0.5 rounded-full">0</span>
           </button>
         </div>
       </div>
 
-      <!-- Manager Tools (Visible only to Area Managers) -->
+      <!-- Section 2: Manager Tools (Compact 2-Column Grid + Full-Width Account Row) -->
       <div id="menuManagerSection" class="hidden space-y-1.5 pt-2 border-t border-slate-100">
-        <div class="text-[11px] font-extrabold text-amber-700 px-1">ניהול מערכת (<span data-lbl-manager>מנהל</span>)</div>
-        <div class="grid grid-cols-1 gap-2">
-          <button type="button" onclick="closeAppMenuModal(); BillingEngine.openBillingModal();" class="w-full bg-gradient-to-l from-amber-50 to-orange-50 hover:from-amber-100 hover:to-orange-100 border-2 border-amber-300 text-amber-950 rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs font-extrabold transition">
-            <span class="flex items-center gap-2"><span class="text-base">👑</span><span>מנוי, חבילות, ניסיון וקוד הפעלה</span></span>
-            <span id="menuBillingPlanBadge" class="bg-amber-500 text-slate-950 text-[10px] px-2 py-0.5 rounded-full">ניסיון</span>
+        <div class="text-[10px] font-extrabold text-amber-700 px-0.5">ניהול עסק</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button type="button" onclick="closeAppMenuModal(); BillingEngine.openBillingModal();" class="bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 rounded-xl px-2.5 py-2 flex items-center justify-between gap-1 text-xs font-extrabold transition">
+            <span class="flex items-center gap-1.5 min-w-0"><span class="text-sm shrink-0">👑</span><span class="truncate">מנוי וחבילות</span></span>
+            <span id="menuBillingPlanBadge" class="shrink-0 bg-amber-500 text-slate-950 text-[10px] px-1.5 py-0.5 rounded-full">ניסיון</span>
           </button>
-          <button type="button" onclick="closeAppMenuModal(); BillingEngine.openOwnerAuthModal('signin');" class="w-full bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-950 rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs font-extrabold transition">
-            <span class="flex items-center gap-2 min-w-0"><span class="text-base">☁️</span><span id="menuOwnerAccountLabel" class="truncate">סנכרון חשבון (מחשב + אפליקציה)</span></span>
-            <span id="menuOwnerAccountBadge" class="shrink-0 bg-slate-800 text-white text-[10px] px-2 py-0.5 rounded-full">התחבר</span>
+
+          <button id="menuBrandingBtn" type="button" onclick="closeAppMenuModal(); TenantEngine.openBrandingModal();" class="bg-teal-50 hover:bg-teal-100 border border-teal-300 text-teal-950 rounded-xl px-2.5 py-2 flex items-center justify-between gap-1 text-xs font-extrabold transition">
+            <span class="flex items-center gap-1.5 min-w-0"><span class="text-sm shrink-0">🎨</span><span class="truncate">מיתוג וצוות</span></span>
+            <span data-brand-invite-code class="shrink-0 bg-teal-700 text-white text-[9px] px-1.5 py-0.5 rounded-full">MO</span>
           </button>
-          <button id="menuBrandingBtn" type="button" onclick="closeAppMenuModal(); TenantEngine.openBrandingModal();" class="w-full bg-gradient-to-l from-teal-50 to-emerald-50 hover:from-teal-100 hover:to-emerald-100 border-2 border-teal-300 text-teal-950 rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs font-extrabold transition">
-            <span class="flex items-center gap-2"><span class="text-base">🎨</span><span>מיתוג חברה, לוגו, תחום וקוד הזמנה לצוות</span></span>
-            <span data-brand-invite-code class="bg-teal-700 text-white text-[10px] px-2 py-0.5 rounded-full">MO</span>
+
+          <button type="button" onclick="closeAppMenuModal(); openDirectoryModal('gardens');" class="bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-800 rounded-xl px-2.5 py-2 flex items-center justify-between gap-1 text-xs font-extrabold transition">
+            <span class="flex items-center gap-1.5 min-w-0"><span class="text-sm shrink-0">⚙️</span><span id="menuDirectoryBtnLabel" class="truncate">אזורים ו<span data-lbl-sites>יעדים</span></span></span>
+            <span class="shrink-0 text-slate-400 text-[10px]">◀</span>
           </button>
-          <button type="button" onclick="closeAppMenuModal(); openDirectoryModal('gardens');" class="w-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-950 rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs font-extrabold transition">
-            <span class="flex items-center gap-2"><span class="text-base">⚙️</span><span id="menuDirectoryBtnLabel">ניהול אזורים, צוות ו<span data-lbl-sites>יעדים</span></span></span>
-            <span class="text-amber-700">◀</span>
+
+          <button type="button" onclick="closeAppMenuModal(); openBackupRestoreModal();" class="bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-800 rounded-xl px-2.5 py-2 flex items-center justify-between gap-1 text-xs font-extrabold transition">
+            <span class="flex items-center gap-1.5 min-w-0"><span class="text-sm shrink-0">🛡️</span><span class="truncate">גיבוי ושחזור</span></span>
+            <span id="menuBackupHistoryBadge" class="shrink-0 bg-indigo-700 text-white text-[10px] px-1.5 py-0.5 rounded-full">0</span>
           </button>
-          <button type="button" onclick="closeAppMenuModal(); openBackupRestoreModal();" class="w-full bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-950 rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs font-extrabold transition">
-            <span class="flex items-center gap-2"><span class="text-base">🛡️</span><span>גיבוי, שחזור ומכונת זמן (קובץ + ענן)</span></span>
-            <span id="menuBackupHistoryBadge" class="bg-indigo-700 text-white text-[11px] px-2 py-0.5 rounded-full">0</span>
+
+          <button type="button" onclick="closeAppMenuModal(); openChangePinModal();" class="bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 rounded-xl px-2.5 py-2 flex items-center justify-between gap-1 text-xs font-extrabold transition">
+            <span class="flex items-center gap-1.5 min-w-0"><span class="text-sm shrink-0">🔑</span><span class="truncate">קודי גישה</span></span>
+            <span class="shrink-0 text-slate-400 text-[10px]">◀</span>
           </button>
-          <button type="button" onclick="closeAppMenuModal(); openChangePinModal();" class="w-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs font-extrabold transition">
-            <span class="flex items-center gap-2"><span class="text-base">🔑</span><span>ניהול ושינוי קודי גישה</span></span>
-            <span class="text-slate-400">◀</span>
-          </button>
-          <button type="button" onclick="closeAppMenuModal(); openSqlModal();" class="w-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs font-extrabold transition">
-            <span class="flex items-center gap-2"><span class="text-base">☁️</span><span>סטטוס סנכרון וענן</span></span>
-            <span class="text-slate-400">◀</span>
+
+          <button type="button" onclick="closeAppMenuModal(); openSqlModal();" class="bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 rounded-xl px-2.5 py-2 flex items-center justify-between gap-1 text-xs font-extrabold transition">
+            <span class="flex items-center gap-1.5 min-w-0"><span class="text-sm shrink-0">📡</span><span class="truncate">מצב ענן</span></span>
+            <span class="shrink-0 text-slate-400 text-[10px]">◀</span>
           </button>
         </div>
-      </div>
 
-      <!-- Share App Row inside Menu -->
-      <div class="grid grid-cols-[1fr_auto] gap-2 pt-1 border-t border-slate-100">
-        <button type="button" onclick="shareAppFromMenu()" class="bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white rounded-xl px-3.5 py-2.5 flex items-center justify-center gap-2 text-xs font-extrabold shadow-sm transition">
-          <span>🔗</span>
-          <span>שתף את האפליקציה</span>
-        </button>
-        <button type="button" id="menuCopyAppLinkBtn" onclick="copyAppLinkFromMenu()" title="העתק קישור לאפליקציה" class="bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 rounded-xl px-3 py-2.5 text-xs font-extrabold transition">
-          📋 העתק
+        <!-- Full-Width Owner Cloud Account Strip -->
+        <button type="button" onclick="closeAppMenuModal(); BillingEngine.openOwnerAuthModal('signin');" class="w-full bg-indigo-50/80 hover:bg-indigo-100 border border-indigo-200 text-indigo-950 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs font-extrabold transition">
+          <span class="flex items-center gap-1.5 min-w-0"><span class="text-sm shrink-0">☁️</span><span id="menuOwnerAccountLabel" class="truncate" dir="ltr">חשבון ענן</span></span>
+          <span id="menuOwnerAccountBadge" class="shrink-0 bg-slate-800 text-white text-[10px] px-2 py-0.5 rounded-full">התחבר</span>
         </button>
       </div>
 
-      <!-- Remove Workspace from Device & Account Sign-Out -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-slate-100">
-        <button type="button" onclick="closeAppMenuModal(); TenantEngine.removeActiveOrgFromDevice();" class="bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 rounded-xl px-3 py-2.5 text-xs font-extrabold transition">
-          🗑️ הסר עסק מהמכשיר
-        </button>
-        <button type="button" onclick="closeAppMenuModal(); BillingEngine.signOutOwnerAccount(false);" class="bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 rounded-xl px-3 py-2.5 text-xs font-extrabold transition">
-          🚪 התנתק מהחשבון
+      <!-- Section 3: Share, Device & Account Actions -->
+      <div class="space-y-1.5 pt-2 border-t border-slate-100">
+        <div class="grid grid-cols-2 gap-1.5">
+          <button type="button" onclick="shareAppFromMenu()" class="bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white rounded-xl px-2.5 py-2 flex items-center justify-center gap-1.5 text-xs font-extrabold shadow-xs transition">
+            <span>🔗</span>
+            <span>שתף אפליקציה</span>
+          </button>
+          <button type="button" id="menuCopyAppLinkBtn" onclick="copyAppLinkFromMenu()" title="העתק קישור לאפליקציה" class="bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 rounded-xl px-2.5 py-2 text-xs font-extrabold transition">
+            📋 העתק קישור
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5">
+          <button type="button" onclick="closeAppMenuModal(); TenantEngine.removeActiveOrgFromDevice();" class="bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 rounded-xl px-2.5 py-2 text-xs font-extrabold transition">
+            🗑️ הסר מהמכשיר
+          </button>
+          <button type="button" onclick="closeAppMenuModal(); BillingEngine.signOutOwnerAccount(false);" class="bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 rounded-xl px-2.5 py-2 text-xs font-extrabold transition">
+            🚪 התנתק מהחשבון
+          </button>
+        </div>
+
+        <!-- Install PWA Button -->
+        <button type="button" id="menuInstallAppBtn" onclick="closeAppMenuModal(); handleInstallAppClick();" class="w-full bg-slate-900 hover:bg-slate-800 text-white rounded-xl px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-extrabold shadow-xs transition">
+          <span>📲</span>
+          <span id="menuInstallAppLabel">התקן אפליקציה</span>
         </button>
       </div>
-
-      <!-- Install PWA Button inside Menu -->
-      <button type="button" id="menuInstallAppBtn" onclick="closeAppMenuModal(); handleInstallAppClick();" class="w-full bg-slate-900 hover:bg-slate-800 text-white rounded-xl px-3.5 py-3 flex items-center justify-center gap-2 text-xs font-extrabold shadow-sm transition">
-        <span>📲</span>
-        <span id="menuInstallAppLabel">התקן אפליקציה בטלפון</span>
-      </button>
     </div>
   </div>
 
@@ -3547,12 +3553,12 @@
     </div>
   </div>
 
-  <script src="app-config.js?v=multiorder-v9"></script>
-  <script src="i18n.js?v=multiorder-v9"></script>
-  <script src="tenant-engine.js?v=multiorder-v9"></script>
-  <script src="billing-engine.js?v=multiorder-v9"></script>
-  <script src="app-core.js?v=multiorder-v9"></script>
-  <script src="app-features.js?v=multiorder-v9"></script>
+  <script src="app-config.js?v=multiorder-v11"></script>
+  <script src="i18n.js?v=multiorder-v11"></script>
+  <script src="tenant-engine.js?v=multiorder-v11"></script>
+  <script src="billing-engine.js?v=multiorder-v11"></script>
+  <script src="app-core.js?v=multiorder-v11"></script>
+  <script src="app-features.js?v=multiorder-v11"></script>
 
   <!-- ==================== FLOATING DOUBLE-SWIPE / BACK EXIT TOAST ==================== -->
   <div id="exitAppToastBar" class="hidden fixed bottom-24 left-4 right-4 z-[80] max-w-sm mx-auto pointer-events-none">

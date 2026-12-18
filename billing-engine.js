@@ -1537,13 +1537,13 @@ window.BillingEngine = (function () {
     const menuAccBadge = document.getElementById('menuOwnerAccountBadge');
     if (menuAccLbl && menuAccBadge) {
       if (currentAuthUser) {
-        menuAccLbl.textContent = currentAuthUser.email || (en ? 'Owner Connected' : 'חשבון בעל עסק מחובר');
+        menuAccLbl.textContent = currentAuthUser.email || (en ? 'Cloud Account' : 'חשבון ענן');
         menuAccBadge.textContent = en ? 'Synced ✓' : 'מסונכרן ✓';
-        menuAccBadge.className = 'bg-emerald-600 text-white text-[10px] px-2 py-0.5 rounded-full';
+        menuAccBadge.className = 'shrink-0 bg-emerald-600 text-white text-[10px] px-2 py-0.5 rounded-full';
       } else {
-        menuAccLbl.textContent = en ? 'Sync PC & Phone Account' : 'סנכרון חשבון (מחשב + אפליקציה)';
+        menuAccLbl.textContent = en ? 'Cloud Account' : 'חשבון ענן';
         menuAccBadge.textContent = en ? 'Sign In' : 'התחבר';
-        menuAccBadge.className = 'bg-slate-800 text-white text-[10px] px-2 py-0.5 rounded-full';
+        menuAccBadge.className = 'shrink-0 bg-slate-800 text-white text-[10px] px-2 py-0.5 rounded-full';
       }
     }
 
@@ -1558,13 +1558,13 @@ window.BillingEngine = (function () {
       const st = getStatus();
       if (st.isExpired) {
         menuPlanBadge.textContent = en ? 'Expired' : 'פג תוקף';
-        menuPlanBadge.className = 'bg-rose-600 text-white text-[10px] px-2 py-0.5 rounded-full';
+        menuPlanBadge.className = 'shrink-0 bg-rose-600 text-white text-[10px] px-1.5 py-0.5 rounded-full';
       } else if (st.isTrial) {
-        menuPlanBadge.textContent = en ? `${st.daysLeft}d Trial` : `${st.daysLeft} ימי ניסיון`;
-        menuPlanBadge.className = 'bg-amber-500 text-slate-950 text-[10px] px-2 py-0.5 rounded-full';
+        menuPlanBadge.textContent = en ? `${st.daysLeft}d` : `${st.daysLeft} יום`;
+        menuPlanBadge.className = 'shrink-0 bg-amber-500 text-slate-950 text-[10px] px-1.5 py-0.5 rounded-full';
       } else {
         menuPlanBadge.textContent = en ? st.plan.badge_en : st.plan.badge_he;
-        menuPlanBadge.className = 'bg-emerald-600 text-white text-[10px] px-2 py-0.5 rounded-full';
+        menuPlanBadge.className = 'shrink-0 bg-emerald-600 text-white text-[10px] px-1.5 py-0.5 rounded-full';
       }
     }
   }
@@ -1702,13 +1702,16 @@ window.BillingEngine = (function () {
     document.getElementById('menuBrandingBtn')?.classList.toggle('hidden', !allowBranding);
 
     const sitesLblForDir = (window.TenantEngine && window.TenantEngine.label) ? window.TenantEngine.label('sites', en ? 'Sites' : 'יעדים') : (en ? 'Sites' : 'יעדים');
-    const dirLabelText = solo
+    const menuDirText = solo
+      ? (en ? `Manage ${sitesLblForDir}` : `ניהול ${sitesLblForDir}`)
+      : (en ? `Crew & ${sitesLblForDir}` : `אזורים ו${sitesLblForDir}`);
+    const leadDirText = solo
       ? (en ? `Manage ${sitesLblForDir}` : `ניהול ${sitesLblForDir}`)
       : (en ? `Regions, Crew & ${sitesLblForDir}` : `ניהול אזורים, צוות ו${sitesLblForDir}`);
-    ['menuDirectoryBtnLabel', 'leadDirectoryBtnLabel'].forEach((btnId) => {
-      const el = document.getElementById(btnId);
-      if (el) el.textContent = dirLabelText;
-    });
+    const menuDirEl = document.getElementById('menuDirectoryBtnLabel');
+    if (menuDirEl) menuDirEl.textContent = menuDirText;
+    const leadDirEl = document.getElementById('leadDirectoryBtnLabel');
+    if (leadDirEl) leadDirEl.textContent = leadDirText;
 
     // 8. Directory Modal: hide Regions/Managers/Staff tabs on Starter
     document.getElementById('dirTabsGrid')?.classList.toggle('hidden', solo);

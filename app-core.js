@@ -2217,7 +2217,7 @@ function updateEditModeUi(skipRender = false) {
 
     if (menuRoleIcon) menuRoleIcon.textContent = '🔓';
     if (menuRoleTitle) menuRoleTitle.textContent = moLbl('manager', 'מנהל');
-    if (menuRoleSub) menuRoleSub.textContent = `גישה מלאה לניהול ${moLbl('sites', 'אתרים')}, צוות וקודים`;
+    if (menuRoleSub) menuRoleSub.textContent = isEnUi() ? 'Full Admin' : 'ניהול מלא';
     if (menuManagerSection) menuManagerSection.classList.remove('hidden');
     if (menuDailyRouteBtn) menuDailyRouteBtn.classList.remove('hidden');
     if (menuShoppingBtn) menuShoppingBtn.classList.remove('hidden');
@@ -2266,7 +2266,7 @@ function updateEditModeUi(skipRender = false) {
 
     if (menuRoleIcon) menuRoleIcon.textContent = moSiteIcon();
     if (menuRoleTitle) menuRoleTitle.textContent = moLbl('requester', 'מזמין עבודה');
-    if (menuRoleSub) menuRoleSub.textContent = `פתיחת ${moLbl('tasks', 'משימות')} ומעקב בזמן אמת`;
+    if (menuRoleSub) menuRoleSub.textContent = isEnUi() ? 'Submit & Track' : 'פתיחה ומעקב';
     if (menuManagerSection) menuManagerSection.classList.add('hidden');
     if (menuDailyRouteBtn) menuDailyRouteBtn.classList.add('hidden');
     if (menuShoppingBtn) menuShoppingBtn.classList.add('hidden');
@@ -2295,7 +2295,7 @@ function updateEditModeUi(skipRender = false) {
 
     if (menuRoleIcon) menuRoleIcon.textContent = moProfile().icon || '🛠️';
     if (menuRoleTitle) menuRoleTitle.textContent = moLbl('worker', 'איש צוות');
-    if (menuRoleSub) menuRoleSub.textContent = `צפייה ב${moLbl('tasks', 'משימות')}, ${moLbl('routeShort', 'מסלול יומי')} ועדכון סטטוס`;
+    if (menuRoleSub) menuRoleSub.textContent = isEnUi() ? 'Field Crew' : 'תפעול שטח';
     if (menuManagerSection) menuManagerSection.classList.add('hidden');
     if (menuDailyRouteBtn) menuDailyRouteBtn.classList.remove('hidden');
     if (menuShoppingBtn) menuShoppingBtn.classList.remove('hidden');
@@ -4008,7 +4008,7 @@ function loadLocalCache() {
     const r = orgStorageGet(STORAGE_KEY_REGIONS);
     if (r) {
       const parsed = JSON.parse(r);
-      if (Array.isArray(parsed) && parsed.length) regionsList = parsed;
+      if (Array.isArray(parsed)) regionsList = parsed;
     }
   } catch (e) {}
 
@@ -4310,7 +4310,7 @@ function copyAppLinkFromMenu() {
   const markCopied = () => {
     if (!btn) return;
     btn.textContent = '✅ הועתק!';
-    setTimeout(() => { btn.textContent = '📋 העתק'; }, 2200);
+    setTimeout(() => { btn.textContent = isEnUi() ? '📋 Copy Link' : '📋 העתק קישור'; }, 2200);
   };
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(appUrl).then(markCopied).catch(() => {
@@ -4643,7 +4643,7 @@ async function syncFromCloud(seedIfEmpty = false) {
 
     const upserts = [];
 
-    if (regionsRow && Array.isArray(regionsRow.value) && regionsRow.value.length) {
+    if (regionsRow && Array.isArray(regionsRow.value)) {
       regionsList = regionsRow.value;
     } else if (seedIfEmpty) {
       upserts.push({ key: 'regions', value: regionsList, updated_at: new Date().toISOString() });
@@ -4868,7 +4868,7 @@ function syncDirectoryControls() {
   if (typeof updateUpcomingScheduleMenuUi === 'function') updateUpcomingScheduleMenuUi();
   const menuHomeSel = document.getElementById('menuHomeRegionSelect');
   if (menuHomeSel) {
-    menuHomeSel.innerHTML = `<option value="">🌍 כל הארץ (ללא אזור בית קבוע)</option>` +
+    menuHomeSel.innerHTML = `<option value="">🌍 ${isEnUi() ? 'All Regions' : 'כל האזורים'}</option>` +
       regions.map(r => `<option value="${escapeAttr(r)}">🏠 אזור ${escapeHtml(r)}</option>`).join('');
     menuHomeSel.value = (homeRegion && regions.includes(homeRegion)) ? homeRegion : '';
   }
@@ -7523,14 +7523,18 @@ function renderDirectoryLists() {
   updateRestoreBackupButtonUi();
   const regions = getAllRegions();
 
-  const regionOpts = regions.map(r => `<option value="${escapeAttr(r)}">${escapeHtml(r)}</option>`).join('');
+  const fallbackReg = getDefaultRegionName();
+  const regionOpts = regions.length
+    ? regions.map(r => `<option value="${escapeAttr(r)}">${escapeHtml(r)}</option>`).join('')
+    : `<option value="${escapeAttr(fallbackReg)}">${escapeHtml(fallbackReg)}</option>`;
   const newGardenReg = document.getElementById('newGardenRegionSelect');
   if (newGardenReg) newGardenReg.innerHTML = regionOpts;
   const bulkReg = document.getElementById('bulkRegionSelect');
   if (bulkReg) bulkReg.innerHTML = regionOpts;
   const newMgrReg = document.getElementById('newManagerRegionSelect');
   if (newMgrReg) {
-    newMgrReg.innerHTML = regionOpts + `<option value="ALL">ארצי (כל האזורים)</option>`;
+    const mgrRegOpts = regions.map(r => `<option value="${escapeAttr(r)}">${escapeHtml(r)}</option>`).join('');
+    newMgrReg.innerHTML = mgrRegOpts + `<option value="ALL">ארצי (כל האזורים)</option>`;
   }
 
   syncMyDeviceManagerSelectors();
@@ -7544,25 +7548,29 @@ function renderDirectoryLists() {
   }
 
   const regBox = document.getElementById('regionsManageList');
-  regBox.innerHTML = regions.map((r, idx) => {
-    const gCount = gardensList.filter(g => g.region === r).length;
-    const regMgrs = areaManagersList.filter(m => m.region === r || m.region === 'ALL');
-    const mgrNames = regMgrs.map(m => m.name).join(', ') || 'ללא מנהל משויך';
-    const regStaff = getStaffForRegion(r);
-    return `
-      <div class="bg-white p-2.5 rounded-xl border border-slate-200 space-y-1.5">
-        <div class="flex items-center gap-1.5">
-          <input id="regionEditInput-${idx}" value="${escapeAttr(r)}" class="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-extrabold text-slate-900" />
-          <button type="button" onclick="renameRegionItem(${idx})" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg">שמור</button>
-          ${regions.length > 1 ? `<button type="button" onclick="removeRegionItem(${idx})" class="bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold px-2 py-1.5 rounded-lg">✕</button>` : ''}
+  if (!regions.length) {
+    regBox.innerHTML = `<div class="bg-white border border-dashed border-slate-300 rounded-xl p-3 text-center text-xs font-bold text-slate-500">${isEnUi() ? 'No regions defined yet — add a region above.' : 'אין אזורים מוגדרים כרגע — הוסף אזור חדש למעלה.'}</div>`;
+  } else {
+    regBox.innerHTML = regions.map((r, idx) => {
+      const gCount = gardensList.filter(g => g.region === r).length;
+      const regMgrs = areaManagersList.filter(m => m.region === r || m.region === 'ALL');
+      const mgrNames = regMgrs.map(m => m.name).join(', ') || 'ללא מנהל משויך';
+      const regStaff = getStaffForRegion(r);
+      return `
+        <div class="bg-white p-2.5 rounded-xl border border-slate-200 space-y-1.5">
+          <div class="flex items-center gap-1.5">
+            <input id="regionEditInput-${idx}" value="${escapeAttr(r)}" class="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-extrabold text-slate-900" />
+            <button type="button" onclick="renameRegionItem(${idx})" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg">שמור</button>
+            <button type="button" onclick="removeRegionItem(${idx})" title="${isEnUi() ? 'Delete region' : 'הסר אזור'}" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold px-2.5 py-1.5 rounded-lg transition">✕</button>
+          </div>
+          <div class="text-[11px] text-slate-500 flex flex-wrap justify-between gap-1 px-1">
+            <span>${moSiteIcon()} ${gCount} ${escapeHtml(moLbl('sites', 'אתרים'))}</span>
+            <span>👔 ${escapeHtml(mgrNames)}${regStaff.length ? ` • 👷 ${escapeHtml(regStaff.join(', '))}` : ''}</span>
+          </div>
         </div>
-        <div class="text-[11px] text-slate-500 flex flex-wrap justify-between gap-1 px-1">
-          <span>${moSiteIcon()} ${gCount} ${escapeHtml(moLbl('sites', 'אתרים'))}</span>
-          <span>👔 ${escapeHtml(mgrNames)}${regStaff.length ? ` • 👷 ${escapeHtml(regStaff.join(', '))}` : ''}</span>
-        </div>
-      </div>
-    `;
-  }).join('');
+      `;
+    }).join('');
+  }
 
   const mgrBox = document.getElementById('managersManageList');
   if (!areaManagersList.length) {
@@ -7692,31 +7700,61 @@ async function addRegionItem() {
 
 async function renameRegionItem(idx) {
   if (!isManagerMode()) return;
+  const allRegs = getAllRegions();
+  const oldName = allRegs[idx];
+  const inp = document.getElementById('regionEditInput-' + idx);
+  const newName = (inp ? inp.value : '').trim();
+  if (!oldName || !newName || newName === oldName || allRegs.includes(newName)) return;
+
   await flushPreviousUndoIfPending();
   const snap = cloneStateSnapshot('שונה שם אזור');
-  const inp = document.getElementById('regionEditInput-' + idx);
-  const newName = inp.value.trim();
-  const oldName = regionsList[idx];
-  if (!newName || newName === oldName || regionsList.includes(newName)) return;
-
-  regionsList[idx] = newName;
+  const listIdx = regionsList.indexOf(oldName);
+  if (listIdx >= 0) regionsList[listIdx] = newName;
+  else regionsList.push(newName);
   gardensList = gardensList.map(g => g.region === oldName ? { ...g, region: newName } : g);
   areaManagersList = areaManagersList.map(m => m.region === oldName ? { ...m, region: newName } : m);
+  if (homeRegion === oldName) {
+    homeRegion = newName;
+    saveHomeRegionState();
+  }
   renderDirectoryLists();
   await persistDirectoryState(snap, `שונה שם אזור ל-${newName}`);
 }
 
 async function removeRegionItem(idx) {
-  if (!isManagerMode() || regionsList.length <= 1) return;
+  if (!isManagerMode()) return;
+  const allRegs = getAllRegions();
+  const removed = allRegs[idx];
+  if (!removed) return;
+
+  const affectedGardens = gardensList.filter(g => g.region === removed).length;
+  const remaining = allRegs.filter(r => r !== removed);
+  const fallbackGardenRegion = remaining[0] || '';
+  const fallbackMgrRegion = remaining[0] || 'ALL';
+
+  if (affectedGardens > 0) {
+    const msg = remaining.length > 0
+      ? (isEnUi()
+          ? `Delete region "${removed}"? Its ${affectedGardens} site(s) will move to "${fallbackGardenRegion}".`
+          : `להסיר את האזור "${removed}"? ${affectedGardens} ה${moLbl('sites', 'אתרים')} שמשויכים אליו יעברו אל "${fallbackGardenRegion}".`)
+      : (isEnUi()
+          ? `Delete the last region "${removed}"? Its ${affectedGardens} site(s) will remain without a specific region until you add a new one.`
+          : `להסיר את האזור האחרון "${removed}"? ${affectedGardens} ה${moLbl('sites', 'אתרים')} שבו יישארו ללא אזור מוגדר עד שתוסיף אזור חדש.`);
+    if (!confirm(msg)) return;
+  }
+
   await flushPreviousUndoIfPending();
-  const snap = cloneStateSnapshot('נמחק אזור');
-  const removed = regionsList[idx];
-  regionsList.splice(idx, 1);
-  const fallback = regionsList[0];
-  gardensList = gardensList.map(g => g.region === removed ? { ...g, region: fallback } : g);
-  areaManagersList = areaManagersList.map(m => m.region === removed ? { ...m, region: fallback } : m);
+  const snap = cloneStateSnapshot(`הוסר אזור: ${removed}`);
+  regionsList = regionsList.filter(r => r !== removed);
+  gardensList = gardensList.map(g => g.region === removed ? { ...g, region: fallbackGardenRegion } : g);
+  areaManagersList = areaManagersList.map(m => m.region === removed ? { ...m, region: fallbackMgrRegion } : m);
+  if (homeRegion === removed) {
+    homeRegion = '';
+    homeRegionOnly = false;
+    saveHomeRegionState();
+  }
   renderDirectoryLists();
-  await persistDirectoryState(snap, `נמחק אזור: ${removed}`);
+  await persistDirectoryState(snap, `הוסר אזור: ${removed}`);
 }
 
 async function addAreaManager() {
@@ -8043,9 +8081,10 @@ function openAddressModal(gardenId, fallbackKindergarten = '', fallbackTown = ''
   draftGardenLng = g.lng;
 
   const regions = getAllRegions();
+  const regChoices = regions.length ? regions : [getDefaultRegionName()];
   const regSel = document.getElementById('amRegionSelect');
-  regSel.innerHTML = regions.map(r => `<option value="${escapeAttr(r)}">${escapeHtml(r)}</option>`).join('');
-  regSel.value = g.region || regions[0];
+  regSel.innerHTML = regChoices.map(r => `<option value="${escapeAttr(r)}">${escapeHtml(r)}</option>`).join('');
+  regSel.value = (g.region && regChoices.includes(g.region)) ? g.region : regChoices[0];
 
   document.getElementById('amGardenName').textContent = gardenNameWithAddressText(g);
   document.getElementById('amNameInput').value = stripTownSuffix(g.name, g.town) || g.name || '';
@@ -8635,14 +8674,13 @@ function updateArchiveMenuUi() {
   if (!lbl || !badge) return;
   const closedInMemory = tickets.filter(t => t.status === 'טופלה').length;
   const totalClosed = Math.max(archiveClosedCount, closedInMemory);
+  lbl.textContent = isEnUi() ? 'Archive' : 'ארכיון';
   if (archiveLoaded) {
-    lbl.textContent = `ארכיון ${moLbl('tasks', 'משימות')} שהושלמו (טעון)`;
-    badge.textContent = `${totalClosed} סגורות`;
-    badge.className = 'bg-emerald-100 text-emerald-800 text-[11px] px-2 py-0.5 rounded-full';
+    badge.textContent = `${totalClosed} ✓`;
+    badge.className = 'shrink-0 bg-emerald-100 text-emerald-800 text-[10px] px-1.5 py-0.5 rounded-full';
   } else {
-    lbl.textContent = `טען ארכיון ${moLbl('tasks', 'משימות')} שהושלמו`;
-    badge.textContent = totalClosed > 0 ? `${totalClosed} בענן` : 'טען';
-    badge.className = 'bg-slate-200 text-slate-700 text-[11px] px-2 py-0.5 rounded-full';
+    badge.textContent = totalClosed > 0 ? String(totalClosed) : (isEnUi() ? 'Load' : 'טען');
+    badge.className = 'shrink-0 bg-slate-200 text-slate-700 text-[10px] px-1.5 py-0.5 rounded-full';
   }
 }
 
@@ -10481,21 +10519,21 @@ function updateUpcomingScheduleMenuUi() {
   if (!badge) return;
 
   if (editMode === 'teacher') {
-    if (lbl) lbl.textContent = 'לו״ז לימים הקרובים';
-    badge.textContent = scheduleEditUnlocked ? '🔓 עריכה' : '🔒 עריכה';
+    if (lbl) lbl.textContent = isEnUi() ? 'Schedule' : 'לו״ז קרוב';
+    badge.textContent = scheduleEditUnlocked ? '🔓' : '🔒';
     badge.className = scheduleEditUnlocked
-      ? 'bg-emerald-600 text-white text-[11px] px-2 py-0.5 rounded-full'
-      : 'bg-amber-500 text-slate-950 text-[11px] px-2 py-0.5 rounded-full';
+      ? 'shrink-0 bg-emerald-600 text-white text-[10px] px-1.5 py-0.5 rounded-full'
+      : 'shrink-0 bg-amber-500 text-slate-950 text-[10px] px-1.5 py-0.5 rounded-full';
     return;
   }
 
   const ctx = getRelevantUpcomingScheduleContext(false);
   const activeItems = ctx.items.filter(it => !it.done).length;
-  if (lbl) lbl.textContent = 'לו״ז לימים הקרובים';
+  if (lbl) lbl.textContent = isEnUi() ? 'Schedule' : 'לו״ז קרוב';
   badge.textContent = String(activeItems);
   badge.className = activeItems > 0
-    ? 'bg-indigo-700 text-white text-[11px] px-2 py-0.5 rounded-full'
-    : 'bg-slate-200 text-slate-700 text-[11px] px-2 py-0.5 rounded-full';
+    ? 'shrink-0 bg-indigo-700 text-white text-[10px] px-1.5 py-0.5 rounded-full'
+    : 'shrink-0 bg-slate-200 text-slate-700 text-[10px] px-1.5 py-0.5 rounded-full';
 }
 
 // ==================== SCHEDULE PIN MODAL (6626) ====================

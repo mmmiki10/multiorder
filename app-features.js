@@ -57,7 +57,7 @@ if (typeof window.copyAppLinkFromMenu !== 'function') {
     const markCopied = () => {
       if (!btn) return;
       btn.textContent = '✅ הועתק!';
-      setTimeout(() => { btn.textContent = '📋 העתק'; }, 2200);
+      setTimeout(() => { btn.textContent = isEnUi() ? '📋 Copy Link' : '📋 העתק קישור'; }, 2200);
     };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(appUrl).then(markCopied).catch(() => {});
@@ -7796,11 +7796,11 @@ function updateInstallAppUi() {
 
   btn.classList.remove('hidden');
   if (deferredInstallPrompt) {
-    btn.className = 'w-full bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-xl px-3.5 py-3 flex items-center justify-center gap-2 text-xs font-extrabold shadow-sm transition';
-    if (lbl) lbl.textContent = 'התקן אפליקציה עכשיו (לחיצה אחת)';
+    btn.className = 'w-full bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-xl px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-extrabold shadow-xs transition';
+    if (lbl) lbl.textContent = isEnUi() ? 'Install App Now' : 'התקן אפליקציה עכשיו';
   } else {
-    btn.className = 'w-full bg-slate-900 hover:bg-slate-800 text-white rounded-xl px-3.5 py-3 flex items-center justify-center gap-2 text-xs font-extrabold shadow-sm transition';
-    if (lbl) lbl.textContent = 'התקן אפליקציה בטלפון';
+    btn.className = 'w-full bg-slate-900 hover:bg-slate-800 text-white rounded-xl px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-extrabold shadow-xs transition';
+    if (lbl) lbl.textContent = isEnUi() ? 'Install App' : 'התקן אפליקציה';
   }
 }
 

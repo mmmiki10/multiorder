@@ -339,7 +339,7 @@ window.I18n = (function () {
     '(דורש אישור + 5 שניות לביטול)': '(requires confirmation + 5s undo)',
     '🗑️ נקה הכל': '🗑️ Clear All',
     '🗺️ אזורים בארץ': '🗺️ Service Regions',
-    'הוסף אזורי פעילות בארץ (לדוגמה: צפון, מרכז, שרון, צפון, דרום, ירושלים).': 'Add your operating territories (e.g. Manhattan, Brooklyn, Queens, Bronx, NJ).',
+    'הוסף אזורי פעילות בארץ (לדוגמה: צפון, מרכז, שרון, שפלה, דרום, ירושלים).': 'Add your operating territories (e.g. Manhattan, Brooklyn, Queens, Bronx, NJ).',
     '+ הוסף אזור': '+ Add Region',
     ', התראות וצוותים': ', Alerts & Crews',
     'הגדר לכל': 'Assign each',
@@ -486,6 +486,34 @@ window.I18n = (function () {
 
     // App Menu Modal
     'תפריט וכלים': 'Menu & Tools',
+    '🔄 תפקיד': '🔄 Role',
+    '🔒 נעל': '🔒 Lock',
+    '🔔 התראות למנהל': '🔔 Manager Alerts',
+    '🏠 אזור בית': '🏠 Home Region',
+    'המוצמדים שלי': 'My Pinned',
+    '🏢 מחלקות בארגון': '🏢 Departments',
+    '+ ניהול': '+ Manage',
+    'כלי עבודה': 'Field Tools',
+    'לו״ז קרוב': 'Schedule',
+    'סריקת רשימה': 'Import List',
+    'סריקת דוח': 'Scan Report',
+    'קליטת רשימה': 'Import List',
+    'מרכז וואטסאפ': 'WhatsApp Hub',
+    'ארכיון': 'Archive',
+    'ניהול עסק': 'Admin & Business',
+    'מנוי וחבילות': 'Plans & Billing',
+    'מיתוג וצוות': 'Brand & Team',
+    'גיבוי ושחזור': 'Backup',
+    'קודי גישה': 'Access PINs',
+    'מצב ענן': 'Cloud Status',
+    'חשבון ענן': 'Cloud Account',
+    'שתף אפליקציה': 'Share App',
+    '📋 העתק קישור': '📋 Copy Link',
+    'התקן אפליקציה': 'Install App',
+    'התקן אפליקציה עכשיו': 'Install Now',
+    'ניהול מלא': 'Full Admin',
+    'פתיחה ומעקב': 'Submit & Track',
+    'תפעול שטח': 'Field Crew',
     'מצב גישה פעיל': 'Active Role',
     '🔄 החלף תפקיד': '🔄 Switch Role',
     '🔒 התנתק': '🔒 Sign Out',
@@ -1193,11 +1221,12 @@ window.I18n = (function () {
           if (enMode) {
             const cur = node.nodeValue || '';
             if (/[\u0590-\u05FF◀]/.test(cur)) {
-              if (node.__moHeOrig === undefined || /[\u0590-\u05FF]/.test(cur)) {
+              if (node.__moHeOrig === undefined || cur !== node.__moLastTranslated) {
                 node.__moHeOrig = cur;
               }
               const translated = tr(cur);
               if (translated !== cur) {
+                node.__moLastTranslated = translated;
                 node.nodeValue = translated;
               }
             }

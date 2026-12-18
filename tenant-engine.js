@@ -2279,7 +2279,7 @@ window.TenantEngine = (function () {
     const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
     setText('rsModalTitle', sc.title);
     setText('rsModalSubtitle', sc.subtitle);
-    setText('menuScannerLabel', sc.menuLabel || sc.title);
+    setText('menuScannerLabel', getLang() === 'en' ? 'Scan / Import' : (sc.enableSanitationFilter ? 'סריקת דוח' : 'קליטת רשימה'));
     const ta = document.getElementById('rsRawTextarea');
     if (ta && sc.placeholder) ta.placeholder = sc.placeholder;
 
