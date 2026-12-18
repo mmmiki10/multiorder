@@ -1,4 +1,4 @@
-// MultiOrder Subscription, Trial, Quota Lock, Enterprise Departments & Cross-Device Owner Auth Engine v1.1 (Launch Promo 50% OFF)
+// MultiOrder Subscription, Trial, Quota Lock, Enterprise Departments & Cross-Device Owner Auth Engine v1.2 (Launch Promo 50% OFF)
 window.BillingEngine = (function () {
   // מתג מבצע השקה — לביטול המבצע וחזרה למחירים הרגילים בעתיד, פשוט שנה ל-false
   const LAUNCH_PROMO = {
@@ -828,7 +828,7 @@ window.BillingEngine = (function () {
       return;
     }
 
-    // 3. Direct Activation / WhatsApp Sales fallback until automated checkout links are plugged in
+    // 3. Direct Activation / WhatsApp / Email fallback
     const pr = getPlanPricing(plan, billingCycleUi, en);
     const promoTag = pr.isPromo
       ? (en ? ' - Launch Offer 50% OFF' : ' - מחיר השקה 50% הנחה')
@@ -849,15 +849,29 @@ window.BillingEngine = (function () {
       return;
     }
 
-    // Focus activation code input with helpful guidance
+    if (cfg.SUPPORT_EMAIL) {
+      const subj = en ? `MultiOrder Subscription - ${plan.name_en}` : `בקשת הפעלת מנוי MultiOrder - ${plan.name_he}`;
+      const body = en
+        ? `Plan: ${plan.name_en} (${priceStr})\nWorkspace: ${org ? org.company_name : ''}\nInvite Code: ${org ? org.invite_code : ''}`
+        : `חבילה: ${plan.name_he} (${priceStr})\nשם העסק: ${org ? org.company_name : ''}\nקוד חברה: ${org ? org.invite_code : ''}`;
+      window.open(`mailto:${encodeURIComponent(cfg.SUPPORT_EMAIL)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`, '_blank');
+      return;
+    }
+
+    // Focus activation code input with clean user-facing guidance
     const codeInp = document.getElementById('billingActivationCodeInput');
+    const codeMsg = document.getElementById('billingActivationCodeMsg');
+    if (codeMsg) {
+      codeMsg.textContent = en
+        ? `✨ Selected ${plan.name_en} (${priceStr}). Enter your license activation code above to activate immediately.`
+        : `✨ נבחרה חבילת ${plan.name_he} (${priceStr}). הזן קוד הפעלה בתיבה למעלה להפעלה מיידית.`;
+      codeMsg.className = 'text-xs font-extrabold text-teal-800 mt-1.5';
+      codeMsg.classList.remove('hidden');
+    }
     if (codeInp) {
       codeInp.scrollIntoView({ behavior: 'smooth', block: 'center' });
       codeInp.focus();
     }
-    alert(en
-      ? `Selected: ${plan.name_en} (${priceStr}).\nOnline checkout link is not set yet in app-config.js — enter an activation code below to activate immediately.`
-      : `נבחרה חבילת ${plan.name_he} (${priceStr}).\nקישור הסליקה האוטומטי עדיין לא הוזן ב-app-config.js — ניתן להזין קוד הפעלה למטה להפעלה מיידית.`);
   }
 
   async function submitActivationCode(e) {
@@ -1023,7 +1037,7 @@ window.BillingEngine = (function () {
         : 'px-3 py-1.5 rounded-lg text-slate-600 hover:bg-white text-xs font-extrabold transition';
     }
 
-    // 3 Plan Cards (+ Launch Promo Banner when active)
+    // 3 Plan Cards
     const cardsEl = document.getElementById('billingPlanCardsGrid');
     if (cardsEl) {
       const tiers = [
@@ -1400,13 +1414,14 @@ window.BillingEngine = (function () {
     document.getElementById('menuScannerBtn')?.classList.toggle('hidden', !allowScanner);
     document.getElementById('menuBrandingBtn')?.classList.toggle('hidden', !allowBranding);
 
-    const dirMenuLbl = document.getElementById('menuDirectoryBtnLabel');
-    if (dirMenuLbl) {
-      const sitesLbl = (window.TenantEngine && window.TenantEngine.label) ? window.TenantEngine.label('sites', en ? 'Sites' : 'יעדים') : (en ? 'Sites' : 'יעדים');
-      dirMenuLbl.textContent = solo
-        ? (en ? `Manage ${sitesLbl}` : `ניהול ${sitesLbl}`)
-        : (en ? `Regions, Crew & ${sitesLbl}` : `ניהול אזורים, צוות ו${sitesLbl}`);
-    }
+    const sitesLblForDir = (window.TenantEngine && window.TenantEngine.label) ? window.TenantEngine.label('sites', en ? 'Sites' : 'יעדים') : (en ? 'Sites' : 'יעדים');
+    const dirLabelText = solo
+      ? (en ? `Manage ${sitesLblForDir}` : `ניהול ${sitesLblForDir}`)
+      : (en ? `Regions, Crew & ${sitesLblForDir}` : `ניהול אזורים, צוות ו${sitesLblForDir}`);
+    ['menuDirectoryBtnLabel', 'leadDirectoryBtnLabel'].forEach((btnId) => {
+      const el = document.getElementById(btnId);
+      if (el) el.textContent = dirLabelText;
+    });
 
     // 8. Directory Modal: hide Regions/Managers/Staff tabs on Starter
     document.getElementById('dirTabsGrid')?.classList.toggle('hidden', solo);

@@ -1339,7 +1339,7 @@ function renderReportScannerResults() {
             </div>
             <div class="text-[10px] flex items-center justify-between gap-2 flex-wrap">
               <span class="text-slate-400">🗺️ אזור ${escapeHtml(it.region)} • 👷 שיוך אוטומטי: ${escapeHtml(it.assignedTo)}</span>
-              ${missingGarden ? '<span class="font-extrabold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full">⚠️ לא זוהה מוסד — יש לבחור ידנית</span>' : ''}
+              ${missingGarden ? `<span class="font-extrabold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full">⚠️ לא זוהה ${escapeHtml(moLbl('siteShort', 'יעד'))} — יש לבחור ידנית</span>` : ''}
             </div>
           </div>
         </div>
@@ -1374,7 +1374,7 @@ async function importScannedMaintenanceItems() {
   const toImport = scannedReportItems.filter(it => it.isMaintenance && it.selected);
   if (!toImport.length) return;
   if (toImport.some(it => !it.gardenId)) {
-    alert('יש קריאות מסומנות שלא נבחר להן מוסד. נא לבחור מוסד לכל קריאה לפני האישור.');
+    alert(`יש פריטים מסומנים שלא נבחר להם ${moLbl('siteShort', 'יעד')}. נא לבחור ${moLbl('siteShort', 'יעד')} לכל פריט לפני האישור.`);
     return;
   }
   if (!rsReviewConfirmed) {
@@ -2287,7 +2287,7 @@ function renderTeacherView() {
     if (myInstBar) {
       const labelTxt = pinnedGardens.length === 1
         ? gardenDisplayTitle(pinnedGardens[0])
-        : `${pinnedGardens.length} מוסדות מוצמדים`;
+        : `${pinnedGardens.length} ${moLbl('sites', 'אתרים')} מוצמדים`;
       myInstBar.innerHTML = `
         <div class="bg-amber-50/90 border border-amber-300 rounded-2xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-1.5 font-extrabold text-amber-950 min-w-0">
@@ -2704,7 +2704,7 @@ function syncCompletionCardControlsUi(resetSummaryText = false) {
 
   if (summaryInp) {
     if (isMulti) {
-      summaryInp.placeholder = 'הערה כללית לסבב (אופציונלי — למשל: בוצע סבב תחזוקה מרוכז במוסד)';
+      summaryInp.placeholder = isEnUi() ? 'Overall summary note (optional)...' : 'הערה כללית לסיכום (אופציונלי)...';
       if (resetSummaryText) {
         summaryInp.value = '';
       }
@@ -2772,8 +2772,8 @@ function resolveCompletionCardSharedInstitution(ticketArray) {
   return {
     isSingleInstitution: isSingle,
     singleGarden: isSingle ? firstCtx.garden : null,
-    label: isSingle ? (firstCtx.displayName || ticketArray[0].kindergarten || getBrandCompanyName()) : `ריכוז עבודות (${keySet.size} מוסדות)`,
-    addrLine: isSingle ? `${formatGardenAddressInline(firstCtx.garden, firstCtx.town, firstCtx.address)}${firstCtx.region ? '  •  אזור ' + firstCtx.region : ''}` : `${getBrandCompanyName()} • ${ticketArray.length} קריאות נבחרות`,
+    label: isSingle ? (firstCtx.displayName || ticketArray[0].kindergarten || getBrandCompanyName()) : (isEnUi() ? `Summary (${keySet.size} ${moLbl('sites', 'sites')})` : `סיכום מרוכז (${keySet.size} ${moLbl('sites', 'אתרים')})`),
+    addrLine: isSingle ? `${formatGardenAddressInline(firstCtx.garden, firstCtx.town, firstCtx.address)}${firstCtx.region ? (isEnUi() ? '  •  ' + firstCtx.region : '  •  אזור ' + firstCtx.region) : ''}` : `${getBrandCompanyName()} • ${ticketArray.length} ${moLbl('tasks', isEnUi() ? 'tasks' : 'משימות')}`,
     region: isSingle ? (firstCtx.region || '') : '',
     uniqueCount: keySet.size
   };
@@ -3296,8 +3296,9 @@ async function renderSingleTicketCompletionCard(t, seq, canvas, loadingEl, previ
     if (isStackedMultiPhoto) {
       const bBoxH = calcGroupBoxH(beforeImgs.length);
       const aBoxH = calcGroupBoxH(afterImgs.length);
-      const bLbl = beforeImgs.length > 1 ? `${moPhotoLbl('before')} (${beforeImgs.length} תמונות)` : moPhotoLbl('before');
-      const aLbl = afterImgs.length > 1 ? `${moPhotoLbl('after')} ✓ (${afterImgs.length} תמונות)` : `${moPhotoLbl('after')} ✓`;
+      const photoWord = en ? 'photos' : 'תמונות';
+      const bLbl = beforeImgs.length > 1 ? `${moPhotoLbl('before')} (${beforeImgs.length} ${photoWord})` : moPhotoLbl('before');
+      const aLbl = afterImgs.length > 1 ? `${moPhotoLbl('after')} ✓ (${afterImgs.length} ${photoWord})` : `${moPhotoLbl('after')} ✓`;
       drawPhotoGroupCard(beforeImgs, y, bBoxH, false, bLbl);
       drawPhotoGroupCard(afterImgs, y + bBoxH + 20, aBoxH, true, aLbl);
     } else if (hasBefore && hasAfter) {
@@ -3337,9 +3338,10 @@ async function renderSingleTicketCompletionCard(t, seq, canvas, loadingEl, previ
     } else {
       const onlyImgs = hasAfter ? afterImgs : beforeImgs;
       const isAfterOnly = hasAfter;
+      const photoWordOnly = en ? 'photos' : 'תמונות';
       const titleLbl = isAfterOnly
-        ? (onlyImgs.length > 1 ? `${moPhotoLbl('afterOnly')} (${onlyImgs.length} תמונות)` : moPhotoLbl('afterOnly'))
-        : (onlyImgs.length > 1 ? `${moPhotoLbl('beforeOnly')} (${onlyImgs.length} תמונות)` : moPhotoLbl('beforeOnly'));
+        ? (onlyImgs.length > 1 ? `${moPhotoLbl('afterOnly')} (${onlyImgs.length} ${photoWordOnly})` : moPhotoLbl('afterOnly'))
+        : (onlyImgs.length > 1 ? `${moPhotoLbl('beforeOnly')} (${onlyImgs.length} ${photoWordOnly})` : moPhotoLbl('beforeOnly'));
       drawPhotoGroupCard(onlyImgs, y, photoBlockH, isAfterOnly, titleLbl);
     }
     y += photoBlockH + 26;
@@ -3444,7 +3446,7 @@ async function renderMultiTicketCompletionCard(ticketList, seq, canvas, loadingE
   const INNER_W = W - PAD * 2;
 
   const measureCtx = canvas.getContext('2d');
-  measureCtx.direction = 'rtl';
+  measureCtx.direction = en ? 'ltr' : 'rtl';
 
   const count = ticketList.length;
   const doneCount = ticketList.filter(t => t.status === 'טופלה').length;
@@ -3460,35 +3462,35 @@ async function renderMultiTicketCompletionCard(ticketList, seq, canvas, loadingE
     const hasPhoto = bImgs.length > 0 || aImgs.length > 0;
     const isTwoPhotoRows = bImgs.length > 0 && aImgs.length > 0 && (bImgs.length > 1 || aImgs.length > 1);
 
-    measureCtx.font = '800 20px Heebo, Arial, sans-serif';
+    measureCtx.font = `800 20px ${FONT}`;
     const stPillW = measureCtx.measureText(stVis.text).width + 30;
 
-    // Available width for title between right number circle and left status pill
+    // Available width for title between number circle and status pill
     const titleMaxW = INNER_W - 110 - stPillW - 26;
-    measureCtx.font = '800 28px Heebo, Arial, sans-serif';
-    const titleLines = wrapCanvasTextLines(measureCtx, t.title || 'קריאת תחזוקה', titleMaxW, 2);
+    measureCtx.font = `800 28px ${FONT}`;
+    const titleLines = wrapCanvasTextLines(measureCtx, t.title || moLbl('task', en ? 'Task' : 'משימה'), titleMaxW, 2);
 
     const noteText = (t.notes || '').trim();
-    measureCtx.font = '600 22px Heebo, Arial, sans-serif';
-    const noteLines = noteText ? wrapCanvasTextLines(measureCtx, `סיכום: ${noteText}`, INNER_W - 70, 2) : [];
+    measureCtx.font = `600 22px ${FONT}`;
+    const noteLines = noteText ? wrapCanvasTextLines(measureCtx, `${en ? 'Summary:' : 'סיכום:'} ${noteText}`, INNER_W - 70, 2) : [];
 
     const cleanMats = (includeMats && Array.isArray(t.materials))
       ? t.materials.map(m => String(m || '').replace(/^חסר:\s*/, '').trim()).filter(Boolean)
       : [];
-    measureCtx.font = '700 20px Heebo, Arial, sans-serif';
-    const matLines = cleanMats.length ? wrapCanvasTextLines(measureCtx, `חומרים: ${cleanMats.join(' • ')}`, INNER_W - 70, 2) : [];
+    measureCtx.font = `700 20px ${FONT}`;
+    const matLines = cleanMats.length ? wrapCanvasTextLines(measureCtx, `${moLbl('items', en ? 'Supplies' : 'פריטים')}: ${cleanMats.join(' • ')}`, INNER_W - 70, 2) : [];
 
-    let h = 24 + (titleLines.length * 36) + 32; // top pad + title + meta row
+    let h = 24 + (titleLines.length * 36) + 32;
     if (!instInfo.isSingleInstitution) h += 28;
     if (noteLines.length) h += 10 + (noteLines.length * 30);
     if (matLines.length) h += 8 + (matLines.length * 28);
     if (hasPhoto) h += 14 + (isTwoPhotoRows ? (rowPhotoH * 2 + 12) : rowPhotoH);
-    h += 18; // bottom pad
+    h += 18;
 
     return { t, ctx, stVis, stPillW, titleLines, noteLines, matLines, bImgs, aImgs, hasPhoto, isTwoPhotoRows, h };
   });
 
-  measureCtx.font = '600 26px Heebo, Arial, sans-serif';
+  measureCtx.font = `600 26px ${FONT}`;
   const summaryLines = customSummary ? wrapCanvasTextLines(measureCtx, customSummary, INNER_W - 72, 4) : [];
 
   const headerH = 210;
@@ -3527,9 +3529,9 @@ async function renderMultiTicketCompletionCard(ticketList, seq, canvas, loadingE
   c.fillStyle = '#f59e0b';
   c.fillRect(0, headerH - 6, W, 6);
 
-  // Logo White Badge (Top Right)
+  // Logo White Badge
   const logoBoxSize = 118;
-  const logoX = W - PAD - logoBoxSize;
+  const logoX = en ? PAD : (W - PAD - logoBoxSize);
   const logoY = 44;
   c.fillStyle = '#ffffff';
   drawRoundedRectPath(c, logoX, logoY, logoBoxSize, logoBoxSize, 26);
@@ -3542,40 +3544,52 @@ async function renderMultiTicketCompletionCard(ticketList, seq, canvas, loadingE
     c.restore();
   }
 
-  const todayLabel = new Date().toLocaleDateString('he-IL');
-  const textRightX = logoX - 26;
-  c.textAlign = 'right';
+  const todayLabel = new Date().toLocaleDateString(en ? 'en-US' : 'he-IL');
+  const headerTextX = en ? (logoX + logoBoxSize + 26) : (logoX - 26);
+  const profDisplayName = moProfile().display_name || (en ? 'Field Operations' : 'תפעול ושטח');
+  c.textAlign = edgeAlign;
   c.fillStyle = '#fde68a';
-  c.font = '800 23px Heebo, Arial, sans-serif';
-  c.fillText(`${getBrandCompanyName()} • ${window.TenantEngine ? window.TenantEngine.getActiveTemplate().name_he : 'תפעול ושטח'}`, textRightX, 48);
+  c.font = `800 23px ${FONT}`;
+  c.fillText(`${getBrandCompanyName()} • ${profDisplayName}`, headerTextX, 48);
 
   c.fillStyle = '#ffffff';
-  c.font = '800 42px Heebo, Arial, sans-serif';
+  c.font = `800 42px ${FONT}`;
   const multiCardCfg = (window.TenantEngine && window.TenantEngine.getCardConfig) ? window.TenantEngine.getCardConfig() : {};
-  c.fillText(allDone ? (multiCardCfg.multiDoneTitle || 'סיכום ביצוע') : (multiCardCfg.multiActiveTitle || 'דוח סטטוס'), textRightX, 86);
+  c.fillText(
+    allDone
+      ? (multiCardCfg.multiDoneTitle || (en ? 'Completed Summary' : 'סיכום ביצוע'))
+      : (multiCardCfg.multiActiveTitle || (en ? 'Status Report' : 'דוח סטטוס')),
+    headerTextX,
+    86
+  );
 
   const breakdownParts = [];
   if (doneCount > 0) breakdownParts.push(`${doneCount} ${moStatusLbl('טופלה')}`);
   const activeCount = count - doneCount;
-  if (activeCount > 0) breakdownParts.push(`${activeCount} פעילות`);
+  if (activeCount > 0) breakdownParts.push(`${activeCount} ${en ? 'active' : 'פעילות'}`);
   c.fillStyle = 'rgba(255,255,255,0.9)';
-  c.font = '600 22px Heebo, Arial, sans-serif';
-  c.fillText(`סה״כ ${count} ${moLbl('tasks', 'משימות')} (${breakdownParts.join(' • ')})   •   ${todayLabel}`, textRightX, 146);
+  c.font = `600 22px ${FONT}`;
+  c.fillText(
+    `${en ? 'Total' : 'סה״כ'} ${count} ${moLbl('tasks', en ? 'tasks' : 'משימות')} (${breakdownParts.join(' • ')})   •   ${todayLabel}`,
+    headerTextX,
+    146
+  );
 
-  // Top-Left Count Status Pill
-  const topPillText = allDone ? `✓ ${count} ${moStatusLbl('טופלה')}` : `${count} ${moLbl('tasks', 'משימות')}`;
-  c.font = '800 23px Heebo, Arial, sans-serif';
+  // Top Count Status Pill
+  const topPillText = allDone ? `✓ ${count} ${moStatusLbl('טופלה')}` : `${count} ${moLbl('tasks', en ? 'tasks' : 'משימות')}`;
+  c.font = `800 23px ${FONT}`;
   const topPillW = c.measureText(topPillText).width + 42;
+  const topPillX = en ? (W - PAD - topPillW) : PAD;
   c.fillStyle = allDone ? '#10b981' : '#f59e0b';
-  drawRoundedRectPath(c, PAD, 76, topPillW, 48, 24);
+  drawRoundedRectPath(c, topPillX, 76, topPillW, 48, 24);
   c.fill();
   c.fillStyle = allDone ? '#ffffff' : '#0f172a';
   c.textAlign = 'center';
-  c.fillText(topPillText, PAD + topPillW / 2, 87);
+  c.fillText(topPillText, topPillX + topPillW / 2, 87);
 
   let y = headerH + 30;
 
-  // Shared Institution Card
+  // Shared Site Card
   c.fillStyle = '#ffffff';
   drawRoundedRectPath(c, PAD, y, INNER_W, instCardH, 24);
   c.fill();
@@ -3583,22 +3597,26 @@ async function renderMultiTicketCompletionCard(ticketList, seq, canvas, loadingE
   c.lineWidth = 2;
   c.stroke();
 
-  c.fillStyle = '#0f766e';
-  drawRoundedRectPath(c, W - PAD - 12, y + 18, 12, instCardH - 36, 6);
+  c.fillStyle = _bc;
+  drawRoundedRectPath(c, accentX(12), y + 18, 12, instCardH - 36, 6);
   c.fill();
 
-  c.textAlign = 'right';
-  c.fillStyle = '#0f766e';
-  c.font = '800 21px Heebo, Arial, sans-serif';
-  c.fillText(instInfo.isSingleInstitution ? (multiCardCfg.siteHeader || moLbl('site', 'יעד')) : 'סיכום מרוכז', W - PAD - 32, y + 20);
+  c.textAlign = edgeAlign;
+  c.fillStyle = _bc;
+  c.font = `800 21px ${FONT}`;
+  c.fillText(
+    instInfo.isSingleInstitution ? (multiCardCfg.siteHeader || moLbl('site', en ? 'Location' : 'יעד')) : (en ? 'Multi-Site Summary' : 'סיכום מרוכז'),
+    textX(32),
+    y + 20
+  );
 
   c.fillStyle = '#0f172a';
-  c.font = '800 35px Heebo, Arial, sans-serif';
-  c.fillText(instInfo.label, W - PAD - 32, y + 54);
+  c.font = `800 35px ${FONT}`;
+  c.fillText(instInfo.label, textX(32), y + 54);
 
   c.fillStyle = '#475569';
-  c.font = '600 23px Heebo, Arial, sans-serif';
-  c.fillText(instInfo.addrLine, W - PAD - 32, y + 100);
+  c.font = `600 23px ${FONT}`;
+  c.fillText(instInfo.addrLine, textX(32), y + 100);
 
   y += instCardH + 24;
 
@@ -3606,7 +3624,6 @@ async function renderMultiTicketCompletionCard(ticketList, seq, canvas, loadingE
   rowSpecs.forEach((spec, idx) => {
     const { t, ctx, stVis, stPillW, titleLines, noteLines, matLines, bImgs, aImgs, hasPhoto, isTwoPhotoRows, h } = spec;
 
-    // Card Background
     c.fillStyle = '#ffffff';
     drawRoundedRectPath(c, PAD, y, INNER_W, h, 20);
     c.fill();
@@ -3614,25 +3631,25 @@ async function renderMultiTicketCompletionCard(ticketList, seq, canvas, loadingE
     c.lineWidth = 1.8;
     c.stroke();
 
-    // Right status accent stripe
+    // Accent stripe
     c.fillStyle = stVis.accent;
-    drawRoundedRectPath(c, W - PAD - 10, y + 14, 10, h - 28, 5);
+    drawRoundedRectPath(c, accentX(10), y + 14, 10, h - 28, 5);
     c.fill();
 
-    // Number Circle Badge (Right)
+    // Number Circle Badge
     const numSize = 44;
-    const numX = W - PAD - 24 - numSize;
+    const numX = en ? (PAD + 24) : (W - PAD - 24 - numSize);
     const numY = y + 20;
     c.fillStyle = stVis.accent;
     drawRoundedRectPath(c, numX, numY, numSize, numSize, 14);
     c.fill();
     c.fillStyle = '#ffffff';
-    c.font = '800 24px Heebo, Arial, sans-serif';
+    c.font = `800 24px ${FONT}`;
     c.textAlign = 'center';
     c.fillText(String(idx + 1), numX + numSize / 2, numY + 10);
 
-    // Status Pill (Left)
-    const pillX = PAD + 20;
+    // Status Pill
+    const pillX = en ? (W - PAD - 20 - stPillW) : (PAD + 20);
     const pillY = y + 20;
     c.fillStyle = stVis.bg;
     drawRoundedRectPath(c, pillX, pillY, stPillW, 36, 18);
@@ -3641,38 +3658,38 @@ async function renderMultiTicketCompletionCard(ticketList, seq, canvas, loadingE
     c.lineWidth = 1.5;
     c.stroke();
     c.fillStyle = stVis.fg;
-    c.font = '800 20px Heebo, Arial, sans-serif';
+    c.font = `800 20px ${FONT}`;
     c.textAlign = 'center';
     c.fillText(stVis.text, pillX + stPillW / 2, pillY + 7);
 
     // Title Lines
-    const textRight = numX - 18;
-    c.textAlign = 'right';
+    const titleStartX = en ? (numX + numSize + 18) : (numX - 18);
+    c.textAlign = edgeAlign;
     c.fillStyle = '#0f172a';
-    c.font = '800 28px Heebo, Arial, sans-serif';
+    c.font = `800 28px ${FONT}`;
     let curY = y + 22;
     titleLines.forEach(line => {
-      c.fillText(line, textRight, curY);
+      c.fillText(line, titleStartX, curY);
       curY += 36;
     });
 
     // Meta line (ID + Category + Closed/Opened date)
     const meta = getTicketMeta(t.id);
     const metaDate = (t.status === 'טופלה' && meta && meta.closed_at)
-      ? `נסגרה ${formatDateOnlyShortHe(meta.closed_at)}`
-      : (t.created_at ? `נפתחה ${formatDateOnlyShortHe(t.created_at)}` : '');
-    const metaParts = [t.id, t.category || 'כללי'];
+      ? `${en ? 'Closed' : 'הושלם'} ${formatDateOnlyShortHe(meta.closed_at)}`
+      : (t.created_at ? `${en ? 'Opened' : 'נפתח'} ${formatDateOnlyShortHe(t.created_at)}` : '');
+    const metaParts = [t.id, moCatLbl(t.category || 'כללי')];
     if (metaDate) metaParts.push(metaDate);
     c.fillStyle = '#64748b';
-    c.font = '700 19px Heebo, Arial, sans-serif';
-    c.fillText(metaParts.join('  •  '), textRight, curY + 2);
+    c.font = `700 19px ${FONT}`;
+    c.fillText(metaParts.join('  •  '), titleStartX, curY + 2);
     curY += 30;
 
-    // Institution tag if multi-institution card
+    // Site tag if multi-site card
     if (!instInfo.isSingleInstitution) {
-      c.fillStyle = '#0f766e';
-      c.font = '800 20px Heebo, Arial, sans-serif';
-      c.fillText(`מוסד: ${gardenNameWithAddressText(ctx.garden, t.kindergarten, ctx.town)}`, textRight, curY);
+      c.fillStyle = _bc;
+      c.font = `800 20px ${FONT}`;
+      c.fillText(`${moLbl('siteShort', en ? 'Site' : 'יעד')}: ${gardenNameWithAddressText(ctx.garden, t.kindergarten, ctx.town)}`, titleStartX, curY);
       curY += 28;
     }
 
@@ -3680,9 +3697,9 @@ async function renderMultiTicketCompletionCard(ticketList, seq, canvas, loadingE
     if (noteLines.length) {
       curY += 8;
       c.fillStyle = '#065f46';
-      c.font = '600 22px Heebo, Arial, sans-serif';
+      c.font = `600 22px ${FONT}`;
       noteLines.forEach(line => {
-        c.fillText(line, W - PAD - 30, curY);
+        c.fillText(line, textX(30), curY);
         curY += 30;
       });
     }
@@ -3691,14 +3708,14 @@ async function renderMultiTicketCompletionCard(ticketList, seq, canvas, loadingE
     if (matLines.length) {
       curY += 6;
       c.fillStyle = '#475569';
-      c.font = '700 20px Heebo, Arial, sans-serif';
+      c.font = `700 20px ${FONT}`;
       matLines.forEach(line => {
-        c.fillText(line, W - PAD - 30, curY);
+        c.fillText(line, textX(30), curY);
         curY += 28;
       });
     }
 
-    // Compact Before/After Photos Strip (Supports 1-3 Before & 1-3 After)
+    // Compact Before/After Photos Strip
     if (hasPhoto) {
       curY += 12;
       const stripX = PAD + 24;
@@ -3709,7 +3726,7 @@ async function renderMultiTicketCompletionCard(ticketList, seq, canvas, loadingE
         const gap = 12;
         const tileW = (stripW - gap * (n - 1)) / n;
         imgs.forEach((im, i) => {
-          const tileX = stripX + (n - 1 - i) * (tileW + gap);
+          const tileX = en ? (stripX + i * (tileW + gap)) : (stripX + (n - 1 - i) * (tileW + gap));
           drawImageCoverRounded(c, im, tileX, rowY, tileW, rowPhotoH, 14);
           c.strokeStyle = isAfter ? '#10b981' : '#cbd5e1';
           c.lineWidth = isAfter ? 2.5 : 2;
@@ -3719,7 +3736,7 @@ async function renderMultiTicketCompletionCard(ticketList, seq, canvas, loadingE
           const tagLbl = isAfter
             ? (n > 1 ? `${moPhotoLbl('afterShort')} ${i + 1}` : `${moPhotoLbl('after')} ✓`)
             : (n > 1 ? `${moPhotoLbl('beforeShort')} ${i + 1}` : moPhotoLbl('before'));
-          c.font = '800 17px Heebo, Arial, sans-serif';
+          c.font = `800 17px ${FONT}`;
           const tagW = c.measureText(tagLbl).width + 22;
           c.fillStyle = isAfter ? 'rgba(4, 120, 87, 0.9)' : 'rgba(15, 23, 42, 0.78)';
           drawRoundedRectPath(c, tileX + tileW - tagW - 10, rowY + 10, tagW, 28, 9);
@@ -3736,36 +3753,39 @@ async function renderMultiTicketCompletionCard(ticketList, seq, canvas, loadingE
       } else if (bImgs.length === 1 && aImgs.length === 1) {
         const gap = 16;
         const halfW = (stripW - gap) / 2;
-        const rightBoxX = stripX + halfW + gap;
-        const leftBoxX = stripX;
+        const beforeX = en ? stripX : (stripX + halfW + gap);
+        const afterX = en ? (stripX + halfW + gap) : stripX;
 
-        drawImageCoverRounded(c, bImgs[0], rightBoxX, curY, halfW, rowPhotoH, 14);
+        drawImageCoverRounded(c, bImgs[0], beforeX, curY, halfW, rowPhotoH, 14);
         c.strokeStyle = '#cbd5e1';
         c.lineWidth = 2;
-        drawRoundedRectPath(c, rightBoxX, curY, halfW, rowPhotoH, 14);
+        drawRoundedRectPath(c, beforeX, curY, halfW, rowPhotoH, 14);
         c.stroke();
 
+        c.font = `800 18px ${FONT}`;
+        const bTagText = moPhotoLbl('beforeShort');
+        const bTagW = c.measureText(bTagText).width + 26;
         c.fillStyle = 'rgba(15, 23, 42, 0.78)';
-        drawRoundedRectPath(c, rightBoxX + halfW - 86, curY + 10, 76, 30, 10);
+        drawRoundedRectPath(c, beforeX + halfW - bTagW - 10, curY + 10, bTagW, 30, 10);
         c.fill();
         c.fillStyle = '#ffffff';
-        c.font = '800 18px Heebo, Arial, sans-serif';
         c.textAlign = 'center';
-        c.fillText(moPhotoLbl('beforeShort'), rightBoxX + halfW - 48, curY + 15);
+        c.fillText(bTagText, beforeX + halfW - bTagW / 2 - 10, curY + 15);
 
-        drawImageCoverRounded(c, aImgs[0], leftBoxX, curY, halfW, rowPhotoH, 14);
+        drawImageCoverRounded(c, aImgs[0], afterX, curY, halfW, rowPhotoH, 14);
         c.strokeStyle = '#10b981';
         c.lineWidth = 2.5;
-        drawRoundedRectPath(c, leftBoxX, curY, halfW, rowPhotoH, 14);
+        drawRoundedRectPath(c, afterX, curY, halfW, rowPhotoH, 14);
         c.stroke();
 
+        const aTagText = moPhotoLbl('afterShort');
+        const aTagW = c.measureText(aTagText).width + 26;
         c.fillStyle = 'rgba(4, 120, 87, 0.9)';
-        drawRoundedRectPath(c, leftBoxX + halfW - 96, curY + 10, 86, 30, 10);
+        drawRoundedRectPath(c, afterX + halfW - aTagW - 10, curY + 10, aTagW, 30, 10);
         c.fill();
         c.fillStyle = '#ffffff';
-        c.font = '800 18px Heebo, Arial, sans-serif';
         c.textAlign = 'center';
-        c.fillText(moPhotoLbl('afterShort'), leftBoxX + halfW - 53, curY + 15);
+        c.fillText(aTagText, afterX + halfW - aTagW / 2 - 10, curY + 15);
       } else {
         const onlyImgs = aImgs.length ? aImgs : bImgs;
         drawStripRow(onlyImgs, curY, aImgs.length > 0);
@@ -3787,18 +3807,18 @@ async function renderMultiTicketCompletionCard(ticketList, seq, canvas, loadingE
     c.stroke();
 
     c.fillStyle = '#059669';
-    drawRoundedRectPath(c, W - PAD - 10, y + 16, 10, summaryCardH - 32, 5);
+    drawRoundedRectPath(c, accentX(10), y + 16, 10, summaryCardH - 32, 5);
     c.fill();
 
-    c.textAlign = 'right';
+    c.textAlign = edgeAlign;
     c.fillStyle = '#065f46';
-    c.font = '800 23px Heebo, Arial, sans-serif';
-    c.fillText('סיכום כללי:', W - PAD - 30, y + 20);
+    c.font = `800 23px ${FONT}`;
+    c.fillText(en ? 'Overall Summary:' : 'סיכום כללי:', textX(30), y + 20);
 
     c.fillStyle = '#0f172a';
-    c.font = '600 26px Heebo, Arial, sans-serif';
+    c.font = `600 26px ${FONT}`;
     summaryLines.forEach((line, idx) => {
-      c.fillText(line, W - PAD - 30, y + 54 + idx * 36);
+      c.fillText(line, textX(30), y + 54 + idx * 36);
     });
     y += summaryCardH + 24;
   }
@@ -3807,14 +3827,14 @@ async function renderMultiTicketCompletionCard(ticketList, seq, canvas, loadingE
   c.fillStyle = '#0f172a';
   c.fillRect(0, totalH - footerH, W, footerH);
   c.fillStyle = '#94a3b8';
-  c.font = '700 22px Heebo, Arial, sans-serif';
-  c.textAlign = 'right';
-  c.fillText(`${getBrandCompanyName()} • MultiOrder`, W - PAD, totalH - footerH + 30);
+  c.font = `700 22px ${FONT}`;
+  c.textAlign = edgeAlign;
+  c.fillText(`${getBrandCompanyName()} • MultiOrder`, en ? PAD : (W - PAD), totalH - footerH + 30);
 
   c.fillStyle = '#fde68a';
-  c.font = '800 22px Heebo, Arial, sans-serif';
-  c.textAlign = 'left';
-  c.fillText(`${count} ${moLbl('tasks', 'משימות')}  |  ${todayLabel}`, PAD, totalH - footerH + 30);
+  c.font = `800 22px ${FONT}`;
+  c.textAlign = oppAlign;
+  c.fillText(`${count} ${moLbl('tasks', en ? 'tasks' : 'משימות')}  |  ${todayLabel}`, en ? (W - PAD) : PAD, totalH - footerH + 30);
 
   revokeAll();
   exportCompletionCardCanvas(canvas, seq, loadingEl, previewImg);
@@ -3862,7 +3882,7 @@ function buildCompletionCardCaptionText() {
 
   const baseMulti = buildMultiTicketsWhatsAppMessage(activeCompletionCardTickets);
   if (customSummary) {
-    return `${baseMulti}\n📝 *סיכום כללי:* ${customSummary}`;
+    return `${baseMulti}\n📝 *${isEnUi() ? 'Summary' : 'סיכום כללי'}:* ${customSummary}`;
   }
   return baseMulti;
 }
@@ -5916,7 +5936,7 @@ async function geocodeMissingGardenAddresses() {
   );
   if (!targets.length) return;
 
-  if (!confirm(`לאתר קואורדינטות מדויקות ל-${targets.length} מוסדות לפי כתובות הרחוב שלהם ולשמור בענן?
+  if (!confirm(`לאתר קואורדינטות מדויקות ל-${targets.length} ${moLbl('sites', 'אתרים')} לפי כתובות הרחוב שלהם ולשמור בענן?
 (לוקח כ-${Math.ceil(targets.length * 1.15)} שניות — ניתן לעצור בכל רגע)`)) {
     return;
   }
@@ -5969,7 +5989,7 @@ async function geocodeMissingGardenAddresses() {
   adminMapGeocodeRunning = false;
   if (progBox) progBox.classList.add('hidden');
   if (updatedCount > 0) {
-    await persistDirectoryState(null, `עודכנו מיקומים מדויקים ל-${updatedCount} מוסדות`);
+    await persistDirectoryState(null, `עודכנו מיקומים מדויקים ל-${updatedCount} ${moLbl('sites', 'אתרים')}`);
     initOrUpdateAdminNationalMap(true);
   } else {
     initOrUpdateAdminNationalMap(false);
@@ -6326,8 +6346,11 @@ async function submitNewTicket(e) {
       lat: null,
       lng: null
     };
-    // Only add to master gardens directory if in Area Manager Mode
+    // Only add to master sites directory if in Manager Mode (and within plan quota)
     if (isManagerMode()) {
+      if (window.BillingEngine && !window.BillingEngine.canAddResource('sites', gardensList.length, 1)) {
+        return;
+      }
       gardensList.unshift(tempGarden);
       dirChanged = true;
     }
@@ -6985,7 +7008,7 @@ function onWmrRegionChange(shouldRender = true) {
   const list = (regVal === 'ALL' ? gardensList : gardensList.filter(g => g.region === regVal))
     .slice()
     .sort((a, b) => String(gardenDisplayTitle(a) || '').localeCompare(String(gardenDisplayTitle(b) || ''), 'he'));
-  gSel.innerHTML = `<option value="ALL">כל המוסדות (${list.length})</option>` +
+  gSel.innerHTML = `<option value="ALL">${escapeHtml(moLbl('allSites', 'כל האתרים'))} (${list.length})</option>` +
     list.map(g => `<option value="${escapeAttr(g.id)}">${escapeHtml(gardenNameWithAddressText(g))}</option>`).join('');
   if (shouldRender) renderMultiWhatsAppTicketsList();
 }
@@ -7241,7 +7264,7 @@ function buildMultiTicketsWhatsAppMessage(ticketArray) {
       inlineTags.push(`${getStatusIconForWa(status)} ${moStatusLbl(status)}`);
     }
     if (status !== 'טופלה' && t.priority === 'דחופה') {
-      inlineTags.push('🔴 דחופה');
+      inlineTags.push(en ? '🔴 Urgent' : '🔴 דחופה');
     }
     if (!singleAssignee && assignee) {
       inlineTags.push(`👷 ${assignee}`);
@@ -7610,7 +7633,7 @@ function openTicketPhotosLightbox(ticketId, startIndex = 0) {
   bmUpdates.forEach((u, uIdx) => {
     const uPhotos = parsePhotoList(u.photo);
     uPhotos.forEach((src, pIdx) => {
-      items.push({ src, label: uPhotos.length > 1 ? `עדכון ${uIdx + 1} (${pIdx + 1})` : `עדכון אחראית` });
+      items.push({ src, label: uPhotos.length > 1 ? `עדכון ${uIdx + 1} (${pIdx + 1})` : `עדכון ${moLbl('requester', 'לקוח')}` });
     });
   });
   if (!items.length) return;

@@ -1,11 +1,11 @@
-// MultiOrder Global Config v1.2 (Multi-Tenant + Subscriptions + TWA Ready)
+// MultiOrder Global Config v1.3 (Multi-Tenant + Subscriptions + Launch Promo + TWA Ready)
 window.MULTIORDER_CONFIG = {
   APP_NAME: 'MultiOrder',
   APP_TAGLINE_HE: 'סדר וארגון רב-תחומי לצוותי שטח',
   APP_TAGLINE_EN: 'All-in-One Multi-Field Operations',
-  APP_VERSION: '1.2.0',
+  APP_VERSION: '1.3.0',
 
-  // פרטי פרויקט Supabase (מופרד לחלוטין מעמותת פרח)
+  // פרטי פרויקט Supabase (ענן MultiOrder)
   SUPABASE_URL: 'https://tqjvsgqioaazdvuqgsem.supabase.co',
   SUPABASE_ANON_KEY: 'sb_publishable_nzWNkbTXC9VivPCfryRNjg_uhDOluAa',
 

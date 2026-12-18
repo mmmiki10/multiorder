@@ -1,5 +1,5 @@
 -- =====================================================================
--- MultiOrder Global • Multi-Tenant + Subscriptions + Owner Auth (v3.0)
+-- MultiOrder Global • Multi-Tenant + Subscriptions + Owner Auth (v3.1)
 -- בטוח להרצה חוזרת ב-SQL Editor של Supabase (שומר את כל הנתונים הקיימים!)
 -- =====================================================================
 
@@ -221,16 +221,22 @@ CREATE TRIGGER trg_mo_protect_org_billing
   BEFORE INSERT OR UPDATE ON public.organizations
   FOR EACH ROW EXECUTE FUNCTION public.mo_protect_org_billing_fields();
 
--- אכיפת מצב צפייה-בלבד בשרת על טבלת tickets כשהניסיון או המנוי פגו
+-- אכיפת מצב צפייה-בלבד בשרת על טבלאות tickets ו-app_config כשהניסיון או המנוי פגו
 CREATE OR REPLACE FUNCTION public.mo_enforce_ticket_subscription()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
+DECLARE
+  v_org_id text;
 BEGIN
   IF current_setting('role', true) IN ('anon', 'authenticated') THEN
-    IF NOT public.mo_org_can_write(NEW.organization_id) THEN
+    v_org_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.organization_id ELSE NEW.organization_id END;
+    IF NOT public.mo_org_can_write(v_org_id) THEN
       RAISE EXCEPTION 'MO_SUBSCRIPTION_EXPIRED' USING ERRCODE = 'P0001';
     END IF;
+  END IF;
+  IF TG_OP = 'DELETE' THEN
+    RETURN OLD;
   END IF;
   RETURN NEW;
 END;
@@ -238,7 +244,12 @@ $$;
 
 DROP TRIGGER IF EXISTS trg_mo_enforce_ticket_sub ON public.tickets;
 CREATE TRIGGER trg_mo_enforce_ticket_sub
-  BEFORE INSERT OR UPDATE ON public.tickets
+  BEFORE INSERT OR UPDATE OR DELETE ON public.tickets
+  FOR EACH ROW EXECUTE FUNCTION public.mo_enforce_ticket_subscription();
+
+DROP TRIGGER IF EXISTS trg_mo_enforce_app_config_sub ON public.app_config;
+CREATE TRIGGER trg_mo_enforce_app_config_sub
+  BEFORE INSERT OR UPDATE OR DELETE ON public.app_config
   FOR EACH ROW EXECUTE FUNCTION public.mo_enforce_ticket_subscription();
 
 -- שליפת כל הארגונים והמחלקות של בעל עסק מחובר (סנכרון מחשב + אנדרואיד)

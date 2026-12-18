@@ -652,6 +652,43 @@ window.I18n = (function () {
     'יופיע במסך הבית וברשימת האפליקציות.': 'will appear right on your home screen.',
     'הבנתי, סגור': 'Got It',
 
+    // Billing, Subscriptions & Owner Account Modals
+    '👑 מנוי, חבילות והפעלת רישיון': '👑 Subscription, Plans & License',
+    'אותו מנוי עובד אוטומטית גם במחשב וגם באפליקציה בנייד': 'One subscription syncs seamlessly across Desktop & Mobile',
+    'מצב המנוי הנוכחי:': 'Current Plan Status:',
+    'ניסיון חינם (חבילת עסקים)': 'Free Trial (Business)',
+    'חודשי': 'Monthly',
+    'שנתי (חודשיים חינם)': 'Yearly (2 Months Free)',
+    '🏢 מחלקות ותחומים בארגון (עד 3 תחומים תחת אותו מנוי Enterprise)': '🏢 Organization Departments (up to 3 industries on Enterprise)',
+    'נהל תחזוקה, ניקיון ושליחויות בנפרד עם מעבר בלחיצה אחת': 'Manage separate departments with 1-tap switching',
+    '+ פתח מחלקה': '+ Add Department',
+    '🔑 יש לך קוד הפעלה / רישיון?': '🔑 Have an Activation / License Code?',
+    'הפעל קוד': 'Activate',
+    'מנוי, חבילות, ניסיון וקוד הפעלה': 'Subscription, Plans, Trial & License Key',
+    'ניסיון': 'Trial',
+    '🏢 מחלקות ותחומים בארגון': '🏢 Organization Departments',
+    '+ ניהול מחלקות': '+ Manage',
+    '☁️ חשבון בעל עסק (מחשב + אפליקציה)': '☁️ Owner Account (PC & Mobile Sync)',
+    'התחבר עם אימייל וסיסמה כדי לפתוח את אותם עסקים ומנוי מכל מכשיר': 'Sign in with email & password to sync your workspaces across devices',
+    'מחובר לחשבון בעל העסק:': 'Signed in as Owner:',
+    'התנתק': 'Sign Out',
+    '🔗 שייך את העסק הפתוח כרגע לחשבון שלי': '🔗 Link Current Workspace to My Account',
+    '🏢 העסקים המסונכרנים שלי:': '🏢 My Synced Workspaces:',
+    'התחברות': 'Sign In',
+    'יצירת חשבון חדש': 'Create Account',
+    'אימייל:': 'Email:',
+    'סיסמה (מינימום 6 תווים):': 'Password (min. 6 characters):',
+    'התחבר וסנכרן את העסקים שלי': 'Sign In & Sync My Workspaces',
+    'יש לך כבר חשבון בעל עסק? התחבר לסנכרון מחשב + נייד': 'Already have an owner account? Sign in to sync PC & phone',
+    'התחבר': 'Sign In',
+    '☁️ כניסת בעל עסק (סנכרון מחשב ואפליקציה)': '☁️ Owner Sign In (Sync Desktop & Mobile)',
+    'קובץ גיבוי מקומי': 'Local Backup File',
+    'כל האתרים': 'All Sites',
+    'רק עם משימות': 'Active Jobs Only',
+    'לא נמצאה משימה פתוחה מתאימה': 'No Matching Open Job Found',
+    'האם לפתוח משימה חדשה ולנתב אליה את הפריט?': 'Create a new job and link this item?',
+    'לפריטים הבאים לא נמצאה משימה פתוחה מתאימה:': 'No matching open job found for these items:',
+
     // SQL Modal
     'סטטוס חיבור ל-Supabase': 'Supabase Cloud Sync Status',
     'בדיקת חיבור למסד הנתונים בענן': 'Check cloud database connection',
@@ -794,6 +831,7 @@ window.I18n = (function () {
     'הצמדה לפתיחה ישירה': 'Pin for instant access',
     'העבר ליעד אחר': 'Transfer to another destination',
     'ערוך פרטים וכתובת': 'Edit details & address',
+    'שם המחלקה החדשה (למשל: מחלקת ניקיון)...': 'New department name (e.g. Cleaning Division)...',
     'הזן קוד מנהל לעריכת הכותרת': 'Manager PIN required to edit title',
     'העתק קישור לאפליקציה': 'Copy app link',
     'אפס את כל סימוני ההעמסה': 'Reset all checkmarks',
@@ -1249,9 +1287,16 @@ window.I18n = (function () {
     if (typeof renderAll === 'function' && typeof isAuthenticatedSession !== 'undefined' && isAuthenticatedSession) {
       renderAll();
     }
-    // Re-render open onboarding/branding cards if visible
+    // Re-render open onboarding/branding/billing modals if visible
     if (window.TenantEngine && window.TenantEngine.refreshVisibleSetupOrBranding) {
       window.TenantEngine.refreshVisibleSetupOrBranding();
+    }
+    if (window.BillingEngine && window.BillingEngine.refreshUi) {
+      window.BillingEngine.refreshUi();
+      const bModal = document.getElementById('billingModal');
+      if (bModal && !bModal.classList.contains('hidden')) {
+        window.BillingEngine.openBillingModal();
+      }
     }
 
     translateSubtree(document.body);
