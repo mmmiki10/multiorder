@@ -507,12 +507,19 @@ function sendGardenDirectWhatsAppById(gardenId) {
   const g = gardensList.find(x => x.id === gardenId);
   const url = buildGardenDirectReportUrl(gardenId);
   const label = g ? gardenNameWithAddressText(g) : moLbl('site', 'יעד');
-  const msg = [
-    `*קישור ישיר ל${moLbl('taskNew', 'פתיחת משימה')} • ${getBrandCompanyName()}* ${moProfile().icon || ''}`,
-    `${moSiteIcon()} *${moLbl('site', 'יעד')}:* ${label}`,
-    `לפתיחה מהירה של ${moLbl('task', 'משימה')} יש ללחוץ על הקישור הבא:`,
-    url
-  ].join('\n');
+  const msg = isEnUi()
+    ? [
+        `*Direct Link — ${moLbl('taskNew', 'New Request')} • ${getBrandCompanyName()}* ${moProfile().icon || ''}`,
+        `${moSiteIcon()} *${moLbl('site', 'Location')}:* ${label}`,
+        `Tap below to submit a ${moLbl('task', 'request')} directly for this location:`,
+        url
+      ].join('\n')
+    : [
+        `*קישור ישיר ל${moLbl('taskNew', 'פתיחת משימה')} • ${getBrandCompanyName()}* ${moProfile().icon || ''}`,
+        `${moSiteIcon()} *${moLbl('site', 'יעד')}:* ${label}`,
+        `לפתיחה מהירה של ${moLbl('task', 'משימה')} יש ללחוץ על הקישור הבא:`,
+        url
+      ].join('\n');
   openWhatsAppUrlSafe(msg);
 }
 
@@ -534,11 +541,17 @@ function copySelectedGardenLink() {
 
 function sendSecretaryPortalWhatsApp() {
   const url = `${safeGetAppBaseUrl()}?new=1`;
-  const msg = [
-    `*מערכת ${moLbl('domainAction', 'ניהול')} • ${getBrandCompanyName()}* ${moProfile().icon || ''}`,
-    `קישור ישיר ל${moLbl('taskNew', 'פתיחת משימה')} עבור כל ה${moLbl('sites', 'יעדים')} והאזורים:`,
-    url
-  ].join('\n');
+  const msg = isEnUi()
+    ? [
+        `*${moLbl('domainAction', 'Operations')} Portal • ${getBrandCompanyName()}* ${moProfile().icon || ''}`,
+        `Direct link to submit a ${moLbl('task', 'request')} for any location or region:`,
+        url
+      ].join('\n')
+    : [
+        `*מערכת ${moLbl('domainAction', 'ניהול')} • ${getBrandCompanyName()}* ${moProfile().icon || ''}`,
+        `קישור ישיר ל${moLbl('taskNew', 'פתיחת משימה')} עבור כל ה${moLbl('sites', 'יעדים')} והאזורים:`,
+        url
+      ].join('\n');
   openWhatsAppUrlSafe(msg);
 }
 
@@ -1418,6 +1431,9 @@ async function importScannedMaintenanceItems() {
 
 // ==================== INIT & SAVE TICKETS ====================
 async function initApp() {
+  if (window.I18n && window.I18n.init) {
+    window.I18n.init();
+  }
   // 1. Handle ?join=INVITE_CODE direct team invite links before anything else
   try {
     const _urlParams = new URLSearchParams(window.location.search);
@@ -2102,7 +2118,7 @@ function renderTeacherTicketCardHtml(ot) {
       <div class="flex items-start justify-between gap-2">
         <div class="flex items-center gap-1.5 flex-wrap">
           <span class="text-[11px] font-extrabold text-teal-700 bg-teal-50 border border-teal-200/60 px-1.5 py-0.5 rounded">${escapeHtml(ot.id)}</span>
-          <span class="text-[11px] font-bold text-slate-600">${escapeHtml(ot.category || 'כללי')}</span>
+          <span class="text-[11px] font-bold text-slate-600">${escapeHtml(moCatLbl(ot.category || 'כללי'))}</span>
           ${priorityBadge(ot.priority)}
         </div>
         ${statusBadge(ot.status)}
@@ -3032,19 +3048,21 @@ async function renderSingleTicketCompletionCard(t, seq, canvas, loadingEl, previ
   const PAD = 52;
   const INNER_W = W - PAD * 2;
 
+  const en = isEnUi();
+  const FONT = en ? 'Inter, Heebo, Arial, sans-serif' : 'Heebo, Arial, sans-serif';
   const measureCtx = canvas.getContext('2d');
-  measureCtx.direction = 'rtl';
+  measureCtx.direction = en ? 'ltr' : 'rtl';
 
-  measureCtx.font = '800 38px Heebo, Arial, sans-serif';
-  const titleLines = wrapCanvasTextLines(measureCtx, t.title || 'קריאת תחזוקה', INNER_W - 64, 3);
+  measureCtx.font = `800 38px ${FONT}`;
+  const titleLines = wrapCanvasTextLines(measureCtx, t.title || moLbl('task', 'Task'), INNER_W - 64, 3);
 
-  measureCtx.font = '600 28px Heebo, Arial, sans-serif';
+  measureCtx.font = `600 28px ${FONT}`;
   const summaryLines = customSummary ? wrapCanvasTextLines(measureCtx, customSummary, INNER_W - 76, 4) : [];
 
   const cleanMats = (includeMats && Array.isArray(t.materials))
     ? t.materials.map(m => String(m || '').replace(/^חסר:\s*/, '').trim()).filter(Boolean)
     : [];
-  measureCtx.font = '700 24px Heebo, Arial, sans-serif';
+  measureCtx.font = `700 24px ${FONT}`;
   const matsLines = cleanMats.length ? wrapCanvasTextLines(measureCtx, cleanMats.join(' • '), INNER_W - 76, 3) : [];
 
   const hasBefore = beforeImgs.length > 0;
@@ -3080,8 +3098,12 @@ async function renderSingleTicketCompletionCard(t, seq, canvas, loadingEl, previ
   canvas.width = W;
   canvas.height = totalH;
   const c = canvas.getContext('2d');
-  c.direction = 'rtl';
+  c.direction = en ? 'ltr' : 'rtl';
   c.textBaseline = 'top';
+  const edgeAlign = en ? 'left' : 'right';
+  const oppAlign = en ? 'right' : 'left';
+  const textX = (inset = 32) => en ? (PAD + inset) : (W - PAD - inset);
+  const accentX = (barW = 12) => en ? PAD : (W - PAD - barW);
 
   // Background
   c.fillStyle = '#f1f5f9';
@@ -3098,9 +3120,9 @@ async function renderSingleTicketCompletionCard(t, seq, canvas, loadingEl, previ
   c.fillStyle = '#f59e0b';
   c.fillRect(0, headerH - 6, W, 6);
 
-  // Logo White Badge
+  // Logo White Badge (Left in LTR, Right in RTL)
   const logoBoxSize = 118;
-  const logoX = W - PAD - logoBoxSize;
+  const logoX = en ? PAD : (W - PAD - logoBoxSize);
   const logoY = 44;
   c.fillStyle = '#ffffff';
   drawRoundedRectPath(c, logoX, logoY, logoBoxSize, logoBoxSize, 26);
@@ -3119,43 +3141,45 @@ async function renderSingleTicketCompletionCard(t, seq, canvas, loadingEl, previ
   }
 
   // Header Text
-  const textRightX = logoX - 28;
-  c.textAlign = 'right';
+  const textStartX = en ? (logoX + logoBoxSize + 28) : (logoX - 28);
+  c.textAlign = edgeAlign;
   c.fillStyle = '#fde68a';
-  c.font = '800 24px Heebo, Arial, sans-serif';
-  c.fillText(`${getBrandCompanyName()} • ${window.TenantEngine ? window.TenantEngine.getActiveTemplate().name_he : 'תפעול ושטח'}`, textRightX, 50);
+  c.font = `800 24px ${FONT}`;
+  const profDisplayName = moProfile().display_name || (en ? 'Field Operations' : 'תפעול ושטח');
+  c.fillText(`${getBrandCompanyName()} • ${profDisplayName}`, textStartX, 50);
 
   c.fillStyle = '#ffffff';
-  c.font = '800 44px Heebo, Arial, sans-serif';
+  c.font = `800 42px ${FONT}`;
   const cardCfg = (window.TenantEngine && window.TenantEngine.getCardConfig) ? window.TenantEngine.getCardConfig() : {};
   const hdrTitle = t.status === 'טופלה'
-    ? (cardCfg.doneTitle || 'אישור ביצוע וסגירת עבודה')
-    : (cardCfg.activeTitle || 'עדכון סטטוס');
-  c.fillText(hdrTitle, textRightX, 88);
+    ? (cardCfg.doneTitle || (en ? 'Service Completion Certificate' : 'אישור ביצוע וסגירת עבודה'))
+    : (cardCfg.activeTitle || (en ? 'Status Update' : 'עדכון סטטוס'));
+  c.fillText(hdrTitle, textStartX, 88);
 
   const dateRef = (t.status === 'טופלה' && meta && meta.closed_at) ? meta.closed_at : (t.created_at || new Date().toISOString());
-  const dateLabel = formatDateOnlyShortHe(dateRef) || new Date().toLocaleDateString('he-IL');
+  const dateLabel = formatDateOnlyShortHe(dateRef) || new Date().toLocaleDateString(en ? 'en-US' : 'he-IL');
   c.fillStyle = 'rgba(255,255,255,0.88)';
-  c.font = '600 23px Heebo, Arial, sans-serif';
-  c.fillText(`מזהה ${moLbl('taskShort', 'משימה')}: ${t.id}   •   תאריך: ${dateLabel}`, textRightX, 148);
+  c.font = `600 23px ${FONT}`;
+  c.fillText(en ? `ID: ${t.id}   •   Date: ${dateLabel}` : `מזהה ${moLbl('taskShort', 'משימה')}: ${t.id}   •   תאריך: ${dateLabel}`, textStartX, 148);
 
-  // Status Pill
+  // Status Pill (Top-Right in LTR, Top-Left in RTL)
   const stConfig = {
     'טופלה': { text: `✓ ${moStatusLbl('טופלה')}`, bg: '#10b981', fg: '#ffffff' },
     'בטיפול': { text: moStatusLbl('בטיפול'), bg: '#f59e0b', fg: '#0f172a' },
     'ממתין לחלק': { text: moStatusLbl('ממתין לחלק'), bg: '#7c3aed', fg: '#ffffff' },
     'פתוחה': { text: moStatusLbl('פתוחה'), bg: '#e2e8f0', fg: '#0f172a' }
-  }[moCanonStatus(t.status)] || { text: moStatusLbl(t.status) || 'עדכון', bg: '#10b981', fg: '#ffffff' };
+  }[moCanonStatus(t.status)] || { text: moStatusLbl(t.status) || 'Update', bg: '#10b981', fg: '#ffffff' };
 
-  c.font = '800 24px Heebo, Arial, sans-serif';
+  c.font = `800 24px ${FONT}`;
   const pillW = c.measureText(stConfig.text).width + 44;
   const pillH = 50;
+  const pillBoxX = en ? (W - PAD - pillW) : PAD;
   c.fillStyle = stConfig.bg;
-  drawRoundedRectPath(c, PAD, 76, pillW, pillH, 25);
+  drawRoundedRectPath(c, pillBoxX, 76, pillW, pillH, 25);
   c.fill();
   c.fillStyle = stConfig.fg;
   c.textAlign = 'center';
-  c.fillText(stConfig.text, PAD + pillW / 2, 88);
+  c.fillText(stConfig.text, pillBoxX + pillW / 2, 88);
 
   let y = headerH + 34;
 
@@ -3167,23 +3191,24 @@ async function renderSingleTicketCompletionCard(t, seq, canvas, loadingEl, previ
   c.lineWidth = 2;
   c.stroke();
 
-  c.fillStyle = '#0f766e';
-  drawRoundedRectPath(c, W - PAD - 12, y + 20, 12, instCardH - 40, 6);
+  c.fillStyle = _bc;
+  drawRoundedRectPath(c, accentX(12), y + 20, 12, instCardH - 40, 6);
   c.fill();
 
-  c.textAlign = 'right';
-  c.fillStyle = '#0f766e';
-  c.font = '800 22px Heebo, Arial, sans-serif';
-  c.fillText(cardCfg.siteHeader || moLbl('site', 'יעד'), W - PAD - 34, y + 24);
+  c.textAlign = edgeAlign;
+  c.fillStyle = _bc;
+  c.font = `800 22px ${FONT}`;
+  c.fillText(cardCfg.siteHeader || moLbl('site', 'Site'), textX(34), y + 24);
 
   c.fillStyle = '#0f172a';
-  c.font = '800 36px Heebo, Arial, sans-serif';
-  c.fillText(ctxInfo.displayName || t.kindergarten || getBrandCompanyName(), W - PAD - 34, y + 58);
+  c.font = `800 36px ${FONT}`;
+  c.fillText(ctxInfo.displayName || t.kindergarten || getBrandCompanyName(), textX(34), y + 58);
 
   c.fillStyle = '#475569';
-  c.font = '600 24px Heebo, Arial, sans-serif';
-  const addrLine = `${formatGardenAddressInline(ctxInfo.garden, ctxInfo.town, ctxInfo.address)}${ctxInfo.region ? '  •  אזור ' + ctxInfo.region : ''}`;
-  c.fillText(addrLine, W - PAD - 34, y + 106);
+  c.font = `600 24px ${FONT}`;
+  const regSep = ctxInfo.region ? (en ? `  •  ${ctxInfo.region}` : `  •  אזור ${ctxInfo.region}`) : '';
+  const addrLine = `${formatGardenAddressInline(ctxInfo.garden, ctxInfo.town, ctxInfo.address)}${regSep}`;
+  c.fillText(addrLine, textX(34), y + 106);
 
   y += instCardH + 24;
 
@@ -3195,24 +3220,25 @@ async function renderSingleTicketCompletionCard(t, seq, canvas, loadingEl, previ
   c.lineWidth = 2;
   c.stroke();
 
-  const catText = `${t.category || 'כללי'}`;
-  c.font = '800 22px Heebo, Arial, sans-serif';
+  const catText = moCatLbl(t.category || 'כללי');
+  c.font = `800 22px ${FONT}`;
   const catW = c.measureText(catText).width + 34;
+  const catX = en ? (PAD + 32) : (W - PAD - 32 - catW);
   c.fillStyle = '#f0fdfa';
-  drawRoundedRectPath(c, W - PAD - 32 - catW, y + 22, catW, 38, 12);
+  drawRoundedRectPath(c, catX, y + 22, catW, 38, 12);
   c.fill();
   c.strokeStyle = '#99f6e4';
   c.lineWidth = 1.5;
   c.stroke();
-  c.fillStyle = '#0f766e';
+  c.fillStyle = _bc;
   c.textAlign = 'center';
-  c.fillText(catText, W - PAD - 32 - catW / 2, y + 29);
+  c.fillText(catText, catX + catW / 2, y + 29);
 
-  c.textAlign = 'right';
+  c.textAlign = edgeAlign;
   c.fillStyle = '#0f172a';
-  c.font = '800 38px Heebo, Arial, sans-serif';
+  c.font = `800 38px ${FONT}`;
   titleLines.forEach((line, idx) => {
-    c.fillText(line, W - PAD - 32, y + 76 + idx * 50);
+    c.fillText(line, textX(32), y + 76 + idx * 50);
   });
 
   y += faultCardH + 24;
@@ -3320,18 +3346,18 @@ async function renderSingleTicketCompletionCard(t, seq, canvas, loadingEl, previ
     c.stroke();
 
     c.fillStyle = '#059669';
-    drawRoundedRectPath(c, W - PAD - 10, y + 18, 10, summaryCardH - 36, 5);
+    drawRoundedRectPath(c, accentX(10), y + 18, 10, summaryCardH - 36, 5);
     c.fill();
 
-    c.textAlign = 'right';
+    c.textAlign = edgeAlign;
     c.fillStyle = '#065f46';
-    c.font = '800 24px Heebo, Arial, sans-serif';
-    c.fillText(cardCfg.summaryLabel || moLbl('summaryNotesLabel', 'סיכום:'), W - PAD - 32, y + 22);
+    c.font = `800 24px ${FONT}`;
+    c.fillText(cardCfg.summaryLabel || moLbl('summaryNotesLabel', 'Summary:'), textX(32), y + 22);
 
     c.fillStyle = '#0f172a';
-    c.font = '600 28px Heebo, Arial, sans-serif';
+    c.font = `600 28px ${FONT}`;
     summaryLines.forEach((line, idx) => {
-      c.fillText(line, W - PAD - 32, y + 60 + idx * 40);
+      c.fillText(line, textX(32), y + 60 + idx * 40);
     });
     y += summaryCardH + 24;
   }
@@ -3345,15 +3371,15 @@ async function renderSingleTicketCompletionCard(t, seq, canvas, loadingEl, previ
     c.lineWidth = 2;
     c.stroke();
 
-    c.textAlign = 'right';
+    c.textAlign = edgeAlign;
     c.fillStyle = '#475569';
-    c.font = '800 22px Heebo, Arial, sans-serif';
-    c.fillText(cardCfg.itemsLabel || `${moLbl('items', 'ציוד ופריטים')}:`, W - PAD - 30, y + 20);
+    c.font = `800 22px ${FONT}`;
+    c.fillText(cardCfg.itemsLabel || `${moLbl('items', 'Supplies')}:`, textX(30), y + 20);
 
     c.fillStyle = '#0f172a';
-    c.font = '700 24px Heebo, Arial, sans-serif';
+    c.font = `700 24px ${FONT}`;
     matsLines.forEach((line, idx) => {
-      c.fillText(line, W - PAD - 30, y + 54 + idx * 36);
+      c.fillText(line, textX(30), y + 54 + idx * 36);
     });
     y += matsCardH + 24;
   }
@@ -3362,14 +3388,14 @@ async function renderSingleTicketCompletionCard(t, seq, canvas, loadingEl, previ
   c.fillStyle = '#0f172a';
   c.fillRect(0, totalH - footerH, W, footerH);
   c.fillStyle = '#94a3b8';
-  c.font = '700 22px Heebo, Arial, sans-serif';
-  c.textAlign = 'right';
-  c.fillText(`${getBrandCompanyName()} • MultiOrder`, W - PAD, totalH - footerH + 30);
+  c.font = `700 22px ${FONT}`;
+  c.textAlign = edgeAlign;
+  c.fillText(`${getBrandCompanyName()} • MultiOrder`, en ? PAD : (W - PAD), totalH - footerH + 30);
 
   c.fillStyle = '#fde68a';
-  c.font = '800 22px Heebo, Arial, sans-serif';
-  c.textAlign = 'left';
-  c.fillText(`${t.id}  |  ${dateLabel}`, PAD, totalH - footerH + 30);
+  c.font = `800 22px ${FONT}`;
+  c.textAlign = oppAlign;
+  c.fillText(`${t.id}  |  ${dateLabel}`, en ? (W - PAD) : PAD, totalH - footerH + 30);
 
   [logoImg, ...beforeImgs, ...afterImgs].forEach(im => { if (im && im._objectUrlToRevoke) URL.revokeObjectURL(im._objectUrlToRevoke); });
   exportCompletionCardCanvas(canvas, seq, loadingEl, previewImg);
@@ -3468,8 +3494,12 @@ async function renderMultiTicketCompletionCard(ticketList, seq, canvas, loadingE
   canvas.width = W;
   canvas.height = totalH;
   const c = canvas.getContext('2d');
-  c.direction = 'rtl';
+  c.direction = en ? 'ltr' : 'rtl';
   c.textBaseline = 'top';
+  const edgeAlign = en ? 'left' : 'right';
+  const oppAlign = en ? 'right' : 'left';
+  const textX = (inset = 32) => en ? (PAD + inset) : (W - PAD - inset);
+  const accentX = (barW = 12) => en ? PAD : (W - PAD - barW);
 
   // Background
   c.fillStyle = '#f1f5f9';
@@ -3808,13 +3838,14 @@ function buildCompletionCardCaptionText() {
     const instLabel = gardenNameWithAddressText(ctx.garden, t.kindergarten, ctx.town);
     const stIcon = getStatusIconForWa(t.status);
     const cardCfg = (window.TenantEngine && window.TenantEngine.getCardConfig) ? window.TenantEngine.getCardConfig() : {};
+    const en = isEnUi();
     const lines = [
-      `*${t.status === 'טופלה' ? (cardCfg.doneTitle || 'אישור ביצוע') + ' ✅' : (cardCfg.activeTitle || 'עדכון') + ' ' + (moProfile().icon || '')} • ${getBrandCompanyName()}*`,
-      `${moSiteIcon()} *${moLbl('site', 'יעד')}:* ${instLabel}`,
-      `${moProfile().icon || '📋'} *${moLbl('issueField', 'פירוט')}:* ${t.title}`,
-      `${stIcon} *סטטוס:* ${moStatusLbl(t.status)}`
+      `*${t.status === 'טופלה' ? (cardCfg.doneTitle || (en ? 'Completed' : 'אישור ביצוע')) + ' ✅' : (cardCfg.activeTitle || (en ? 'Status Update' : 'עדכון')) + ' ' + (moProfile().icon || '')} • ${getBrandCompanyName()}*`,
+      `${moSiteIcon()} *${moLbl('site', en ? 'Location' : 'יעד')}:* ${instLabel}`,
+      `${moProfile().icon || '📋'} *${moLbl('issueField', en ? 'Details' : 'פירוט')}:* ${t.title}`,
+      `${stIcon} *${en ? 'Status' : 'סטטוס'}:* ${moStatusLbl(t.status)}`
     ];
-    if (customSummary) lines.push(`📝 *סיכום:* ${customSummary}`);
+    if (customSummary) lines.push(`📝 *${en ? 'Summary' : 'סיכום'}:* ${customSummary}`);
     return lines.join('\n');
   }
 
@@ -3988,9 +4019,10 @@ function compareGroupMetrics(aTickets, bTickets, sortMode) {
 }
 
 function priorityBadge(priority) {
-  if (priority === 'דחופה') return '<span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200">🔴 דחופה</span>';
-  if (priority === 'גבוהה') return '<span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">🟠 גבוהה</span>';
-  return '<span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">🟢 רגילה</span>';
+  const en = isEnUi();
+  if (priority === 'דחופה') return `<span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200">🔴 ${en ? 'Urgent' : 'דחופה'}</span>`;
+  if (priority === 'גבוהה') return `<span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">🟠 ${en ? 'High' : 'גבוהה'}</span>`;
+  return `<span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">🟢 ${en ? 'Normal' : 'רגילה'}</span>`;
 }
 
 function statusBadge(status) {
@@ -4362,7 +4394,7 @@ function renderGroupedTickets(ticketList, isLeadMode = false, sortMode = 'priori
                         <div class="flex items-start justify-between gap-2">
                           <div class="flex items-center gap-1.5 flex-wrap">
                             <span class="text-[11px] font-extrabold text-teal-700 bg-teal-50 border border-teal-200/60 px-1.5 py-0.5 rounded">${escapeHtml(t.id)}</span>
-                            <span class="text-[11px] font-bold text-slate-600">${escapeHtml(t.category || 'כללי')}</span>
+                            <span class="text-[11px] font-bold text-slate-600">${escapeHtml(moCatLbl(t.category || 'כללי'))}</span>
                             ${priorityBadge(t.priority)}
                           </div>
                           ${statusBadge(t.status)}
@@ -4498,7 +4530,7 @@ function renderFlatTickets(ticketList, isLeadMode = false, sortMode = 'priority_
           <div>
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="text-xs font-extrabold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md">${escapeHtml(t.id)}</span>
-              <span class="text-xs font-bold text-slate-500">${escapeHtml(ctx.region)} • ${escapeHtml(ctx.town)} • ${escapeHtml(t.category || 'כללי')}</span>
+              <span class="text-xs font-bold text-slate-500">${escapeHtml(ctx.region)} • ${escapeHtml(ctx.town)} • ${escapeHtml(moCatLbl(t.category || 'כללי'))}</span>
               ${priorityBadge(t.priority)}
             </div>
             <div class="flex items-center gap-1.5 flex-wrap mt-1">
@@ -4963,7 +4995,38 @@ const ISRAEL_TOWN_COORDS = {
   'ערד': [31.2589, 35.2125],
   'ירוחם': [30.9883, 34.9317],
   'מצפה רמון': [30.6103, 34.8019],
-  'אילת': [29.5581, 34.9482]
+  'אילת': [29.5581, 34.9482],
+  // Major US & Global Cities (instant plotting for NYC / US teams)
+  'New York': [40.7128, -74.0060],
+  'NYC': [40.7128, -74.0060],
+  'Manhattan': [40.7831, -73.9712],
+  'Brooklyn': [40.6782, -73.9442],
+  'Queens': [40.7282, -73.7949],
+  'Bronx': [40.8448, -73.8648],
+  'Staten Island': [40.5795, -74.1502],
+  'Jersey City': [40.7178, -74.0431],
+  'Hoboken': [40.7440, -74.0324],
+  'Newark': [40.7357, -74.1724],
+  'Long Island': [40.7891, -73.1350],
+  'Miami': [25.7617, -80.1918],
+  'Los Angeles': [34.0522, -118.2437],
+  'Chicago': [41.8781, -87.6298],
+  'Boston': [42.3601, -71.0589],
+  'Philadelphia': [39.9526, -75.1652],
+  'Houston': [29.7604, -95.3698],
+  'Dallas': [32.7767, -96.7970],
+  'Austin': [30.2672, -97.7431],
+  'Atlanta': [33.7490, -84.3880],
+  'San Francisco': [37.7749, -122.4194],
+  'Seattle': [47.6062, -122.3321],
+  'Washington': [38.9072, -77.0369],
+  'Denver': [39.7392, -104.9903],
+  'Phoenix': [33.4484, -112.0740],
+  'Las Vegas': [36.1699, -115.1398],
+  'Honolulu': [21.3069, -157.8583],
+  'הונלולו': [21.3069, -157.8583],
+  'London': [51.5072, -0.1276],
+  'Toronto': [43.6532, -79.3832]
 };
 
 const ISRAEL_REGION_COORDS = {
@@ -5572,8 +5635,8 @@ async function initOrUpdateAdminNationalMap(shouldFitBounds = false) {
     const L = await ensureLeafletLoaded();
     if (!adminMapInstance) {
       adminMapInstance = L.map(mapEl, {
-        center: [31.95, 34.95],
-        zoom: 9,
+        center: isEnUi() ? [40.7128, -74.0060] : [31.95, 34.95],
+        zoom: isEnUi() ? 10 : 9,
         zoomControl: true,
         attributionControl: true
       });
@@ -5801,7 +5864,7 @@ function fitAdminMapToVisible(precomputedPoints = null) {
     });
   }
   if (!pts || !pts.length) {
-    adminMapInstance.setView([31.95, 34.95], 8, { animate: true });
+    adminMapInstance.setView(isEnUi() ? [40.7128, -74.0060] : [31.95, 34.95], isEnUi() ? 10 : 8, { animate: true });
     return;
   }
   if (pts.length === 1) {
@@ -5846,19 +5909,21 @@ async function geocodeMissingGardenAddresses() {
     if (progTxt) {
       progTxt.textContent = `⏳ מאתר (${i + 1}/${targets.length}): ${gardenDisplayTitle(g)} — ${g.address}...`;
     }
-    const cleanAddr = String(g.address || '').split(',')[0].trim();
-    const townStr = (g.town && g.town !== 'כללי') ? g.town : '';
-    const query = [cleanAddr, townStr, 'ישראל'].filter(Boolean).join(', ');
+    const cleanAddr = String(g.address || '').trim();
+    const townStr = (g.town && g.town !== 'כללי' && g.town !== 'General') ? g.town : '';
+    const hasHe = /[\u0590-\u05FF]/.test(`${cleanAddr} ${townStr}`);
+    const query = [cleanAddr, townStr, hasHe ? 'ישראל' : ''].filter(Boolean).join(', ');
+    const ccParam = hasHe ? '&countrycodes=il' : '';
     try {
-      const resp = await fetch(`https://nominatim.openstreetmap.org/search?format=json&countrycodes=il&limit=1&q=${encodeURIComponent(query)}`, {
-        headers: { 'Accept-Language': 'he' }
+      const resp = await fetch(`https://nominatim.openstreetmap.org/search?format=json${ccParam}&limit=1&q=${encodeURIComponent(query)}`, {
+        headers: { 'Accept-Language': hasHe ? 'he' : 'en' }
       });
       if (resp.ok) {
         const arr = await resp.json();
         if (Array.isArray(arr) && arr.length > 0) {
           const lat = parseFloat(arr[0].lat);
           const lng = parseFloat(arr[0].lon);
-          if (lat > 29.4 && lat < 33.4 && lng > 34.2 && lng < 35.95) {
+          if (isFinite(lat) && isFinite(lng) && lat >= -85 && lat <= 85 && lng >= -180 && lng <= 180) {
             g.lat = lat;
             g.lng = lng;
             updatedCount++;
@@ -5934,7 +5999,7 @@ function checkNewTicketDuplicates() {
     <div class="bg-white/90 border border-amber-200 rounded-lg px-2.5 py-1.5 flex items-center justify-between gap-2">
       <div class="min-w-0">
         <span class="font-extrabold text-slate-900">${escapeHtml(t.title)}</span>
-        <span class="text-slate-500 mr-1">(${escapeHtml(t.category || 'כללי')} • ${escapeHtml(formatDateOnlyShortHe(t.created_at) || 'פתוחה')})</span>
+        <span class="text-slate-500 mr-1">(${escapeHtml(moCatLbl(t.category || 'כללי'))} • ${escapeHtml(formatDateOnlyShortHe(t.created_at) || 'פתוחה')})</span>
       </div>
       <span class="shrink-0 font-extrabold text-amber-900 bg-amber-100 px-1.5 py-0.5 rounded">${escapeHtml(moStatusLbl(t.status))}</span>
     </div>
@@ -6599,19 +6664,22 @@ function buildWhatsAppSummaryMessage(ticketData) {
   const stIcon = getStatusIconForWa(ticketData.status);
   const stLabel = moStatusLbl(ticketData.status);
 
+  const en = isEnUi();
   const lines = [
-    `*עדכון ${moLbl('domainAction', 'תפעול')} • ${getBrandCompanyName()}* ${moProfile().icon || ''}`,
-    `${moSiteIcon()} *${moLbl('site', 'יעד')}:* ${instWithAddr}${ctx.region ? ` (${ctx.region})` : ''}`,
-    `${moProfile().icon || '📋'} *${moLbl('issueField', 'פירוט')}:* ${ticketData.title}`,
-    `${stIcon} *סטטוס:* ${stLabel}`
+    en
+      ? `*${moLbl('domainAction', 'Operations')} Update • ${getBrandCompanyName()}* ${moProfile().icon || ''}`
+      : `*עדכון ${moLbl('domainAction', 'תפעול')} • ${getBrandCompanyName()}* ${moProfile().icon || ''}`,
+    `${moSiteIcon()} *${moLbl('site', en ? 'Location' : 'יעד')}:* ${instWithAddr}${ctx.region ? ` (${ctx.region})` : ''}`,
+    `${moProfile().icon || '📋'} *${moLbl('issueField', en ? 'Details' : 'פירוט')}:* ${ticketData.title}`,
+    `${stIcon} *${en ? 'Status' : 'סטטוס'}:* ${stLabel}`
   ];
-  if (notes) lines.push(`📝 *${moLbl('summaryNotesLabel', 'סיכום:')}* ${notes}`);
-  if (mats) lines.push(`📦 *${moLbl('items', 'פריטים')}:* ${mats}`);
-  if (ticketData.assigned_to && ticketData.assigned_to !== 'לא משויך') {
-    lines.push(`👤 *${moLbl('worker', 'איש צוות')}:* ${ticketData.assigned_to}`);
+  if (notes) lines.push(`📝 *${moLbl('summaryNotesLabel', en ? 'Summary:' : 'סיכום:')}* ${notes}`);
+  if (mats) lines.push(`${moItemsIcon()} *${moLbl('items', en ? 'Supplies' : 'פריטים')}:* ${mats}`);
+  if (ticketData.assigned_to && ticketData.assigned_to !== 'לא משויך' && ticketData.assigned_to !== 'Unassigned') {
+    lines.push(`👤 *${moLbl('worker', en ? 'Assigned To' : 'איש צוות')}:* ${ticketData.assigned_to}`);
   }
   lines.push('');
-  lines.push(`🔗 *לפתיחת האפליקציה:* ${safeGetAppBaseUrl()}`);
+  lines.push(en ? `🔗 *Open in App:* ${safeGetAppBaseUrl()}` : `🔗 *לפתיחת האפליקציה:* ${safeGetAppBaseUrl()}`);
   return lines.join('\n');
 }
 
@@ -7100,15 +7168,18 @@ function buildMultiTicketsWhatsAppMessage(ticketArray) {
     ? uniqueAssignees[0]
     : '';
 
-  const todayStr = new Date().toLocaleDateString('he-IL');
+  const en = isEnUi();
+  const todayStr = new Date().toLocaleDateString(en ? 'en-US' : 'he-IL');
   const lines = [
-    `*סיכום ${moLbl('domainAction', 'פעילות')} • ${getBrandCompanyName()}* ${moProfile().icon || ''}`
+    en
+      ? `*${moLbl('domainAction', 'Operations')} Summary • ${getBrandCompanyName()}* ${moProfile().icon || ''}`
+      : `*סיכום ${moLbl('domainAction', 'פעילות')} • ${getBrandCompanyName()}* ${moProfile().icon || ''}`
   ];
 
   if (singleInst) {
-    lines.push(`${moSiteIcon()} *${moLbl('site', 'יעד')}:* ${singleInst.instWithAddr}${singleRegion ? ` (${singleRegion})` : ''}`);
+    lines.push(`${moSiteIcon()} *${moLbl('site', en ? 'Location' : 'יעד')}:* ${singleInst.instWithAddr}${singleRegion ? ` (${singleRegion})` : ''}`);
   } else if (singleRegion) {
-    lines.push(`🗺️ *אזור:* ${singleRegion}`);
+    lines.push(`🗺️ *${en ? 'Region' : 'אזור'}:* ${singleRegion}`);
   }
 
   const metaParts = [`📅 ${todayStr}`];
@@ -7118,10 +7189,10 @@ function buildMultiTicketsWhatsAppMessage(ticketArray) {
   if (singleStatus) {
     const stIcon = getStatusIconForWa(singleStatus);
     const stLbl = moStatusLbl(singleStatus);
-    const sharedStatusLabel = `${stLbl} (${enriched.length} ${moLbl('tasks', 'משימות')})`;
-    lines.push(`${stIcon} *סטטוס:* ${sharedStatusLabel}`);
+    const sharedStatusLabel = `${stLbl} (${enriched.length} ${moLbl('tasks', en ? 'items' : 'משימות')})`;
+    lines.push(`${stIcon} *${en ? 'Status' : 'סטטוס'}:* ${sharedStatusLabel}`);
   } else {
-    lines.push(`📋 *סה״כ:* ${enriched.length} ${moLbl('tasks', 'משימות')}`);
+    lines.push(`📋 *${en ? 'Total' : 'סה״כ'}:* ${enriched.length} ${moLbl('tasks', en ? 'items' : 'משימות')}`);
   }
 
   lines.push('');
@@ -7168,7 +7239,7 @@ function buildMultiTicketsWhatsAppMessage(ticketArray) {
   }
 
   const body = lines.join('\n').trim();
-  return `${body}\n\n🔗 *לפתיחת האפליקציה:* ${safeGetAppBaseUrl()}`;
+  return `${body}\n\n🔗 *${en ? 'Open in App' : 'לפתיחת האפליקציה'}:* ${safeGetAppBaseUrl()}`;
 }
 
 function refreshMultiWaMessagePreview(forceReset = false) {
@@ -7593,9 +7664,9 @@ async function exportCSV() {
       ctx.town,
       `"${(ctx.displayName || t.kindergarten || '').replace(/"/g, '""')}"`,
       `"${(ctx.address || '').replace(/"/g, '""')}"`,
-      t.category,
+      `"${moCatLbl(t.category || 'כללי').replace(/"/g, '""')}"`,
       `"${(t.title || '').replace(/"/g, '""')}"`,
-      t.priority,
+      moPrioLbl(t.priority),
       moStatusLbl(t.status),
       t.assigned_to,
       formatDateOnlyShortHe(t.created_at),

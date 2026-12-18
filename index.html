@@ -19,7 +19,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     * { font-family: 'Heebo', sans-serif; -webkit-tap-highlight-color: transparent; }
     body { background-color: #f1f5f9; color: #0f172a; }
@@ -40,6 +40,13 @@
     .border-teal-700 { border-color: var(--brand-primary) !important; }
     .text-teal-700, .text-teal-800 { color: var(--brand-primary) !important; }
     .text-teal-900, .text-teal-950 { color: var(--brand-primary-darker) !important; }
+
+    /* Native LTR Layout & Typography when English (US) is active */
+    html[dir="ltr"] * { font-family: 'Inter', 'Heebo', system-ui, -apple-system, sans-serif; }
+    html[dir="ltr"] .text-right { text-align: left !important; }
+    html[dir="ltr"] .mr-auto { margin-right: 0 !important; margin-left: auto !important; }
+    html[dir="ltr"] .leaflet-popup-content-wrapper { direction: ltr !important; text-align: left !important; }
+    html[dir="ltr"] .leaflet-container a.leaflet-popup-close-button { left: auto !important; right: 8px !important; }
 
     /* National Interactive Map Styles */
     .perach-map-fullscreen {
@@ -136,6 +143,11 @@
         </div>
 
         <div class="flex items-center gap-1.5 shrink-0">
+          <!-- 1-Tap Language Switcher (HE / EN) -->
+          <button type="button" data-lang-toggle-btn data-no-i18n onclick="I18n.toggleLang()" title="Switch to English (US)" class="shrink-0 px-2.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-extrabold active:scale-95 transition">
+            🇺🇸 EN
+          </button>
+
           <!-- Compact Sync Dot -->
           <button onclick="handleSyncBadgeClick()" id="syncBadge" title="סטטוס סנכרון ענן" class="shrink-0 flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-black/25 border border-white/15 text-xs font-medium active:scale-95 transition">
             <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span>
@@ -179,6 +191,13 @@
   <!-- ==================== FIRST-RUN ONBOARDING: INDUSTRY, LOGO & TEAM JOIN ==================== -->
   <div id="orgSetupScreen" class="hidden max-w-lg mx-auto px-4 pt-6 pb-12">
     <div class="bg-white rounded-3xl p-5 sm:p-6 card-shadow border border-slate-200/90 space-y-5">
+      <div class="flex items-center justify-between gap-2 pb-1">
+        <span class="text-[11px] font-extrabold text-slate-400" data-no-i18n>MultiOrder Global</span>
+        <div class="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-extrabold" data-no-i18n>
+          <button type="button" onclick="I18n.setLang('he')" class="px-2.5 py-1 rounded-lg transition hover:bg-white text-slate-800">🇮🇱 עברית</button>
+          <button type="button" onclick="I18n.setLang('en')" class="px-2.5 py-1 rounded-lg transition hover:bg-white text-slate-800">🇺🇸 English</button>
+        </div>
+      </div>
       <div class="text-center space-y-2">
         <div class="w-16 h-16 mx-auto rounded-2xl bg-white p-1 border border-teal-200 shadow-sm flex items-center justify-center overflow-hidden">
           <img src="./icon.svg" alt="MultiOrder" class="w-full h-full object-contain rounded-xl" />
@@ -286,6 +305,12 @@
   <!-- ==================== LOGIN GATE SCREEN (SHOWN BEFORE AUTHENTICATION) ==================== -->
   <div id="loginGateScreen" class="max-w-md mx-auto px-4 pt-8 pb-12">
     <div class="bg-white rounded-3xl p-6 card-shadow border border-slate-200/90 text-center space-y-5">
+      <div class="flex items-center justify-end" data-no-i18n>
+        <div class="inline-flex items-center gap-1 bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-[11px] font-extrabold">
+          <button type="button" onclick="I18n.setLang('he')" class="px-2.5 py-1 rounded-lg hover:bg-white text-slate-800 transition">🇮🇱 עברית</button>
+          <button type="button" onclick="I18n.setLang('en')" class="px-2.5 py-1 rounded-lg hover:bg-white text-slate-800 transition">🇺🇸 English</button>
+        </div>
+      </div>
       <div class="flex flex-col items-center gap-2.5">
         <div class="w-20 h-20 rounded-2xl bg-white p-1.5 border border-teal-200 shadow-sm flex items-center justify-center overflow-hidden">
           <img data-brand-logo src="./icon.svg" alt="לוגו החברה" class="w-full h-full object-contain rounded-xl" />
@@ -2514,6 +2539,15 @@ NOTIFY pgrst, 'reload schema';
         </button>
       </div>
 
+      <!-- Interface Language Switcher -->
+      <div class="bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+        <span class="text-xs font-extrabold text-slate-800 flex items-center gap-1.5"><span>🌐</span><span data-no-i18n>שפה / Language</span></span>
+        <select data-lang-select data-no-i18n onchange="I18n.setLang(this.value, { saveToOrg: false })" class="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-extrabold text-slate-900 outline-none cursor-pointer">
+          <option value="he">🇮🇱 עברית</option>
+          <option value="en">🇺🇸 English (US)</option>
+        </select>
+      </div>
+
       <!-- Field Tools Grid -->
       <div class="space-y-1.5">
         <div class="text-[11px] font-extrabold text-slate-400 px-1">כלים ופעולות שטח</div>
@@ -3338,6 +3372,18 @@ NOTIFY pgrst, 'reload schema';
           </div>
         </div>
 
+        <!-- Default Workspace Language -->
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold text-slate-800" data-no-i18n>🌐 שפת ברירת מחדל / Default Language</div>
+            <div class="text-[10px] font-semibold text-slate-500">חל אוטומטית על אנשי צוות חדשים המצטרפים לחברה</div>
+          </div>
+          <select id="brandEditLangSelect" data-no-i18n class="shrink-0 bg-white border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none">
+            <option value="he">🇮🇱 עברית</option>
+            <option value="en">🇺🇸 English (US)</option>
+          </select>
+        </div>
+
         <!-- Industry Template Picker -->
         <div class="space-y-1.5">
           <div class="text-xs font-extrabold text-slate-800">תחום פעילות / תבנית עבודה:</div>
@@ -3352,10 +3398,11 @@ NOTIFY pgrst, 'reload schema';
     </div>
   </div>
 
-  <script src="app-config.js?v=multiorder-v3"></script>
-  <script src="tenant-engine.js?v=multiorder-v3"></script>
-  <script src="app-core.js?v=multiorder-v3"></script>
-  <script src="app-features.js?v=multiorder-v3"></script>
+  <script src="app-config.js?v=multiorder-v4"></script>
+  <script src="i18n.js?v=multiorder-v4"></script>
+  <script src="tenant-engine.js?v=multiorder-v4"></script>
+  <script src="app-core.js?v=multiorder-v4"></script>
+  <script src="app-features.js?v=multiorder-v4"></script>
 
   <!-- ==================== FLOATING DOUBLE-SWIPE / BACK EXIT TOAST ==================== -->
   <div id="exitAppToastBar" class="hidden fixed bottom-24 left-4 right-4 z-[80] max-w-sm mx-auto pointer-events-none">

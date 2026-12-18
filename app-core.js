@@ -73,6 +73,22 @@ function moItemsIcon() {
   return moLbl('itemsIcon', '📦');
 }
 
+function isEnUi() {
+  return Boolean(window.I18n && window.I18n.isEn && window.I18n.isEn());
+}
+
+function moCatLbl(cat) {
+  return (window.TenantEngine && window.TenantEngine.translateCategory)
+    ? window.TenantEngine.translateCategory(cat)
+    : (cat || (isEnUi() ? 'General' : 'כללי'));
+}
+
+function moPrioLbl(p) {
+  return (window.I18n && window.I18n.priorityLabel)
+    ? window.I18n.priorityLabel(p)
+    : (p || 'רגילה');
+}
+
 function moCanonStatus(st) {
   return (window.TenantEngine && window.TenantEngine.normalizeCanonicalStatus)
     ? window.TenantEngine.normalizeCanonicalStatus(st)
@@ -1802,7 +1818,15 @@ function selectGateRole(role) {
 
   const hint = document.getElementById('gateRoleHint');
   if (hint) {
-    if (role === 'manager') {
+    if (isEnUi()) {
+      if (role === 'manager') {
+        hint.textContent = `${moLbl('manager', 'Manager')}: Full access to regions, ${moLbl('sites', 'sites')}, crew, reports & PINs`;
+      } else if (role === 'building') {
+        hint.textContent = `${moLbl('requester', 'Requester')}: Submit new ${moLbl('tasks', 'jobs')} and track real-time progress`;
+      } else {
+        hint.textContent = `${moLbl('worker', 'Crew')}: View active ${moLbl('tasks', 'jobs')}, update status & mark ${moStatusLbl('טופלה')}`;
+      }
+    } else if (role === 'manager') {
       hint.textContent = `${moLbl('manager', 'מנהל')}: גישה מלאה לניהול אזורים, ${moLbl('sites', 'אתרים')}, צוות, דוחות ושינוי קודים`;
     } else if (role === 'building') {
       hint.textContent = `${moLbl('requester', 'מזמין עבודה')}: פתיחת ${moLbl('tasks', 'משימות')} חדשות ומעקב בזמן אמת אחר כל הסטטוסים`;
@@ -2246,8 +2270,8 @@ function updateEditModeUi(skipRender = false) {
       mainNav.classList.add('grid-cols-2');
     }
     if (tabAdmin) tabAdmin.classList.add('hidden');
-    if (tabTechLabel) tabTechLabel.textContent = `כל ה${moLbl('tasks', 'משימות')} הפעילות`;
-    if (tabLeadLabel) tabLeadLabel.textContent = 'לפי אזור ויישוב';
+    if (tabTechLabel) tabTechLabel.textContent = isEnUi() ? `Active ${moLbl('tasks', 'Jobs')}` : `כל ה${moLbl('tasks', 'משימות')} הפעילות`;
+    if (tabLeadLabel) tabLeadLabel.textContent = isEnUi() ? 'By Region & City' : 'לפי אזור ויישוב';
     if (teacherView) teacherView.classList.add('hidden');
 
     document.getElementById('techProgressStats')?.classList.add('hidden');
@@ -3294,6 +3318,9 @@ function extractTownFromGarden(name) {
 }
 
 function formatHebrewDateShort(isoStr) {
+  if (window.I18n && window.I18n.isEn && window.I18n.isEn()) {
+    return window.I18n.formatRelativeDate(isoStr);
+  }
   if (!isoStr) return '';
   const d = new Date(isoStr);
   if (isNaN(d.getTime())) return '';
@@ -3413,7 +3440,9 @@ function buildNavigationInfo(gardenObj, fallbackLabel, fallbackTown) {
     };
   }
 
-  const fallbackQuery = [fallbackLabel, town, 'ישראל'].filter(Boolean).join(', ');
+  const hasHeChars = /[\u0590-\u05FF]/.test(`${fallbackLabel || ''} ${town || ''}`);
+  const countryHint = hasHeChars ? 'ישראל' : (isEnUi() ? '' : 'ישראל');
+  const fallbackQuery = [fallbackLabel, town, countryHint].filter(Boolean).join(', ');
   return {
     hasExact: false,
     label: `⚠️ לא הוגדרה כתובת / GPS ל${moLbl('siteShort', 'יעד')} זה`,
@@ -3663,17 +3692,17 @@ function setSyncState(state, detailMsg = '') {
 
   if (state === 'local') {
     dot.className = 'w-2 h-2 rounded-full bg-sky-300';
-    if (txt) txt.textContent = 'מצב מקומי';
+    if (txt) txt.textContent = isEnUi() ? 'Local Mode' : 'מצב מקומי';
     banner.classList.add('hidden');
-    if (modalStatus) modalStatus.textContent = '💾 ' + (detailMsg || 'מצב מקומי פעיל — ניתן לחבר Supabase בכל שלב');
+    if (modalStatus) modalStatus.textContent = '💾 ' + (detailMsg || (isEnUi() ? 'Local mode active — connect Supabase anytime for cloud sync' : 'מצב מקומי פעיל — ניתן לחבר Supabase בכל שלב'));
   } else if (state === 'online') {
     dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-    if (txt) txt.textContent = 'מסונכרן אונליין';
+    if (txt) txt.textContent = isEnUi() ? 'Cloud Synced' : 'מסונכרן אונליין';
     banner.classList.add('hidden');
-    if (modalStatus) modalStatus.textContent = '✅ מחובר ומסונכרן בזמן אמת מול Supabase';
+    if (modalStatus) modalStatus.textContent = isEnUi() ? '✅ Connected & synced live with Supabase' : '✅ מחובר ומסונכרן בזמן אמת מול Supabase';
   } else if (state === 'syncing') {
     dot.className = 'w-2 h-2 rounded-full bg-amber-300 animate-ping';
-    if (txt) txt.textContent = 'מסנכרן...';
+    if (txt) txt.textContent = isEnUi() ? 'Syncing...' : 'מסנכרן...';
   } else if (state === 'sql_needed') {
     dot.className = 'w-2 h-2 rounded-full bg-amber-400';
     if (txt) txt.textContent = isManagerMode() ? 'נדרש SQL' : 'אופליין';
@@ -4133,6 +4162,9 @@ function markUrgentTicketNotified(ticketId) {
 }
 
 function normalizeIsraeliPhoneForWa(rawPhone) {
+  if (window.I18n && window.I18n.normalizePhoneForWa) {
+    return window.I18n.normalizePhoneForWa(rawPhone);
+  }
   const digits = String(rawPhone || '').replace(/[^0-9]/g, '');
   if (!digits) return '';
   if (digits.startsWith('972')) return digits;
@@ -4229,16 +4261,23 @@ function buildUrgentTeamLeadMessage(ticketObj, targetManager = null) {
   const leadName = (regMgr && regMgr.name) ? regMgr.name : `מנהל אזור ${ctx.region}`;
   const nav = buildNavigationInfo(ctx.garden, ticketObj.kindergarten, ctx.town);
   const instWithAddr = gardenNameWithAddressText(ctx.garden, ticketObj.kindergarten, ctx.town);
-  const lines = [
-    `🚨 *התראת ${moLbl('task', 'משימה')} דחופה ל${leadName} (${ctx.region}) • ${getBrandCompanyName()}*`,
-    `${moSiteIcon()} *${moLbl('site', 'יעד')}:* ${instWithAddr}`,
-    `${moProfile().icon || '📋'} *${moLbl('issueField', 'פירוט')}:* ${ticketObj.title}`,
-    `👤 *${moLbl('worker', 'איש צוות')}:* ${ticketObj.assigned_to || 'לא משויך'}`
-  ];
-  if (ticketObj.description) lines.push(`📝 *פירוט:* ${ticketObj.description}`);
+  const lines = isEnUi()
+    ? [
+        `🚨 *URGENT ${moLbl('task', 'Job')} Alert for ${leadName} (${ctx.region}) • ${getBrandCompanyName()}*`,
+        `${moSiteIcon()} *${moLbl('site', 'Location')}:* ${instWithAddr}`,
+        `${moProfile().icon || '📋'} *${moLbl('issueField', 'Details')}:* ${ticketObj.title}`,
+        `👤 *${moLbl('worker', 'Assigned To')}:* ${ticketObj.assigned_to || 'Unassigned'}`
+      ]
+    : [
+        `🚨 *התראת ${moLbl('task', 'משימה')} דחופה ל${leadName} (${ctx.region}) • ${getBrandCompanyName()}*`,
+        `${moSiteIcon()} *${moLbl('site', 'יעד')}:* ${instWithAddr}`,
+        `${moProfile().icon || '📋'} *${moLbl('issueField', 'פירוט')}:* ${ticketObj.title}`,
+        `👤 *${moLbl('worker', 'איש צוות')}:* ${ticketObj.assigned_to || 'לא משויך'}`
+      ];
+  if (ticketObj.description) lines.push(isEnUi() ? `📝 *Notes:* ${ticketObj.description}` : `📝 *פירוט:* ${ticketObj.description}`);
   if (nav.hasExact) lines.push(`🧭 *Waze:* ${nav.wazeUrl}`);
   lines.push('');
-  lines.push(`🔗 *לפתיחת האפליקציה:* ${getAppBaseUrl()}`);
+  lines.push(isEnUi() ? `🔗 *Open in App:* ${getAppBaseUrl()}` : `🔗 *לפתיחת האפליקציה:* ${getAppBaseUrl()}`);
   return lines.join('\n');
 }
 
@@ -7269,7 +7308,9 @@ function buildShoppingListWhatsAppText() {
   if (!filteredManual.length && !filteredTickets.length) return '';
 
   const lines = [
-    `*${moLbl('shoppingTitle', 'רשימת ציוד והצטיידות')} (${shoppingGroupMode === 'institution' ? `לפי ${moLbl('siteShort', 'יעד')}` : 'לפי קטגוריות'}) • ${getBrandCompanyName()}* 🛒`,
+    isEnUi()
+      ? `*${moLbl('shoppingTitle', 'Supplies List')} (${shoppingGroupMode === 'institution' ? `By ${moLbl('siteShort', 'Site')}` : 'By Category'}) • ${getBrandCompanyName()}* 🛒`
+      : `*${moLbl('shoppingTitle', 'רשימת ציוד והצטיידות')} (${shoppingGroupMode === 'institution' ? `לפי ${moLbl('siteShort', 'יעד')}` : 'לפי קטגוריות'}) • ${getBrandCompanyName()}* 🛒`,
     ''
   ];
 
@@ -8342,6 +8383,9 @@ function setTeacherOnlyMine(onlyMine) {
 }
 
 function formatDateTimeShortHe(isoStr) {
+  if (window.I18n && window.I18n.isEn && window.I18n.isEn()) {
+    return window.I18n.formatDateTimeShort(isoStr);
+  }
   if (!isoStr) return '';
   const d = new Date(isoStr);
   if (isNaN(d.getTime())) return '';
@@ -8354,6 +8398,9 @@ function formatDateTimeShortHe(isoStr) {
 }
 
 function formatDateOnlyShortHe(isoStr) {
+  if (window.I18n && window.I18n.isEn && window.I18n.isEn()) {
+    return window.I18n.formatDateShort(isoStr);
+  }
   if (!isoStr) return '';
   const d = new Date(isoStr);
   if (isNaN(d.getTime())) return '';
