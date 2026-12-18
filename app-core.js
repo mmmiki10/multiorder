@@ -3738,48 +3738,51 @@ async function flushOfflineOutbox() {
   return !hadError;
 }
 
+let lastCloudSyncTimeIso = '';
+let currentCloudSyncState = 'syncing';
+
 function setSyncState(state, detailMsg = '') {
+  currentCloudSyncState = state;
   const dot = document.getElementById('syncDot');
   const txt = document.getElementById('syncText');
   const banner = document.getElementById('cloudWarningBanner');
   const modalStatus = document.getElementById('sqlModalStatusText');
 
   if (offlineOutbox.length > 0 && state !== 'syncing') {
-    dot.className = 'w-2 h-2 rounded-full bg-rose-400 animate-ping';
-    if (txt) txt.textContent = `תור סנכרון (${offlineOutbox.length})`;
+    if (dot) dot.className = 'w-2 h-2 rounded-full bg-rose-400 animate-ping';
+    if (txt) txt.textContent = isEnUi() ? `Sync Queue (${offlineOutbox.length})` : `תור סנכרון (${offlineOutbox.length})`;
+    renderCloudStatusModal();
     return;
   }
 
   if (state === 'local') {
-    dot.className = 'w-2 h-2 rounded-full bg-sky-300';
+    if (dot) dot.className = 'w-2 h-2 rounded-full bg-sky-300';
     if (txt) txt.textContent = isEnUi() ? 'Local Mode' : 'מצב מקומי';
-    banner.classList.add('hidden');
-    if (modalStatus) modalStatus.textContent = '💾 ' + (detailMsg || (isEnUi() ? 'Local mode active — connect Supabase anytime for cloud sync' : 'מצב מקומי פעיל — ניתן לחבר Supabase בכל שלב'));
+    if (banner) banner.classList.add('hidden');
+    if (modalStatus) modalStatus.textContent = '💾 ' + (detailMsg || (isEnUi() ? 'Local mode active — data saved on this device' : 'מצב מקומי פעיל — הנתונים שמורים במכשיר זה'));
   } else if (state === 'online') {
-    dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+    lastCloudSyncTimeIso = new Date().toISOString();
+    if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
     if (txt) txt.textContent = isEnUi() ? 'Cloud Synced' : 'מסונכרן אונליין';
-    banner.classList.add('hidden');
-    if (modalStatus) modalStatus.textContent = isEnUi() ? '✅ Connected & synced live with Supabase' : '✅ מחובר ומסונכרן בזמן אמת מול Supabase';
+    if (banner) banner.classList.add('hidden');
+    if (modalStatus) modalStatus.textContent = isEnUi() ? '✅ Connected & synced in real time' : '✅ מחובר ומסונכרן בזמן אמת';
   } else if (state === 'syncing') {
-    dot.className = 'w-2 h-2 rounded-full bg-amber-300 animate-ping';
+    if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-300 animate-ping';
     if (txt) txt.textContent = isEnUi() ? 'Syncing...' : 'מסנכרן...';
   } else if (state === 'sql_needed') {
-    dot.className = 'w-2 h-2 rounded-full bg-amber-400';
-    if (txt) txt.textContent = isManagerMode() ? 'נדרש SQL' : 'אופליין';
-    if (isManagerMode()) {
-      banner.classList.remove('hidden');
-    } else {
-      banner.classList.add('hidden');
-    }
-    if (detailMsg) {
-      document.getElementById('cloudWarningMsg').textContent = detailMsg;
-      if (modalStatus) modalStatus.textContent = '⚠️ ' + detailMsg;
-    }
+    if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+    if (txt) txt.textContent = isEnUi() ? 'Offline' : 'אופליין';
+    if (banner) banner.classList.remove('hidden');
+    const cleanMsg = detailMsg || (isEnUi() ? 'Temporary cloud connection issue — changes are saved locally.' : 'בעיית תקשורת זמנית עם הענן — השינויים שמורים במכשיר.');
+    const warnEl = document.getElementById('cloudWarningMsg');
+    if (warnEl) warnEl.textContent = cleanMsg;
+    if (modalStatus) modalStatus.textContent = '⚠️ ' + cleanMsg;
   } else {
-    dot.className = 'w-2 h-2 rounded-full bg-rose-400';
-    if (txt) txt.textContent = 'אופליין';
-    if (detailMsg && modalStatus) modalStatus.textContent = '❌ ' + detailMsg;
+    if (dot) dot.className = 'w-2 h-2 rounded-full bg-rose-400';
+    if (txt) txt.textContent = isEnUi() ? 'Offline' : 'אופליין';
+    if (detailMsg && modalStatus) modalStatus.textContent = '📡 ' + detailMsg;
   }
+  renderCloudStatusModal();
 }
 
 function escapeHtml(str) {
@@ -4504,7 +4507,7 @@ async function ensureArchiveLoaded(showFeedback = false) {
 
 async function syncFromCloud(seedIfEmpty = false) {
   if (!hasCloudBackend()) {
-    setSyncState('local', 'מצב מקומי — להפעלת סנכרון צוות חבר Supabase בקובץ app-config.js');
+    setSyncState('local', isEnUi() ? 'Local mode — data saved on this device' : 'מצב מקומי — הנתונים נשמרים במכשיר');
     return;
   }
   if (isSyncingNow) return;
@@ -4558,11 +4561,8 @@ async function syncFromCloud(seedIfEmpty = false) {
     const closedCountRes = results[2];
 
     if (ticketsRes.error) {
-      if (ticketsRes.error.code === '42P01' || ticketsRes.error.code === 'PGRST205') {
-        setSyncState('sql_needed', 'טבלת tickets עדיין לא הוקמה ב-Supabase. לחץ על "הצג SQL" והרץ אותו.');
-      } else {
-        setSyncState('sql_needed', 'שגיאת גישה לטבלת tickets: ' + ticketsRes.error.message);
-      }
+      console.warn('Cloud tickets sync error:', ticketsRes.error);
+      setSyncState('sql_needed', isEnUi() ? 'Temporary cloud sync error — please try again shortly.' : 'בעיית תקשורת זמנית עם הענן — נסה לרענן שוב בעוד רגע.');
       isSyncingNow = false;
       return;
     }
@@ -4603,7 +4603,8 @@ async function syncFromCloud(seedIfEmpty = false) {
 
     if (configRes.error) {
       invalidatePerfCaches();
-      setSyncState('sql_needed', 'הקריאות מסונכרנות, אך טבלת app_config חסרה. לחץ "הצג SQL" להוספה.');
+      console.warn('Cloud config sync error:', configRes.error);
+      setSyncState('sql_needed', isEnUi() ? 'Partial cloud sync — please try refreshing again.' : 'סנכרון חלקי מול הענן — נסה לרענן שוב.');
       saveLocalCache();
       syncDirectoryControls();
       renderAll();
@@ -8277,23 +8278,57 @@ function openAddressEditorForActiveTicket() {
   openAddressModal(ctx.garden ? ctx.garden.id : '', t.kindergarten, ctx.town);
 }
 
-// ==================== SQL MODAL ====================
+// ==================== CLOUD & SYNC STATUS MODAL ====================
+function renderCloudStatusModal() {
+  const connEl = document.getElementById('cloudStatusConnBadge');
+  const queueEl = document.getElementById('cloudStatusQueueVal');
+  const lastEl = document.getElementById('cloudStatusLastSyncVal');
+  const en = isEnUi();
+
+  if (connEl) {
+    if (currentCloudSyncState === 'online' && offlineOutbox.length === 0) {
+      connEl.textContent = en ? '✅ Connected' : '✅ פעיל ומחובר';
+      connEl.className = 'text-xs sm:text-sm font-extrabold text-emerald-700 mt-1';
+    } else if (currentCloudSyncState === 'syncing') {
+      connEl.textContent = en ? '🔄 Syncing...' : '🔄 מסנכרן...';
+      connEl.className = 'text-xs sm:text-sm font-extrabold text-amber-700 mt-1';
+    } else if (currentCloudSyncState === 'local') {
+      connEl.textContent = en ? '💾 Local Only' : '💾 מצב מקומי';
+      connEl.className = 'text-xs sm:text-sm font-extrabold text-sky-700 mt-1';
+    } else {
+      connEl.textContent = en ? '📡 Offline' : '📡 מנותק זמנית';
+      connEl.className = 'text-xs sm:text-sm font-extrabold text-rose-700 mt-1';
+    }
+  }
+
+  if (queueEl) {
+    const cnt = Array.isArray(offlineOutbox) ? offlineOutbox.length : 0;
+    queueEl.textContent = cnt === 0
+      ? (en ? '0 pending' : 'הכל מסונכרן (0)')
+      : (en ? `${cnt} pending` : `${cnt} ממתינים לשליחה`);
+    queueEl.className = cnt === 0
+      ? 'text-xs sm:text-sm font-extrabold text-emerald-700 mt-1'
+      : 'text-xs sm:text-sm font-extrabold text-amber-700 mt-1';
+  }
+
+  if (lastEl) {
+    if (lastCloudSyncTimeIso) {
+      const d = new Date(lastCloudSyncTimeIso);
+      lastEl.textContent = d.toLocaleTimeString(en ? 'en-US' : 'he-IL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    } else {
+      lastEl.textContent = en ? 'Just now' : 'טרם סונכרן';
+    }
+  }
+}
+
 function openSqlModal() {
-  document.getElementById('sqlModal').classList.remove('hidden');
+  renderCloudStatusModal();
+  document.getElementById('sqlModal')?.classList.remove('hidden');
 }
 
 function closeSqlModal() {
-  document.getElementById('sqlModal').classList.add('hidden');
+  document.getElementById('sqlModal')?.classList.add('hidden');
   flushPendingSyncIfIdle();
-}
-
-function copySqlCommand() {
-  const code = document.getElementById('sqlSetupCode').textContent;
-  navigator.clipboard.writeText(code).then(() => {
-    const btn = document.getElementById('copySqlBtn');
-    btn.textContent = '✅ הועתק! הדבק ב-SQL Editor ב-Supabase';
-    setTimeout(() => { btn.textContent = '📋 העתק פקודת SQL'; }, 3000);
-  });
 }
 
 // ==================== TICKET DATES, AGE BADGE & CLOSING AUDIT LOG ====================

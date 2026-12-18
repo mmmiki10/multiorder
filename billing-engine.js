@@ -672,7 +672,7 @@ window.BillingEngine = (function () {
   async function submitOwnerAuthForm(e) {
     if (e) e.preventDefault();
     if (!sbClient || !sbClient.auth) {
-      alert(isEn() ? 'Cloud connection required.' : 'נדרש חיבור לענן Supabase.');
+      alert(isEn() ? 'Cloud connection required.' : 'נדרש חיבור פעיל לאינטרנט.');
       return;
     }
     const email = (document.getElementById('ownerAuthEmailInput')?.value || '').trim();

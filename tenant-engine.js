@@ -2021,7 +2021,7 @@ window.TenantEngine = (function () {
         saveActiveOrg(localMatch);
         return localMatch;
       }
-      throw new Error('האפליקציה במצב מקומי ללא ענן — כדי להצטרף לצוות ממכשיר אחר יש לחבר Supabase בקובץ app-config.js.');
+      throw new Error('אין חיבור לענן כרגע — ודא שיש חיבור לאינטרנט ונסה שוב.');
     }
     const { data, error } = await sbClient.rpc('find_organization_by_invite', { p_code: code });
     if (error) {

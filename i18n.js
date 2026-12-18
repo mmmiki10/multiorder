@@ -49,7 +49,7 @@ window.I18n = (function () {
     syncLocal: { he: 'מצב מקומי', en: 'Local Mode' },
     syncing: { he: 'מסנכרן...', en: 'Syncing...' },
     offline: { he: 'אופליין', en: 'Offline' },
-    sqlNeeded: { he: 'נדרש SQL', en: 'Setup SQL' },
+    cloudIssue: { he: 'בעיית חיבור', en: 'Sync Issue' },
     waiting5s: { he: 'ממתין 5 שנ׳...', en: 'Syncing in 5s...' },
     menu: { he: 'תפריט', en: 'Menu' },
     close: { he: 'סגור', en: 'Close' },
@@ -148,9 +148,9 @@ window.I18n = (function () {
     '💬 שלח בוואטסאפ': '💬 Send via WhatsApp',
     '💬 נקלט מווצאפ ושובץ במקום המתאים!': '💬 Imported from WhatsApp & assigned!',
     '📄 דוח נסרק ושובץ בהצלחה!': '📄 List scanned & imported!',
-    '⚠️ נדרשת הקמת טבלת סנכרון חד-פעמית ב-Supabase': '⚠️ One-time Supabase Cloud Setup Required',
-    'כדי שכל הנתונים יסתנכרנו אונליין בין כל המכשירים, הרץ את פקודת ה-SQL ב-Supabase.': 'Run the one-time SQL script in Supabase to enable live multi-device cloud sync.',
-    'הצג SQL': 'View SQL',
+    '⚠️ בעיית תקשורת זמנית עם הענן': '⚠️ Temporary Cloud Connection Issue',
+    'השינויים נשמרים במכשיר ויסתנכרנו אוטומטית כשהחיבור יתחדש.': 'Changes are saved on this device and will sync automatically once back online.',
+    '🔄 נסה שוב': '🔄 Retry',
 
     // Main Views & Filters
     'מוקד': 'Portal •',
@@ -500,7 +500,7 @@ window.I18n = (function () {
     'ניהול מערכת (': 'Admin Controls (',
     'מיתוג חברה, לוגו, תחום וקוד הזמנה לצוות': 'Company Branding, Logo, Industry & Team Invite',
     'גיבוי, שחזור ומכונת זמן (קובץ + ענן)': 'Backup, Restore & Time Machine (File + Cloud)',
-    'סטטוס ענן, SQL ואחסון תמונות': 'Cloud Sync Status, SQL & Storage',
+    'סטטוס סנכרון וענן': 'Cloud & Sync Status',
     'שתף את האפליקציה': 'Share App',
     'התקן אפליקציה בטלפון': 'Install App on Phone',
     'התקן אפליקציה עכשיו (לחיצה אחת)': 'Install App Now (1-Tap)',
@@ -689,11 +689,14 @@ window.I18n = (function () {
     'האם לפתוח משימה חדשה ולנתב אליה את הפריט?': 'Create a new job and link this item?',
     'לפריטים הבאים לא נמצאה משימה פתוחה מתאימה:': 'No matching open job found for these items:',
 
-    // SQL Modal
-    'סטטוס חיבור ל-Supabase': 'Supabase Cloud Sync Status',
-    'בדיקת חיבור למסד הנתונים בענן': 'Check cloud database connection',
-    '📋 העתק פקודת SQL': '📋 Copy SQL Script',
-    'בדוק שוב': 'Re-Check',
+    // Cloud & Sync Status Modal
+    'מצב חיבור וגיבוי בזמן אמת': 'Real-time cloud sync & backup status',
+    'חיבור לענן': 'Cloud Status',
+    'שינויים ממתינים': 'Pending Sync',
+    'סנכרון אחרון': 'Last Synced',
+    'אחסון ותמונות': 'Cloud Storage',
+    '☁️ גיבוי אוטומטי': '☁️ Auto-Backup',
+    'כל הנתונים והתמונות של העסק שלך מסתנכרנים אוטומטית בין כל המכשירים. במקרה של ניתוק אינטרנט, הפעולות נשמרות זמנית במכשיר ונשלחות אוטומטית כשהקליטה חוזרת.': 'All your workspace data and photos sync automatically across devices. If you go offline, changes are stored safely on your device and synced once reconnected.',
 
     // Dynamic strings from JS
     'אין הערות פתיחה נוספות': 'No additional notes',
@@ -1154,7 +1157,7 @@ window.I18n = (function () {
     isApplying = true;
     try {
       const enMode = isEn();
-      const skipIds = new Set(['sqlSetupCode']);
+      const skipIds = new Set();
 
       const walk = (node) => {
         if (!node) return;
@@ -1164,7 +1167,7 @@ window.I18n = (function () {
           if (!parent) return;
           const tag = parent.tagName;
           if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'CODE' || tag === 'PRE') return;
-          if (parent.closest && (parent.closest('#sqlSetupCode') || parent.closest('[data-no-i18n]'))) return;
+          if (parent.closest && parent.closest('[data-no-i18n]')) return;
 
           if (enMode) {
             const cur = node.nodeValue || '';

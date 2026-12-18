@@ -431,14 +431,14 @@
     </div>
   </div>
 
-  <!-- Cloud Setup Warning Banner -->
+  <!-- Cloud Connection Warning Banner -->
   <div id="cloudWarningBanner" class="hidden max-w-4xl mx-auto px-4 pt-3">
     <div class="bg-amber-50 border border-amber-300 text-amber-950 rounded-2xl p-3.5 flex items-center justify-between gap-3 shadow-sm">
       <div class="text-xs leading-relaxed">
-        <strong class="block text-amber-900">⚠️ נדרשת הקמת טבלת סנכרון חד-פעמית ב-Supabase</strong>
-        <span id="cloudWarningMsg">כדי שכל הנתונים יסתנכרנו אונליין בין כל המכשירים, הרץ את פקודת ה-SQL ב-Supabase.</span>
+        <strong class="block text-amber-900">⚠️ בעיית תקשורת זמנית עם הענן</strong>
+        <span id="cloudWarningMsg">השינויים נשמרים במכשיר ויסתנכרנו אוטומטית כשהחיבור יתחדש.</span>
       </div>
-      <button onclick="openSqlModal()" class="shrink-0 bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold px-3 py-2 rounded-xl shadow-sm">הצג SQL</button>
+      <button onclick="manualRefresh()" class="shrink-0 bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold px-3 py-2 rounded-xl shadow-sm">🔄 נסה שוב</button>
     </div>
   </div>
 
@@ -1543,482 +1543,47 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL: SQL SETUP HELPER ==================== -->
-  <div id="sqlModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl max-h-[92vh] overflow-y-auto">
+  <!-- ==================== MODAL: CLOUD & SYNC STATUS ==================== -->
+  <div id="sqlModal" onclick="if(event.target===this) closeSqlModal()" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-        <div>
-          <h3 class="text-lg font-extrabold text-slate-900">סטטוס חיבור ל-Supabase</h3>
-          <p id="sqlModalStatusText" class="text-xs text-slate-500">בדיקת חיבור למסד הנתונים בענן</p>
+        <div class="flex items-center gap-2.5">
+          <span class="w-10 h-10 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center text-xl">☁️</span>
+          <div>
+            <h3 class="text-base sm:text-lg font-extrabold text-slate-900">סטטוס סנכרון וענן</h3>
+            <p id="sqlModalStatusText" class="text-xs text-slate-500">מצב חיבור וגיבוי בזמן אמת</p>
+          </div>
         </div>
-        <button onclick="closeSqlModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center">✕</button>
+        <button type="button" onclick="closeSqlModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center">✕</button>
       </div>
 
       <div class="mt-4 space-y-3">
-        <p class="text-xs text-slate-700 leading-relaxed">
-          האפליקציה מוכנה לחיבור לפרויקט <b>Supabase</b> הפרטי שלך (הגדר ב-<code>app-config.js</code>). אם הסנכרון מציג שגיאה או שהנתונים לא נשמרים בענן, העתק את הפקודה למטה, פתח ב-Supabase את <b>SQL Editor</b>, הדבק ולחץ <b>Run</b>:
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <div class="text-[11px] font-bold text-slate-500">חיבור לענן</div>
+            <div id="cloudStatusConnBadge" class="text-xs sm:text-sm font-extrabold text-emerald-700 mt-1">✅ פעיל ומחובר</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <div class="text-[11px] font-bold text-slate-500">שינויים ממתינים</div>
+            <div id="cloudStatusQueueVal" class="text-xs sm:text-sm font-extrabold text-slate-900 mt-1">0 ממתינים</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <div class="text-[11px] font-bold text-slate-500">סנכרון אחרון</div>
+            <div id="cloudStatusLastSyncVal" class="text-xs sm:text-sm font-extrabold text-slate-900 mt-1">—</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <div class="text-[11px] font-bold text-slate-500">אחסון ותמונות</div>
+            <div class="text-xs sm:text-sm font-extrabold text-teal-800 mt-1">☁️ גיבוי אוטומטי</div>
+          </div>
+        </div>
+
+        <p class="text-xs text-slate-600 bg-teal-50/70 border border-teal-200/80 rounded-xl p-3 leading-relaxed">
+          כל הנתונים והתמונות של העסק שלך מסתנכרנים אוטומטית בין כל המכשירים. במקרה של ניתוק אינטרנט, הפעולות נשמרות זמנית במכשיר ונשלחות אוטומטית כשהקליטה חוזרת.
         </p>
 
-        <pre id="sqlSetupCode" dir="ltr" class="bg-slate-900 text-emerald-300 text-[11px] p-3 rounded-xl overflow-x-auto leading-relaxed select-all">-- =====================================================================
--- MultiOrder Global • Multi-Tenant + Subscriptions + Owner Auth (v3.1)
--- בטוח להרצה חוזרת ב-SQL Editor של Supabase (שומר את כל הנתונים הקיימים!)
--- =====================================================================
-
--- 1. טבלת תבניות תחומים גלובלית
-CREATE TABLE IF NOT EXISTS public.industry_templates (
-  id text PRIMARY KEY,
-  version int DEFAULT 2,
-  name_he text NOT NULL,
-  name_en text NOT NULL,
-  icon text DEFAULT &#x27;🛠️&#x27;,
-  default_color text DEFAULT &#x27;#0f766e&#x27;,
-  config jsonb NOT NULL,
-  updated_at timestamptz DEFAULT now()
-);
-
--- 2. טבלת ארגונים / עסקים
-CREATE TABLE IF NOT EXISTS public.organizations (
-  id text PRIMARY KEY,
-  invite_code text UNIQUE NOT NULL,
-  company_name text NOT NULL,
-  logo_url text DEFAULT &#x27;&#x27;,
-  brand_color text DEFAULT &#x27;#0f766e&#x27;,
-  template_id text NOT NULL REFERENCES public.industry_templates(id) DEFAULT &#x27;maintenance&#x27;,
-  lang text DEFAULT &#x27;he&#x27;,
-  custom_labels jsonb DEFAULT &#x27;{}&#x27;::jsonb,
-  custom_categories jsonb DEFAULT &#x27;[]&#x27;::jsonb,
-  created_at timestamptz DEFAULT now(),
-  updated_at timestamptz DEFAULT now()
-);
-
--- שדרוג עמודות מנויים, תקופת ניסיון, חשבון בעל עסק ומחלקות (ארגון)
-ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS owner_user_id uuid;
-ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS owner_email text DEFAULT &#x27;&#x27;;
-ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS plan text NOT NULL DEFAULT &#x27;trial&#x27;;
-ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS billing_cycle text DEFAULT &#x27;monthly&#x27;;
-ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS subscription_status text NOT NULL DEFAULT &#x27;trialing&#x27;;
-ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS trial_ends_at timestamptz DEFAULT (now() + interval &#x27;30 days&#x27;);
-ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS current_period_end timestamptz;
-ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS billing_provider text DEFAULT &#x27;&#x27;;
-ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS billing_customer_id text DEFAULT &#x27;&#x27;;
-ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS billing_subscription_id text DEFAULT &#x27;&#x27;;
-ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS parent_org_id text DEFAULT &#x27;&#x27;;
-
--- הענקת 30 ימי ניסיון לארגונים קיימים שעוד לא היה להם תאריך סיום ניסיון
-UPDATE public.organizations
-SET trial_ends_at = now() + interval &#x27;30 days&#x27;,
-    plan = COALESCE(NULLIF(plan, &#x27;&#x27;), &#x27;trial&#x27;),
-    subscription_status = COALESCE(NULLIF(subscription_status, &#x27;&#x27;), &#x27;trialing&#x27;)
-WHERE trial_ends_at IS NULL AND plan = &#x27;trial&#x27;;
-
--- 3. טבלת קודי הפעלה / רישיונות (למכירה ישירה, ביט, העברה בנקאית או VIP)
-CREATE TABLE IF NOT EXISTS public.activation_codes (
-  code text PRIMARY KEY,
-  plan text NOT NULL CHECK (plan IN (&#x27;starter&#x27;, &#x27;business&#x27;, &#x27;enterprise&#x27;)),
-  duration_days int NOT NULL DEFAULT 30,
-  max_uses int NOT NULL DEFAULT 1,
-  used_count int NOT NULL DEFAULT 0,
-  active boolean NOT NULL DEFAULT true,
-  notes text DEFAULT &#x27;&#x27;,
-  created_at timestamptz DEFAULT now()
-);
-
--- 4. טבלת משימות / קריאות / משלוחים — מבודדת לפי organization_id
-CREATE TABLE IF NOT EXISTS public.tickets (
-  organization_id text NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
-  id text NOT NULL,
-  town text DEFAULT &#x27;&#x27;,
-  kindergarten text DEFAULT &#x27;&#x27;,
-  category text DEFAULT &#x27;כללי&#x27;,
-  title text NOT NULL,
-  description text DEFAULT &#x27;&#x27;,
-  priority text DEFAULT &#x27;רגילה&#x27;,
-  status text DEFAULT &#x27;פתוחה&#x27;,
-  assigned_to text DEFAULT &#x27;&#x27;,
-  materials jsonb DEFAULT &#x27;[]&#x27;::jsonb,
-  photo_before text DEFAULT &#x27;&#x27;,
-  photo_after text DEFAULT &#x27;&#x27;,
-  notes text DEFAULT &#x27;&#x27;,
-  created_at timestamptz DEFAULT now(),
-  PRIMARY KEY (organization_id, id)
-);
-
--- 5. טבלת הגדרות ונתוני הארגון
-CREATE TABLE IF NOT EXISTS public.app_config (
-  organization_id text NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
-  key text NOT NULL,
-  value jsonb NOT NULL,
-  updated_at timestamptz DEFAULT now(),
-  PRIMARY KEY (organization_id, key)
-);
-
-CREATE INDEX IF NOT EXISTS idx_mo_tickets_org_status ON public.tickets (organization_id, status);
-CREATE INDEX IF NOT EXISTS idx_mo_app_config_org ON public.app_config (organization_id);
-CREATE INDEX IF NOT EXISTS idx_mo_orgs_invite ON public.organizations (upper(invite_code));
-CREATE INDEX IF NOT EXISTS idx_mo_orgs_owner ON public.organizations (owner_user_id);
-CREATE INDEX IF NOT EXISTS idx_mo_orgs_parent ON public.organizations (parent_org_id);
-
--- 6. פונקציות שרת (שעון שרת, איתור חברה, חשבון בעל עסק, והפעלת קוד מנוי)
-CREATE OR REPLACE FUNCTION public.get_server_time()
-RETURNS timestamptz
-LANGUAGE sql
-SECURITY DEFINER
-AS $$
-  SELECT now();
-$$;
-
-CREATE OR REPLACE FUNCTION public.find_organization_by_invite(p_code text)
-RETURNS SETOF public.organizations
-LANGUAGE sql
-SECURITY DEFINER
-AS $$
-  SELECT * FROM public.organizations
-  WHERE upper(invite_code) = upper(trim(p_code))
-  LIMIT 1;
-$$;
-
--- בדיקת הרשאת כתיבה אמיתית בשרת (שעון Supabase — לא ניתן לזייף מהטלפון)
-CREATE OR REPLACE FUNCTION public.mo_org_can_write(p_org_id text)
-RETURNS boolean
-LANGUAGE plpgsql
-SECURITY DEFINER
-AS $$
-DECLARE
-  v_org public.organizations%ROWTYPE;
-  v_parent public.organizations%ROWTYPE;
-BEGIN
-  SELECT * INTO v_org FROM public.organizations WHERE id = p_org_id;
-  IF NOT FOUND THEN
-    RETURN false;
-  END IF;
-
-  -- אם זו מחלקת משנה בחבילת Enterprise, בודקים את ארגון-האב
-  IF COALESCE(v_org.parent_org_id, &#x27;&#x27;) &lt;&gt; &#x27;&#x27; THEN
-    SELECT * INTO v_parent FROM public.organizations WHERE id = v_org.parent_org_id;
-    IF FOUND AND v_parent.plan = &#x27;enterprise&#x27; AND v_parent.subscription_status = &#x27;active&#x27;
-       AND (v_parent.current_period_end IS NULL OR v_parent.current_period_end &gt; now()) THEN
-      RETURN true;
-    END IF;
-  END IF;
-
-  -- תקופת ניסיון פעילה
-  IF v_org.plan = &#x27;trial&#x27; THEN
-    RETURN (v_org.trial_ends_at IS NULL OR v_org.trial_ends_at &gt; now());
-  END IF;
-
-  -- מנוי פעיל בתשלום
-  IF v_org.plan IN (&#x27;starter&#x27;, &#x27;business&#x27;, &#x27;enterprise&#x27;) AND v_org.subscription_status = &#x27;active&#x27; THEN
-    RETURN (v_org.current_period_end IS NULL OR v_org.current_period_end &gt; now());
-  END IF;
-
-  RETURN false;
-END;
-$$;
-
--- הגנה בצד השרת: מניעת זיוף שדות מנוי ותאריך ניסיון מהדפדפן
-CREATE OR REPLACE FUNCTION public.mo_protect_org_billing_fields()
-RETURNS trigger
-LANGUAGE plpgsql
-AS $$
-DECLARE
-  v_parent public.organizations%ROWTYPE;
-  v_dept_count int;
-BEGIN
-  IF current_setting(&#x27;role&#x27;, true) IN (&#x27;anon&#x27;, &#x27;authenticated&#x27;)
-     AND coalesce(current_setting(&#x27;app.mo_allow_billing_write&#x27;, true), &#x27;&#x27;) &lt;&gt; &#x27;1&#x27; THEN
-    IF TG_OP = &#x27;INSERT&#x27; THEN
-      -- אם בעל מנוי Enterprise פותח מחלקה נוספת (עד 3 מחלקות כולל הראשית)
-      IF COALESCE(NEW.parent_org_id, &#x27;&#x27;) &lt;&gt; &#x27;&#x27; THEN
-        SELECT * INTO v_parent FROM public.organizations WHERE id = NEW.parent_org_id;
-        SELECT count(*) INTO v_dept_count FROM public.organizations WHERE parent_org_id = NEW.parent_org_id;
-        IF FOUND AND v_parent.plan = &#x27;enterprise&#x27; AND v_parent.subscription_status = &#x27;active&#x27;
-           AND (v_parent.current_period_end IS NULL OR v_parent.current_period_end &gt; now())
-           AND v_dept_count &lt; 2 THEN
-          NEW.plan := &#x27;enterprise&#x27;;
-          NEW.subscription_status := &#x27;active&#x27;;
-          NEW.current_period_end := v_parent.current_period_end;
-          NEW.billing_provider := v_parent.billing_provider;
-          NEW.trial_ends_at := v_parent.trial_ends_at;
-        ELSE
-          NEW.parent_org_id := &#x27;&#x27;;
-          NEW.plan := &#x27;trial&#x27;;
-          NEW.subscription_status := &#x27;trialing&#x27;;
-          NEW.trial_ends_at := now() + interval &#x27;30 days&#x27;;
-          NEW.current_period_end := NULL;
-          NEW.billing_provider := &#x27;&#x27;;
-        END IF;
-      ELSE
-        NEW.plan := &#x27;trial&#x27;;
-        NEW.subscription_status := &#x27;trialing&#x27;;
-        NEW.trial_ends_at := now() + interval &#x27;30 days&#x27;;
-        NEW.current_period_end := NULL;
-        NEW.billing_provider := &#x27;&#x27;;
-        NEW.billing_customer_id := &#x27;&#x27;;
-        NEW.billing_subscription_id := &#x27;&#x27;;
-      END IF;
-    ELSIF TG_OP = &#x27;UPDATE&#x27; THEN
-      NEW.plan := OLD.plan;
-      NEW.billing_cycle := OLD.billing_cycle;
-      NEW.subscription_status := OLD.subscription_status;
-      NEW.trial_ends_at := OLD.trial_ends_at;
-      NEW.current_period_end := OLD.current_period_end;
-      NEW.billing_provider := OLD.billing_provider;
-      NEW.billing_customer_id := OLD.billing_customer_id;
-      NEW.billing_subscription_id := OLD.billing_subscription_id;
-      NEW.parent_org_id := OLD.parent_org_id;
-      -- מניעת השתלטות על בעלות של ארגון שכבר משויך לבעלים אחר
-      IF OLD.owner_user_id IS NOT NULL AND NEW.owner_user_id IS DISTINCT FROM OLD.owner_user_id THEN
-        NEW.owner_user_id := OLD.owner_user_id;
-        NEW.owner_email := OLD.owner_email;
-      END IF;
-    END IF;
-  END IF;
-  RETURN NEW;
-END;
-$$;
-
-DROP TRIGGER IF EXISTS trg_mo_protect_org_billing ON public.organizations;
-CREATE TRIGGER trg_mo_protect_org_billing
-  BEFORE INSERT OR UPDATE ON public.organizations
-  FOR EACH ROW EXECUTE FUNCTION public.mo_protect_org_billing_fields();
-
--- אכיפת מצב צפייה-בלבד בשרת על טבלאות tickets ו-app_config כשהניסיון או המנוי פגו
-CREATE OR REPLACE FUNCTION public.mo_enforce_ticket_subscription()
-RETURNS trigger
-LANGUAGE plpgsql
-AS $$
-DECLARE
-  v_org_id text;
-BEGIN
-  IF current_setting(&#x27;role&#x27;, true) IN (&#x27;anon&#x27;, &#x27;authenticated&#x27;) THEN
-    v_org_id := CASE WHEN TG_OP = &#x27;DELETE&#x27; THEN OLD.organization_id ELSE NEW.organization_id END;
-    IF NOT public.mo_org_can_write(v_org_id) THEN
-      RAISE EXCEPTION &#x27;MO_SUBSCRIPTION_EXPIRED&#x27; USING ERRCODE = &#x27;P0001&#x27;;
-    END IF;
-  END IF;
-  IF TG_OP = &#x27;DELETE&#x27; THEN
-    RETURN OLD;
-  END IF;
-  RETURN NEW;
-END;
-$$;
-
-DROP TRIGGER IF EXISTS trg_mo_enforce_ticket_sub ON public.tickets;
-CREATE TRIGGER trg_mo_enforce_ticket_sub
-  BEFORE INSERT OR UPDATE OR DELETE ON public.tickets
-  FOR EACH ROW EXECUTE FUNCTION public.mo_enforce_ticket_subscription();
-
-DROP TRIGGER IF EXISTS trg_mo_enforce_app_config_sub ON public.app_config;
-CREATE TRIGGER trg_mo_enforce_app_config_sub
-  BEFORE INSERT OR UPDATE OR DELETE ON public.app_config
-  FOR EACH ROW EXECUTE FUNCTION public.mo_enforce_ticket_subscription();
-
--- שליפת כל הארגונים והמחלקות של בעל עסק מחובר (סנכרון מחשב + אנדרואיד)
-CREATE OR REPLACE FUNCTION public.get_my_organizations()
-RETURNS SETOF public.organizations
-LANGUAGE sql
-SECURITY DEFINER
-AS $$
-  SELECT * FROM public.organizations
-  WHERE auth.uid() IS NOT NULL
-    AND (
-      owner_user_id = auth.uid()
-      OR (
-        COALESCE(owner_email, &#x27;&#x27;) &lt;&gt; &#x27;&#x27;
-        AND lower(owner_email) = lower(COALESCE((auth.jwt() -&gt;&gt; &#x27;email&#x27;), &#x27;&#x27;))
-      )
-    )
-  ORDER BY created_at ASC;
-$$;
-
--- שיוך ארגון קיים לחשבון בעל העסק המחובר (פעם אחת)
-CREATE OR REPLACE FUNCTION public.link_organization_owner(p_org_id text)
-RETURNS public.organizations
-LANGUAGE plpgsql
-SECURITY DEFINER
-AS $$
-DECLARE
-  v_uid uuid := auth.uid();
-  v_email text := COALESCE((auth.jwt() -&gt;&gt; &#x27;email&#x27;), &#x27;&#x27;);
-  v_org public.organizations%ROWTYPE;
-BEGIN
-  IF v_uid IS NULL THEN
-    RAISE EXCEPTION &#x27;NOT_AUTHENTICATED&#x27;;
-  END IF;
-  SELECT * INTO v_org FROM public.organizations WHERE id = p_org_id;
-  IF NOT FOUND THEN
-    RAISE EXCEPTION &#x27;ORG_NOT_FOUND&#x27;;
-  END IF;
-  IF v_org.owner_user_id IS NOT NULL AND v_org.owner_user_id &lt;&gt; v_uid THEN
-    RAISE EXCEPTION &#x27;ORG_ALREADY_OWNED&#x27;;
-  END IF;
-
-  UPDATE public.organizations
-  SET owner_user_id = v_uid,
-      owner_email = v_email,
-      updated_at = now()
-  WHERE id = p_org_id
-  RETURNING * INTO v_org;
-
-  RETURN v_org;
-END;
-$$;
-
--- הפעלת קוד מנוי / רישיון בצד השרת (מעדכן גם מחלקות משנה ב-Enterprise)
-CREATE OR REPLACE FUNCTION public.redeem_activation_code(p_org_id text, p_code text)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-AS $$
-DECLARE
-  v_code_row public.activation_codes%ROWTYPE;
-  v_org public.organizations%ROWTYPE;
-  v_clean_code text := upper(trim(COALESCE(p_code, &#x27;&#x27;)));
-  v_new_end timestamptz;
-BEGIN
-  IF v_clean_code = &#x27;&#x27; THEN
-    RETURN jsonb_build_object(&#x27;ok&#x27;, false, &#x27;error&#x27;, &#x27;EMPTY_CODE&#x27;);
-  END IF;
-
-  SELECT * INTO v_code_row FROM public.activation_codes
-  WHERE upper(code) = v_clean_code AND active = true
-  FOR UPDATE;
-
-  IF NOT FOUND THEN
-    RETURN jsonb_build_object(&#x27;ok&#x27;, false, &#x27;error&#x27;, &#x27;INVALID_CODE&#x27;);
-  END IF;
-
-  IF v_code_row.used_count &gt;= v_code_row.max_uses THEN
-    RETURN jsonb_build_object(&#x27;ok&#x27;, false, &#x27;error&#x27;, &#x27;CODE_ALREADY_USED&#x27;);
-  END IF;
-
-  SELECT * INTO v_org FROM public.organizations WHERE id = p_org_id;
-  IF NOT FOUND THEN
-    RETURN jsonb_build_object(&#x27;ok&#x27;, false, &#x27;error&#x27;, &#x27;ORG_NOT_FOUND&#x27;);
-  END IF;
-
-  v_new_end := GREATEST(COALESCE(v_org.current_period_end, now()), now()) + make_interval(days =&gt; v_code_row.duration_days);
-
-  PERFORM set_config(&#x27;app.mo_allow_billing_write&#x27;, &#x27;1&#x27;, true);
-
-  UPDATE public.organizations
-  SET plan = v_code_row.plan,
-      subscription_status = &#x27;active&#x27;,
-      current_period_end = v_new_end,
-      billing_provider = &#x27;activation_code&#x27;,
-      updated_at = now()
-  WHERE id = p_org_id OR parent_org_id = p_org_id;
-
-  UPDATE public.activation_codes
-  SET used_count = used_count + 1
-  WHERE code = v_code_row.code;
-
-  RETURN jsonb_build_object(
-    &#x27;ok&#x27;, true,
-    &#x27;plan&#x27;, v_code_row.plan,
-    &#x27;current_period_end&#x27;, v_new_end
-  );
-END;
-$$;
-
--- 7. מדיניות גישה (RLS)
-ALTER TABLE public.industry_templates ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.organizations ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.tickets ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.app_config ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.activation_codes ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS &quot;mo_templates_select&quot; ON public.industry_templates;
-CREATE POLICY &quot;mo_templates_select&quot; ON public.industry_templates FOR SELECT USING (true);
-
-DROP POLICY IF EXISTS &quot;mo_orgs_all&quot; ON public.organizations;
-CREATE POLICY &quot;mo_orgs_all&quot; ON public.organizations FOR ALL USING (true) WITH CHECK (true);
-
-DROP POLICY IF EXISTS &quot;mo_tickets_all&quot; ON public.tickets;
-CREATE POLICY &quot;mo_tickets_all&quot; ON public.tickets FOR ALL USING (true) WITH CHECK (true);
-
-DROP POLICY IF EXISTS &quot;mo_app_config_all&quot; ON public.app_config;
-CREATE POLICY &quot;mo_app_config_all&quot; ON public.app_config FOR ALL USING (true) WITH CHECK (true);
-
--- טבלת קודי ההפעלה סגורה לקריאה ישירה מהדפדפן — גישה רק דרך redeem_activation_code!
-DROP POLICY IF EXISTS &quot;mo_activation_codes_deny&quot; ON public.activation_codes;
-CREATE POLICY &quot;mo_activation_codes_deny&quot; ON public.activation_codes FOR ALL USING (false) WITH CHECK (false);
-
-GRANT ALL ON TABLE public.industry_templates, public.organizations, public.tickets, public.app_config TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.get_server_time() TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.find_organization_by_invite(text) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.mo_org_can_write(text) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.get_my_organizations() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.link_organization_owner(text) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.redeem_activation_code(text, text) TO anon, authenticated;
-
--- 8. אחסון קבצים בענן (לוגואים ותמונות)
-INSERT INTO storage.buckets (id, name, public)
-VALUES (&#x27;org-assets&#x27;, &#x27;org-assets&#x27;, true)
-ON CONFLICT (id) DO NOTHING;
-
-DROP POLICY IF EXISTS &quot;mo_assets_select&quot; ON storage.objects;
-CREATE POLICY &quot;mo_assets_select&quot; ON storage.objects FOR SELECT USING (bucket_id = &#x27;org-assets&#x27;);
-
-DROP POLICY IF EXISTS &quot;mo_assets_insert&quot; ON storage.objects;
-CREATE POLICY &quot;mo_assets_insert&quot; ON storage.objects FOR INSERT WITH CHECK (bucket_id = &#x27;org-assets&#x27;);
-
-DROP POLICY IF EXISTS &quot;mo_assets_update&quot; ON storage.objects;
-CREATE POLICY &quot;mo_assets_update&quot; ON storage.objects FOR UPDATE USING (bucket_id = &#x27;org-assets&#x27;);
-
--- 9. עדכון 6 תבניות התחומים (v2)
-INSERT INTO public.industry_templates (id, version, name_he, name_en, icon, default_color, config)
-VALUES
-(&#x27;delivery&#x27;, 2, &#x27;שליחויות והפצה&#x27;, &#x27;Deliveries &amp; Logistics&#x27;, &#x27;📦&#x27;, &#x27;#d97706&#x27;,
- &#x27;{&quot;labels&quot;:{&quot;site&quot;:&quot;יעד / לקוח&quot;,&quot;sites&quot;:&quot;יעדים&quot;,&quot;allSites&quot;:&quot;כל היעדים&quot;,&quot;task&quot;:&quot;משלוח&quot;,&quot;tasks&quot;:&quot;משלוחים&quot;,&quot;worker&quot;:&quot;שליח&quot;,&quot;requester&quot;:&quot;מוקד / שולח&quot;,&quot;manager&quot;:&quot;סדרן הפצה&quot;,&quot;items&quot;:&quot;חבילות וציוד הפצה&quot;},&quot;statuses&quot;:{&quot;פתוחה&quot;:{&quot;label&quot;:&quot;ממתין לאיסוף&quot;,&quot;icon&quot;:&quot;📦&quot;},&quot;בטיפול&quot;:{&quot;label&quot;:&quot;בדרך ליעד&quot;,&quot;icon&quot;:&quot;🚚&quot;},&quot;ממתין לחלק&quot;:{&quot;label&quot;:&quot;ממתין לתיאום&quot;,&quot;icon&quot;:&quot;📞&quot;},&quot;טופלה&quot;:{&quot;label&quot;:&quot;נמסר&quot;,&quot;icon&quot;:&quot;✅&quot;}},&quot;photos&quot;:{&quot;before&quot;:&quot;צילום איסוף&quot;,&quot;after&quot;:&quot;הוכחת מסירה&quot;},&quot;categories&quot;:[&quot;משלוח רגיל&quot;,&quot;משלוח אקספרס&quot;,&quot;שביר / מיוחד&quot;,&quot;איסוף והחזרה&quot;,&quot;מסמכים&quot;,&quot;כללי&quot;]}&#x27;::jsonb),
-(&#x27;cleaning&#x27;, 2, &#x27;ניקיון ואחזקה&#x27;, &#x27;Cleaning Services&#x27;, &#x27;🧹&#x27;, &#x27;#0284c7&#x27;,
- &#x27;{&quot;labels&quot;:{&quot;site&quot;:&quot;נכס / משרד&quot;,&quot;sites&quot;:&quot;נכסים&quot;,&quot;allSites&quot;:&quot;כל הנכסים&quot;,&quot;task&quot;:&quot;משימת ניקיון&quot;,&quot;tasks&quot;:&quot;משימות ניקיון&quot;,&quot;worker&quot;:&quot;עובד/ת ניקיון&quot;,&quot;requester&quot;:&quot;אחראי נכס&quot;,&quot;manager&quot;:&quot;מנהל עבודה&quot;,&quot;items&quot;:&quot;חומרי ניקיון וציוד&quot;},&quot;statuses&quot;:{&quot;פתוחה&quot;:{&quot;label&quot;:&quot;ממתין&quot;,&quot;icon&quot;:&quot;⏳&quot;},&quot;בטיפול&quot;:{&quot;label&quot;:&quot;בניקיון&quot;,&quot;icon&quot;:&quot;🧹&quot;},&quot;ממתין לחלק&quot;:{&quot;label&quot;:&quot;חסר חומר&quot;,&quot;icon&quot;:&quot;🧴&quot;},&quot;טופלה&quot;:{&quot;label&quot;:&quot;הושלם&quot;,&quot;icon&quot;:&quot;✅&quot;}},&quot;photos&quot;:{&quot;before&quot;:&quot;מצב לפני ניקיון&quot;,&quot;after&quot;:&quot;אישור אחרי ניקיון&quot;},&quot;categories&quot;:[&quot;ניקיון שוטף&quot;,&quot;פוליש והברקה&quot;,&quot;חלונות וזכוכיות&quot;,&quot;חיטוי וחדרי רחצה&quot;,&quot;ניקיון אחרי שיפוץ&quot;,&quot;כללי&quot;]}&#x27;::jsonb),
-(&#x27;maintenance&#x27;, 2, &#x27;תחזוקה ותפעול מבנים&#x27;, &#x27;Facility Maintenance&#x27;, &#x27;🛠️&#x27;, &#x27;#0f766e&#x27;,
- &#x27;{&quot;labels&quot;:{&quot;site&quot;:&quot;אתר / מבנה&quot;,&quot;sites&quot;:&quot;אתרים&quot;,&quot;allSites&quot;:&quot;כל האתרים&quot;,&quot;task&quot;:&quot;קריאת תחזוקה&quot;,&quot;tasks&quot;:&quot;קריאות&quot;,&quot;worker&quot;:&quot;טכנאי&quot;,&quot;requester&quot;:&quot;אחראי אתר&quot;,&quot;manager&quot;:&quot;מנהל אזור&quot;,&quot;items&quot;:&quot;חלקים וחומרים&quot;},&quot;statuses&quot;:{&quot;פתוחה&quot;:{&quot;label&quot;:&quot;פתוחה&quot;,&quot;icon&quot;:&quot;⏳&quot;},&quot;בטיפול&quot;:{&quot;label&quot;:&quot;בטיפול&quot;,&quot;icon&quot;:&quot;🔧&quot;},&quot;ממתין לחלק&quot;:{&quot;label&quot;:&quot;ממתין לחלק&quot;,&quot;icon&quot;:&quot;📦&quot;},&quot;טופלה&quot;:{&quot;label&quot;:&quot;טופלה&quot;,&quot;icon&quot;:&quot;✅&quot;}},&quot;photos&quot;:{&quot;before&quot;:&quot;לפני התיקון&quot;,&quot;after&quot;:&quot;אחרי התיקון&quot;},&quot;categories&quot;:[&quot;אינסטלציה&quot;,&quot;חשמל&quot;,&quot;מיזוג&quot;,&quot;נגרות ואלומיניום&quot;,&quot;מסגרות ובנייה&quot;,&quot;בטיחות וחצר&quot;,&quot;כללי&quot;]}&#x27;::jsonb),
-(&#x27;gardening&#x27;, 2, &#x27;גינון ופיתוח נוף&#x27;, &#x27;Landscaping &amp; Gardening&#x27;, &#x27;🌿&#x27;, &#x27;#15803d&#x27;,
- &#x27;{&quot;labels&quot;:{&quot;site&quot;:&quot;גינה / שטח&quot;,&quot;sites&quot;:&quot;גינות&quot;,&quot;allSites&quot;:&quot;כל הגינות&quot;,&quot;task&quot;:&quot;עבודת גינון&quot;,&quot;tasks&quot;:&quot;עבודות גינון&quot;,&quot;worker&quot;:&quot;גנן&quot;,&quot;requester&quot;:&quot;לקוח / ועד&quot;,&quot;manager&quot;:&quot;מנהל עבודה&quot;,&quot;items&quot;:&quot;ציוד וחומרי גינון&quot;},&quot;statuses&quot;:{&quot;פתוחה&quot;:{&quot;label&quot;:&quot;מתוכנן&quot;,&quot;icon&quot;:&quot;⏳&quot;},&quot;בטיפול&quot;:{&quot;label&quot;:&quot;בביצוע&quot;,&quot;icon&quot;:&quot;🌿&quot;},&quot;ממתין לחלק&quot;:{&quot;label&quot;:&quot;חסר ציוד&quot;,&quot;icon&quot;:&quot;🪴&quot;},&quot;טופלה&quot;:{&quot;label&quot;:&quot;הושלם&quot;,&quot;icon&quot;:&quot;✅&quot;}},&quot;photos&quot;:{&quot;before&quot;:&quot;לפני עבודה&quot;,&quot;after&quot;:&quot;אחרי גינון&quot;},&quot;categories&quot;:[&quot;כיסוח וגיזום&quot;,&quot;מערכת השקיה&quot;,&quot;שתילה ודישון&quot;,&quot;ניקוי שטח ומפוח&quot;,&quot;עצים וגדר חיה&quot;,&quot;כללי&quot;]}&#x27;::jsonb),
-(&#x27;pest&#x27;, 2, &#x27;הדברה ותברואה&#x27;, &#x27;Pest Control&#x27;, &#x27;🪲&#x27;, &#x27;#b45309&#x27;,
- &#x27;{&quot;labels&quot;:{&quot;site&quot;:&quot;נכס / עסק&quot;,&quot;sites&quot;:&quot;נכסים&quot;,&quot;allSites&quot;:&quot;כל הנכסים&quot;,&quot;task&quot;:&quot;קריאת הדברה&quot;,&quot;tasks&quot;:&quot;קריאות הדברה&quot;,&quot;worker&quot;:&quot;מדביר&quot;,&quot;requester&quot;:&quot;לקוח&quot;,&quot;manager&quot;:&quot;מנהל תפעול&quot;,&quot;items&quot;:&quot;חומרי הדברה וציוד&quot;},&quot;statuses&quot;:{&quot;פתוחה&quot;:{&quot;label&quot;:&quot;פתוחה&quot;,&quot;icon&quot;:&quot;⏳&quot;},&quot;בטיפול&quot;:{&quot;label&quot;:&quot;בטיפול&quot;,&quot;icon&quot;:&quot;🪲&quot;},&quot;ממתין לחלק&quot;:{&quot;label&quot;:&quot;נדרש מעקב&quot;,&quot;icon&quot;:&quot;🔍&quot;},&quot;טופלה&quot;:{&quot;label&quot;:&quot;הודבר&quot;,&quot;icon&quot;:&quot;✅&quot;}},&quot;photos&quot;:{&quot;before&quot;:&quot;תיעוד לפני טיפול&quot;,&quot;after&quot;:&quot;אישור הדברה&quot;},&quot;categories&quot;:[&quot;תיקנים ונמלים&quot;,&quot;מכרסמים&quot;,&quot;יתושים ומעופפים&quot;,&quot;יונים והרחקה&quot;,&quot;ביקורת תקופתית&quot;,&quot;כללי&quot;]}&#x27;::jsonb),
-(&#x27;custom&#x27;, 2, &#x27;מותאם אישית&#x27;, &#x27;Custom Business&#x27;, &#x27;✨&#x27;, &#x27;#4f46e5&#x27;,
- &#x27;{&quot;labels&quot;:{&quot;site&quot;:&quot;אתר / יעד&quot;,&quot;sites&quot;:&quot;אתרים&quot;,&quot;allSites&quot;:&quot;כל האתרים&quot;,&quot;task&quot;:&quot;משימה&quot;,&quot;tasks&quot;:&quot;משימות&quot;,&quot;worker&quot;:&quot;איש צוות&quot;,&quot;requester&quot;:&quot;מזמין עבודה&quot;,&quot;manager&quot;:&quot;מנהל&quot;,&quot;items&quot;:&quot;ציוד ופריטים&quot;},&quot;statuses&quot;:{&quot;פתוחה&quot;:{&quot;label&quot;:&quot;פתוחה&quot;,&quot;icon&quot;:&quot;⏳&quot;},&quot;בטיפול&quot;:{&quot;label&quot;:&quot;בביצוע&quot;,&quot;icon&quot;:&quot;⚡&quot;},&quot;ממתין לחלק&quot;:{&quot;label&quot;:&quot;ממתין לציוד&quot;,&quot;icon&quot;:&quot;📦&quot;},&quot;טופלה&quot;:{&quot;label&quot;:&quot;הושלם&quot;,&quot;icon&quot;:&quot;✅&quot;}},&quot;photos&quot;:{&quot;before&quot;:&quot;תיעוד לפני&quot;,&quot;after&quot;:&quot;תיעוד אחרי&quot;},&quot;categories&quot;:[&quot;כללי&quot;,&quot;דחוף&quot;,&quot;שירות&quot;,&quot;ביקורת&quot;,&quot;ציוד&quot;]}&#x27;::jsonb)
-ON CONFLICT (id) DO UPDATE SET
-  version = EXCLUDED.version,
-  name_he = EXCLUDED.name_he,
-  name_en = EXCLUDED.name_en,
-  icon = EXCLUDED.icon,
-  default_color = EXCLUDED.default_color,
-  config = EXCLUDED.config,
-  updated_at = now();
-
--- 10. הפעלת סנכרון חי (Realtime)
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_publication_tables
-    WHERE pubname = &#x27;supabase_realtime&#x27; AND tablename = &#x27;tickets&#x27;
-  ) THEN
-    ALTER PUBLICATION supabase_realtime ADD TABLE public.tickets;
-  END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_publication_tables
-    WHERE pubname = &#x27;supabase_realtime&#x27; AND tablename = &#x27;app_config&#x27;
-  ) THEN
-    ALTER PUBLICATION supabase_realtime ADD TABLE public.app_config;
-  END IF;
-END $$;
-
-NOTIFY pgrst, &#x27;reload schema&#x27;;
-
--- =====================================================================
--- דוגמה ליצירת קוד הפעלה ידני (הסר -- והרץ כשאתה מוכר מנוי ישירות):
--- INSERT INTO public.activation_codes (code, plan, duration_days, max_uses, notes)
--- VALUES (&#x27;MO-BIZ-2026-001&#x27;, &#x27;business&#x27;, 30, 1, &#x27;לקוח ראשון&#x27;);
--- =====================================================================
-</pre>
-
-        <div class="flex gap-2">
-          <button type="button" onclick="copySqlCommand()" id="copySqlBtn" class="flex-1 bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs py-3 rounded-xl shadow-sm">📋 העתק פקודת SQL</button>
-          <button type="button" onclick="manualRefresh(); closeSqlModal();" class="px-4 py-3 rounded-xl bg-slate-100 text-slate-800 font-bold text-xs">בדוק שוב</button>
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="manualRefresh(); setTimeout(renderCloudStatusModal, 500);" class="flex-1 bg-teal-700 hover:bg-teal-800 text-white font-extrabold text-xs py-3 rounded-xl shadow-sm transition">🔄 סנכרן עכשיו</button>
+          <button type="button" onclick="closeSqlModal()" class="px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition">סגור</button>
         </div>
       </div>
     </div>
@@ -2937,7 +2502,7 @@ NOTIFY pgrst, &#x27;reload schema&#x27;;
             <span class="text-slate-400">◀</span>
           </button>
           <button type="button" onclick="closeAppMenuModal(); openSqlModal();" class="w-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs font-extrabold transition">
-            <span class="flex items-center gap-2"><span class="text-base">🗄️</span><span>סטטוס ענן, SQL ואחסון תמונות</span></span>
+            <span class="flex items-center gap-2"><span class="text-base">☁️</span><span>סטטוס סנכרון וענן</span></span>
             <span class="text-slate-400">◀</span>
           </button>
         </div>
@@ -3855,12 +3420,12 @@ NOTIFY pgrst, &#x27;reload schema&#x27;;
     </div>
   </div>
 
-  <script src="app-config.js?v=multiorder-v7"></script>
-  <script src="i18n.js?v=multiorder-v7"></script>
-  <script src="tenant-engine.js?v=multiorder-v7"></script>
-  <script src="billing-engine.js?v=multiorder-v7"></script>
-  <script src="app-core.js?v=multiorder-v7"></script>
-  <script src="app-features.js?v=multiorder-v7"></script>
+  <script src="app-config.js?v=multiorder-v8"></script>
+  <script src="i18n.js?v=multiorder-v8"></script>
+  <script src="tenant-engine.js?v=multiorder-v8"></script>
+  <script src="billing-engine.js?v=multiorder-v8"></script>
+  <script src="app-core.js?v=multiorder-v8"></script>
+  <script src="app-features.js?v=multiorder-v8"></script>
 
   <!-- ==================== FLOATING DOUBLE-SWIPE / BACK EXIT TOAST ==================== -->
   <div id="exitAppToastBar" class="hidden fixed bottom-24 left-4 right-4 z-[80] max-w-sm mx-auto pointer-events-none">
