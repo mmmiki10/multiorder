@@ -1,5 +1,13 @@
-// MultiOrder Subscription, Trial, Quota Lock, Enterprise Departments & Cross-Device Owner Auth Engine v1.0
+// MultiOrder Subscription, Trial, Quota Lock, Enterprise Departments & Cross-Device Owner Auth Engine v1.1 (Launch Promo 50% OFF)
 window.BillingEngine = (function () {
+  // מתג מבצע השקה — לביטול המבצע וחזרה למחירים הרגילים בעתיד, פשוט שנה ל-false
+  const LAUNCH_PROMO = {
+    enabled: true,
+    discountPct: 50,
+    badge_he: 'מבצע השקה • 50% הנחה',
+    badge_en: 'Launch Offer • 50% OFF'
+  };
+
   const PLANS = {
     trial: {
       id: 'trial',
@@ -8,6 +16,10 @@ window.BillingEngine = (function () {
       badge_he: '30 ימי ניסיון',
       badge_en: '30-Day Trial',
       color: '#0f766e',
+      regular_ils_mo: 0,
+      regular_ils_yr: 0,
+      regular_usd_mo: 0,
+      regular_usd_yr: 0,
       price_ils_mo: 0,
       price_ils_yr: 0,
       price_usd_mo: 0,
@@ -35,10 +47,14 @@ window.BillingEngine = (function () {
       badge_he: 'עצמאי',
       badge_en: 'Solo',
       color: '#059669',
-      price_ils_mo: 49,
-      price_ils_yr: 490,
-      price_usd_mo: 12,
-      price_usd_yr: 120,
+      regular_ils_mo: 49,
+      regular_ils_yr: 490,
+      regular_usd_mo: 12,
+      regular_usd_yr: 120,
+      price_ils_mo: 25,
+      price_ils_yr: 250,
+      price_usd_mo: 6,
+      price_usd_yr: 60,
       maxSites: 15,
       maxStaff: 1,
       maxRegions: 1,
@@ -62,10 +78,14 @@ window.BillingEngine = (function () {
       badge_he: 'הכי פופולרי',
       badge_en: 'Most Popular',
       color: '#0284c7',
-      price_ils_mo: 149,
-      price_ils_yr: 1490,
-      price_usd_mo: 39,
-      price_usd_yr: 390,
+      regular_ils_mo: 149,
+      regular_ils_yr: 1490,
+      regular_usd_mo: 39,
+      regular_usd_yr: 390,
+      price_ils_mo: 75,
+      price_ils_yr: 750,
+      price_usd_mo: 19,
+      price_usd_yr: 190,
       maxSites: 60,
       maxStaff: 8,
       maxRegions: 5,
@@ -89,10 +109,14 @@ window.BillingEngine = (function () {
       badge_he: 'ללא הגבלה + 3 תחומים',
       badge_en: 'Unlimited + 3 Fields',
       color: '#7c3aed',
-      price_ils_mo: 390,
-      price_ils_yr: 3900,
-      price_usd_mo: 99,
-      price_usd_yr: 990,
+      regular_ils_mo: 390,
+      regular_ils_yr: 3900,
+      regular_usd_mo: 99,
+      regular_usd_yr: 990,
+      price_ils_mo: 195,
+      price_ils_yr: 1950,
+      price_usd_mo: 49,
+      price_usd_yr: 490,
       maxSites: Infinity,
       maxStaff: Infinity,
       maxRegions: Infinity,
@@ -141,6 +165,28 @@ window.BillingEngine = (function () {
     return String(str || '').replace(/[&<>"']/g, (c) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     })[c]);
+  }
+
+  function formatMoneyNumber(num) {
+    return Number(num || 0).toLocaleString('en-US');
+  }
+
+  function getPlanPricing(plan, cycle, en) {
+    const isYearly = cycle === 'yearly';
+    const regMo = en ? (plan.regular_usd_mo || plan.price_usd_mo) : (plan.regular_ils_mo || plan.price_ils_mo);
+    const regYr = en ? (plan.regular_usd_yr || plan.price_usd_yr) : (plan.regular_ils_yr || plan.price_ils_yr);
+    const promoActive = Boolean(LAUNCH_PROMO.enabled && regMo > 0);
+    const activeMo = promoActive ? (en ? plan.price_usd_mo : plan.price_ils_mo) : regMo;
+    const activeYr = promoActive ? (en ? plan.price_usd_yr : plan.price_ils_yr) : regYr;
+
+    return {
+      isPromo: promoActive && activeMo < regMo,
+      curSym: en ? '$' : '₪',
+      displayCurrent: isYearly ? Math.round(activeYr / 12) : activeMo,
+      displayRegular: isYearly ? Math.round(regYr / 12) : regMo,
+      billedCurrent: isYearly ? activeYr : activeMo,
+      billedRegular: isYearly ? regYr : regMo
+    };
   }
 
   function getBillingConfig() {
@@ -783,9 +829,13 @@ window.BillingEngine = (function () {
     }
 
     // 3. Direct Activation / WhatsApp Sales fallback until automated checkout links are plugged in
+    const pr = getPlanPricing(plan, billingCycleUi, en);
+    const promoTag = pr.isPromo
+      ? (en ? ' - Launch Offer 50% OFF' : ' - מחיר השקה 50% הנחה')
+      : '';
     const priceStr = en
-      ? `$${billingCycleUi === 'yearly' ? plan.price_usd_yr + '/yr' : plan.price_usd_mo + '/mo'}`
-      : `₪${billingCycleUi === 'yearly' ? plan.price_ils_yr + ' לשנה' : plan.price_ils_mo + ' לחודש'}`;
+      ? `${pr.curSym}${formatMoneyNumber(pr.billedCurrent)}${billingCycleUi === 'yearly' ? '/yr' : '/mo'}${promoTag}`
+      : `${pr.curSym}${formatMoneyNumber(pr.billedCurrent)}${billingCycleUi === 'yearly' ? ' לשנה' : ' לחודש'}${promoTag}`;
 
     if (cfg.SALES_WHATSAPP_PHONE) {
       const msg = en
@@ -973,7 +1023,7 @@ window.BillingEngine = (function () {
         : 'px-3 py-1.5 rounded-lg text-slate-600 hover:bg-white text-xs font-extrabold transition';
     }
 
-    // 3 Plan Cards
+    // 3 Plan Cards (+ Launch Promo Banner when active)
     const cardsEl = document.getElementById('billingPlanCardsGrid');
     if (cardsEl) {
       const tiers = [
@@ -1025,16 +1075,51 @@ window.BillingEngine = (function () {
         }
       ];
 
-      cardsEl.innerHTML = tiers.map(({ plan, highlight, bullets_he, bullets_en }) => {
+      const promoBannerHtml = LAUNCH_PROMO.enabled
+        ? `
+          <div class="md:col-span-3 bg-gradient-to-l from-rose-600 via-orange-500 to-amber-500 text-white rounded-2xl px-4 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-xs sm:text-sm font-extrabold">
+              <span class="text-base">🔥</span>
+              <span>${escHtml(en ? LAUNCH_PROMO.badge_en : LAUNCH_PROMO.badge_he)}</span>
+            </div>
+            <span class="text-[11px] font-bold bg-black/20 px-2.5 py-1 rounded-xl">
+              ${en ? 'Half-price introductory rates on all plans' : 'חצי מחיר על כל החבילות לרגל ההשקה'}
+            </span>
+          </div>
+        `
+        : '';
+
+      const cardsHtml = tiers.map(({ plan, highlight, bullets_he, bullets_en }) => {
         const isCurrent = st.isPaid && st.planId === plan.id;
-        const priceNum = en
-          ? (billingCycleUi === 'yearly' ? Math.round(plan.price_usd_yr / 12) : plan.price_usd_mo)
-          : (billingCycleUi === 'yearly' ? Math.round(plan.price_ils_yr / 12) : plan.price_ils_mo);
-        const curSym = en ? '$' : '₪';
+        const pr = getPlanPricing(plan, billingCycleUi, en);
         const billedNote = billingCycleUi === 'yearly'
-          ? (en ? `Billed $${plan.price_usd_yr}/year (2 months free)` : `בחיוב שנתי ₪${plan.price_ils_yr} (חודשיים חינם)`)
+          ? (pr.isPromo
+              ? (en
+                  ? `Billed ${pr.curSym}${formatMoneyNumber(pr.billedCurrent)}/yr <span class="line-through text-slate-400">${pr.curSym}${formatMoneyNumber(pr.billedRegular)}</span> (2 months free)`
+                  : `בחיוב שנתי ${pr.curSym}${formatMoneyNumber(pr.billedCurrent)} <span class="line-through text-slate-400">${pr.curSym}${formatMoneyNumber(pr.billedRegular)}</span> (חודשיים חינם)`)
+              : (en
+                  ? `Billed ${pr.curSym}${formatMoneyNumber(pr.billedCurrent)}/year (2 months free)`
+                  : `בחיוב שנתי ${pr.curSym}${formatMoneyNumber(pr.billedCurrent)} (חודשיים חינם)`))
           : (en ? 'Billed monthly • Cancel anytime' : 'חיוב חודשי • ביטול בכל עת');
         const bullets = en ? bullets_en : bullets_he;
+
+        const priceBlockHtml = pr.isPromo
+          ? `
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-sm font-extrabold text-slate-400 line-through decoration-rose-500 decoration-2">${pr.curSym}${formatMoneyNumber(pr.displayRegular)}</span>
+              <span class="text-[10px] font-extrabold bg-rose-100 text-rose-800 border border-rose-200 px-2 py-0.5 rounded-full">-${LAUNCH_PROMO.discountPct}% ${en ? 'Launch' : 'השקה'}</span>
+            </div>
+            <div class="flex items-baseline gap-1 mt-0.5">
+              <span class="text-2xl font-extrabold text-slate-950">${pr.curSym}${formatMoneyNumber(pr.displayCurrent)}</span>
+              <span class="text-xs font-bold text-slate-500">${en ? '/ month' : 'לחודש'}</span>
+            </div>
+          `
+          : `
+            <div class="flex items-baseline gap-1">
+              <span class="text-2xl font-extrabold text-slate-950">${pr.curSym}${formatMoneyNumber(pr.displayCurrent)}</span>
+              <span class="text-xs font-bold text-slate-500">${en ? '/ month' : 'לחודש'}</span>
+            </div>
+          `;
 
         return `
           <div class="rounded-2xl p-3.5 border-2 flex flex-col justify-between gap-3 ${highlight ? 'border-teal-600 bg-teal-50/40 shadow-sm' : 'border-slate-200 bg-white'}">
@@ -1044,11 +1129,8 @@ window.BillingEngine = (function () {
                 <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full text-white" style="background:${plan.color};">${escHtml(en ? plan.badge_en : plan.badge_he)}</span>
               </div>
               <div>
-                <div class="flex items-baseline gap-1">
-                  <span class="text-2xl font-extrabold text-slate-950">${curSym}${priceNum}</span>
-                  <span class="text-xs font-bold text-slate-500">${en ? '/ month' : 'לחודש'}</span>
-                </div>
-                <div class="text-[10px] font-semibold text-slate-500">${billedNote}</div>
+                ${priceBlockHtml}
+                <div class="text-[10px] font-semibold text-slate-500 mt-0.5">${billedNote}</div>
               </div>
               <ul class="space-y-1 text-[11px] font-semibold text-slate-700 pt-1">
                 ${bullets.map((b) => `<li>${b}</li>`).join('')}
@@ -1062,6 +1144,8 @@ window.BillingEngine = (function () {
           </div>
         `;
       }).join('');
+
+      cardsEl.innerHTML = promoBannerHtml + cardsHtml;
     }
 
     // Enterprise Multi-Department Section
@@ -1391,6 +1475,7 @@ window.BillingEngine = (function () {
   }
 
   return {
+    LAUNCH_PROMO,
     PLANS,
     init,
     syncServerClock,
