@@ -2356,7 +2356,7 @@ function renderTeacherView() {
             ? `<div class="space-y-2.5">${gTickets.map(renderTeacherTicketCardHtml).join('')}</div>`
             : `<div class="bg-slate-50 rounded-xl p-5 text-center space-y-2 border border-slate-200/70">
                  <div class="text-2xl">✨</div>
-                 <div class="text-xs font-extrabold text-slate-700">${teacherStatusFilter === 'all' ? 'אין כרגע ${escapeHtml(moLbl('tasks', 'משימות'))} ב${escapeHtml(moLbl('siteShort', 'יעד'))} זה.' : 'אין ${escapeHtml(moLbl('tasks', 'משימות'))} בסטטוס שנבחר.'}</div>
+                 <div class="text-xs font-extrabold text-slate-700">${teacherStatusFilter === 'all' ? `אין כרגע ${escapeHtml(moLbl('tasks', 'משימות'))} ב${escapeHtml(moLbl('siteShort', 'יעד'))} זה.` : `אין ${escapeHtml(moLbl('tasks', 'משימות'))} בסטטוס שנבחר.`}</div>
                  ${teacherStatusFilter !== 'all' ? `<button type="button" onclick="setTeacherStatusFilter('all')" class="text-xs font-extrabold text-teal-700 hover:underline">הצג את כל הקריאות (כולל סגורות)</button>` : ''}
                </div>`
           }
@@ -3402,6 +3402,8 @@ async function renderSingleTicketCompletionCard(t, seq, canvas, loadingEl, previ
 }
 
 async function renderMultiTicketCompletionCard(ticketList, seq, canvas, loadingEl, previewImg) {
+  const en = isEnUi();
+  const FONT = en ? 'Inter, Heebo, Arial, sans-serif' : 'Heebo, Arial, sans-serif';
   const customSummary = (document.getElementById('ccCustomSummaryInput')?.value || '').trim();
   const includePhotos = Boolean(document.getElementById('ccShowPhotosToggle')?.checked);
   const includeMats = Boolean(document.getElementById('ccShowMaterialsToggle')?.checked);
@@ -6797,7 +6799,7 @@ function renderTransferGardensList() {
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="text-xs font-extrabold text-slate-900">${moSiteIcon()} ${escapeHtml(gardenDisplayTitle(g))}</span>
               ${gardenAddressBadgeHtml(g, g.town)}
-              ${isCurrent ? '<span class="text-[10px] font-extrabold bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded">${escapeHtml(moLbl('siteShort', 'יעד'))} נוכחי</span>' : ''}
+              ${isCurrent ? `<span class="text-[10px] font-extrabold bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded">${escapeHtml(moLbl('siteShort', 'יעד'))} נוכחי</span>` : ''}
             </div>
             <div class="text-[10px] font-bold text-slate-500 mt-0.5">🗺️ אזור ${escapeHtml(g.region)} • 📍 ${escapeHtml(g.town || 'כללי')}</div>
           </div>
