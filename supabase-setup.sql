@@ -1,12 +1,12 @@
 -- =====================================================================
--- MultiOrder Global • Multi-Tenant Supabase Setup (v1.0)
--- הרץ סקריפט זה פעם אחת ב-SQL Editor של פרויקט Supabase החדש שלך
+-- MultiOrder Global • Multi-Tenant Supabase Setup (v2.0)
+-- הרץ סקריפט זה ב-SQL Editor של פרויקט Supabase שלך (בטוח להרצה חוזרת)
 -- =====================================================================
 
--- 1. טבלת תבניות תחומים גלובלית (עדכון שלך כאן חל אוטומטית על כולם)
+-- 1. טבלת תבניות תחומים גלובלית (עדכון כאן חל על כולם בלי לדרוס נתוני לקוחות)
 CREATE TABLE IF NOT EXISTS public.industry_templates (
   id text PRIMARY KEY,
-  version int DEFAULT 1,
+  version int DEFAULT 2,
   name_he text NOT NULL,
   name_en text NOT NULL,
   icon text DEFAULT '🛠️',
@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS public.industry_templates (
   updated_at timestamptz DEFAULT now()
 );
 
--- 2. טבלת ארגונים / עסקים (שם חברה, לוגו אישי, צבע מותג, תחום וקוד הזמנה לצוות)
+-- 2. טבלת ארגונים / עסקים
 CREATE TABLE IF NOT EXISTS public.organizations (
   id text PRIMARY KEY,
   invite_code text UNIQUE NOT NULL,
@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS public.organizations (
   updated_at timestamptz DEFAULT now()
 );
 
--- 3. טבלת קריאות / משימות / שליחויות — מופרדת הרמטית לפי organization_id
+-- 3. טבלת משימות / קריאות / משלוחים — מבודדת לפי organization_id
 CREATE TABLE IF NOT EXISTS public.tickets (
   organization_id text NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
   id text NOT NULL,
@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS public.tickets (
   PRIMARY KEY (organization_id, id)
 );
 
--- 4. טבלת הגדרות ונתוני הארגון (אתרים, אזורים, צוות, לוז, קניות, מילון, סל מחזור)
+-- 4. טבלת הגדרות ונתוני הארגון
 CREATE TABLE IF NOT EXISTS public.app_config (
   organization_id text NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
   key text NOT NULL,
@@ -63,7 +63,7 @@ CREATE INDEX IF NOT EXISTS idx_mo_tickets_org_status ON public.tickets (organiza
 CREATE INDEX IF NOT EXISTS idx_mo_app_config_org ON public.app_config (organization_id);
 CREATE INDEX IF NOT EXISTS idx_mo_orgs_invite ON public.organizations (upper(invite_code));
 
--- 5. פונקציית חיפוש ארגון לפי קוד הזמנה (להצטרפות צוות בלחיצה)
+-- 5. פונקציית הצטרפות לפי קוד הזמנה
 CREATE OR REPLACE FUNCTION public.find_organization_by_invite(p_code text)
 RETURNS SETOF public.organizations
 LANGUAGE sql
@@ -95,7 +95,7 @@ CREATE POLICY "mo_app_config_all" ON public.app_config FOR ALL USING (true) WITH
 GRANT ALL ON TABLE public.industry_templates, public.organizations, public.tickets, public.app_config TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.find_organization_by_invite(text) TO anon, authenticated;
 
--- 7. אחסון קבצים בענן (לוגואים של חברות + תמונות לפני/אחרי) מופרד בתיקיות לפי ארגון
+-- 7. אחסון קבצים בענן (לוגואים ותמונות) מופרד לפי organization_id
 INSERT INTO storage.buckets (id, name, public)
 VALUES ('org-assets', 'org-assets', true)
 ON CONFLICT (id) DO NOTHING;
@@ -109,21 +109,21 @@ CREATE POLICY "mo_assets_insert" ON storage.objects FOR INSERT WITH CHECK (bucke
 DROP POLICY IF EXISTS "mo_assets_update" ON storage.objects;
 CREATE POLICY "mo_assets_update" ON storage.objects FOR UPDATE USING (bucket_id = 'org-assets');
 
--- 8. הזנת 6 תבניות תחומים מוכנות (תחזוקה, ניקיון, שליחויות, גינון, הדברה, מותאם אישית)
+-- 8. עדכון 6 תבניות התחומים (v2: מילון מושגים, סטטוסים ותיעוד צילומים מלא לכל תחום)
 INSERT INTO public.industry_templates (id, version, name_he, name_en, icon, default_color, config)
 VALUES
-('maintenance', 1, 'תחזוקה ותפעול מבנים', 'Facility Maintenance', '🛠️', '#0f766e',
- '{"labels":{"site":"אתר / מבנה","sites":"אתרים","task":"קריאת תחזוקה","tasks":"קריאות","worker":"איש שטח","requester":"אחראי אתר","manager":"מנהל אזור","items":"חלקים וחומרים"},"categories":["אינסטלציה","חשמל","מיזוג","נגרות ואלומיניום","מסגרות ובנייה","בטיחות וחצר","כללי"]}'::jsonb),
-('cleaning', 1, 'ניקיון ואחזקה', 'Cleaning Services', '🧹', '#0284c7',
- '{"labels":{"site":"נכס / משרד","sites":"נכסים","task":"משימת ניקיון","tasks":"משימות","worker":"עובד/ת ניקיון","requester":"אחראי נכס","manager":"מנהל עבודה","items":"חומרי ניקוי וציוד"},"categories":["ניקיון שוטף","פוליש והברקה","חלונות וזכוכיות","חיטוי וחדרי רחצה","ניקיון אחרי שיפוץ","כללי"]}'::jsonb),
-('delivery', 1, 'שליחויות והפצה', 'Deliveries & Logistics', '📦', '#d97706',
- '{"labels":{"site":"יעד / לקוח","sites":"יעדים","task":"משלוח","tasks":"משלוחים","worker":"שליח / נהג","requester":"מוקד / שולח","manager":"סדרן הפצה","items":"חבילות ופריטים"},"categories":["משלוח רגיל","משלוח אקספרס","שביר / מיוחד","איסוף והחזרה","מסמכים","כללי"]}'::jsonb),
-('gardening', 1, 'גינון ופיתוח נוף', 'Landscaping & Gardening', '🌿', '#15803d',
- '{"labels":{"site":"גינה / שטח","sites":"שטחים","task":"עבודת גינון","tasks":"עבודות","worker":"גנן","requester":"לקוח / ועד","manager":"מנהל עבודה","items":"ציוד וחומרי גינון"},"categories":["כיסוח וגיזום","מערכת השקיה","שתילה ודישון","ניקוי שטח ומפוח","עצים וגדר חיה","כללי"]}'::jsonb),
-('pest', 1, 'הדברה ותברואה', 'Pest Control', '🪲', '#b45309',
- '{"labels":{"site":"נכס / עסק","sites":"אתרים","task":"קריאת הדברה","tasks":"קריאות","worker":"מדביר","requester":"לקוח","manager":"מנהל תפעול","items":"חומרי הדברה וציוד"},"categories":["תיקנים ונמלים","מכרסמים","יתושים ומעופפים","יונים והרחקה","ביקורת תקופתית","כללי"]}'::jsonb),
-('custom', 1, 'מותאם אישית', 'Custom Business', '✨', '#4f46e5',
- '{"labels":{"site":"אתר / יעד","sites":"אתרים","task":"משימה","tasks":"משימות","worker":"איש צוות","requester":"מזמין עבודה","manager":"מנהל","items":"ציוד ופריטים"},"categories":["כללי","דחוף","שירות","ביקורת","ציוד"]}'::jsonb)
+('delivery', 2, 'שליחויות והפצה', 'Deliveries & Logistics', '📦', '#d97706',
+ '{"labels":{"site":"יעד / לקוח","sites":"יעדים ולקוחות","task":"משלוח","tasks":"משלוחים","worker":"שליח","requester":"מוקד / שולח","manager":"סדרן הפצה","items":"חבילות וציוד הפצה"},"statuses":{"פתוחה":{"label":"ממתין לאיסוף","icon":"📦"},"בטיפול":{"label":"בדרך ליעד","icon":"🚚"},"ממתין לחלק":{"label":"ממתין לתיאום","icon":"📞"},"טופלה":{"label":"נמסר","icon":"✅"}},"photos":{"before":"צילום איסוף","after":"הוכחת מסירה"},"categories":["משלוח רגיל","משלוח אקספרס","שביר / מיוחד","איסוף והחזרה","מסמכים","כללי"]}'::jsonb),
+('cleaning', 2, 'ניקיון ואחזקה', 'Cleaning Services', '🧹', '#0284c7',
+ '{"labels":{"site":"נכס / משרד","sites":"נכסים ומשרדים","task":"משימת ניקיון","tasks":"משימות ניקיון","worker":"עובד/ת ניקיון","requester":"אחראי נכס","manager":"מנהל עבודה","items":"חומרי ניקוי וציוד"},"statuses":{"פתוחה":{"label":"ממתין","icon":"⏳"},"בטיפול":{"label":"בניקיון","icon":"🧹"},"ממתין לחלק":{"label":"חסר חומר","icon":"🧴"},"טופלה":{"label":"הושלם","icon":"✅"}},"photos":{"before":"מצב לפני ניקיון","after":"אישור אחרי ניקיון"},"categories":["ניקיון שוטף","פוליש והברקה","חלונות וזכוכיות","חיטוי וחדרי רחצה","ניקיון אחרי שיפוץ","כללי"]}'::jsonb),
+('maintenance', 2, 'תחזוקה ותפעול מבנים', 'Facility Maintenance', '🛠️', '#0f766e',
+ '{"labels":{"site":"אתר / מבנה","sites":"אתרים ומבנים","task":"קריאת תחזוקה","tasks":"קריאות","worker":"טכנאי","requester":"אחראי אתר","manager":"מנהל אזור","items":"חלקים וחומרים"},"statuses":{"פתוחה":{"label":"פתוחה","icon":"⏳"},"בטיפול":{"label":"בטיפול","icon":"🔧"},"ממתין לחלק":{"label":"ממתין לחלק","icon":"📦"},"טופלה":{"label":"טופלה","icon":"✅"}},"photos":{"before":"לפני התיקון","after":"אחרי התיקון"},"categories":["אינסטלציה","חשמל","מיזוג","נגרות ואלומיניום","מסגרות ובנייה","בטיחות וחצר","כללי"]}'::jsonb),
+('gardening', 2, 'גינון ופיתוח נוף', 'Landscaping & Gardening', '🌿', '#15803d',
+ '{"labels":{"site":"גינה / שטח","sites":"גינות ושטחים","task":"עבודת גינון","tasks":"עבודות גינון","worker":"גנן","requester":"לקוח / ועד","manager":"מנהל עבודה","items":"ציוד וחומרי גינון"},"statuses":{"פתוחה":{"label":"מתוכנן","icon":"⏳"},"בטיפול":{"label":"בביצוע","icon":"🌿"},"ממתין לחלק":{"label":"חסר ציוד","icon":"🪴"},"טופלה":{"label":"הושלם","icon":"✅"}},"photos":{"before":"לפני עבודה","after":"אחרי גינון"},"categories":["כיסוח וגיזום","מערכת השקיה","שתילה ודישון","ניקוי שטח ומפוח","עצים וגדר חיה","כללי"]}'::jsonb),
+('pest', 2, 'הדברה ותברואה', 'Pest Control', '🪲', '#b45309',
+ '{"labels":{"site":"נכס / עסק","sites":"נכסים ועסקים","task":"קריאת הדברה","tasks":"קריאות הדברה","worker":"מדביר","requester":"לקוח","manager":"מנהל תפעול","items":"חומרי הדברה וציוד"},"statuses":{"פתוחה":{"label":"פתוחה","icon":"⏳"},"בטיפול":{"label":"בטיפול","icon":"🪲"},"ממתין לחלק":{"label":"נדרש מעקב","icon":"🔍"},"טופלה":{"label":"הודבר","icon":"✅"}},"photos":{"before":"תיעוד לפני טיפול","after":"אישור הדברה"},"categories":["תיקנים ונמלים","מכרסמים","יתושים ומעופפים","יונים והרחקה","ביקורת תקופתית","כללי"]}'::jsonb),
+('custom', 2, 'מותאם אישית', 'Custom Business', '✨', '#4f46e5',
+ '{"labels":{"site":"אתר / יעד","sites":"אתרים ויעדים","task":"משימה","tasks":"משימות","worker":"איש צוות","requester":"מזמין עבודה","manager":"מנהל","items":"ציוד ופריטים"},"statuses":{"פתוחה":{"label":"פתוחה","icon":"⏳"},"בטיפול":{"label":"בביצוע","icon":"⚡"},"ממתין לחלק":{"label":"ממתין לציוד","icon":"📦"},"טופלה":{"label":"הושלם","icon":"✅"}},"photos":{"before":"תיעוד לפני","after":"תיעוד אחרי"},"categories":["כללי","דחוף","שירות","ביקורת","ציוד"]}'::jsonb)
 ON CONFLICT (id) DO UPDATE SET
   version = EXCLUDED.version,
   name_he = EXCLUDED.name_he,
@@ -133,7 +133,7 @@ ON CONFLICT (id) DO UPDATE SET
   config = EXCLUDED.config,
   updated_at = now();
 
--- 9. הפעלת סנכרון חי (Realtime) לצוותים
+-- 9. הפעלת סנכרון חי (Realtime)
 DO $$
 BEGIN
   IF NOT EXISTS (
