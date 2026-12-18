@@ -154,6 +154,7 @@ window.BillingEngine = (function () {
   let childDepartmentsCache = [];
   let billingCycleUi = 'monthly'; // 'monthly' | 'yearly'
   let authModeUi = 'signin'; // 'signin' | 'signup'
+  let gateAuthModeUi = 'signin'; // 'signin' | 'signup'
   let lastBlockedReason = '';
   let dgServiceCache = null;
 
@@ -550,13 +551,284 @@ window.BillingEngine = (function () {
       const { data, error } = await sbClient.rpc('get_my_organizations');
       if (!error && Array.isArray(data)) {
         ownerOrgsCache = data;
-        if (window.TenantEngine && window.TenantEngine.mergeSavedOrgs) {
-          window.TenantEngine.mergeSavedOrgs(data);
-        }
         return data;
       }
     } catch (e) {}
     return [];
+  }
+
+  function getOwnedOrganizations() {
+    if (!currentAuthUser) return [];
+    const uid = currentAuthUser.id;
+    const emailLow = String(currentAuthUser.email || '').toLowerCase();
+    const map = new Map();
+    (Array.isArray(ownerOrgsCache) ? ownerOrgsCache : []).forEach((o) => {
+      if (o && o.id) map.set(o.id, o);
+    });
+    const localSaved = (window.TenantEngine && window.TenantEngine.getSavedOrgsList)
+      ? window.TenantEngine.getSavedOrgsList()
+      : [];
+    const active = getActiveOrgSafe();
+    const combinedLocal = active ? [active, ...localSaved] : localSaved;
+    combinedLocal.forEach((o) => {
+      if (!o || !o.id) return;
+      const ownedByUid = o.owner_user_id && o.owner_user_id === uid;
+      const ownedByEmail = emailLow && o.owner_email && String(o.owner_email).toLowerCase() === emailLow;
+      if ((ownedByUid || ownedByEmail) && !map.has(o.id)) {
+        map.set(o.id, o);
+      }
+    });
+    return Array.from(map.values());
+  }
+
+  function getActiveEnterpriseRootOrg() {
+    const owned = getOwnedOrganizations();
+    const nowMs = getNowMs();
+    const isEntActive = (o) => {
+      if (!o) return false;
+      if (String(o.plan || '').toLowerCase() !== 'enterprise') return false;
+      if (String(o.subscription_status || '').toLowerCase() !== 'active') return false;
+      if (o.current_period_end) {
+        const endMs = new Date(o.current_period_end).getTime();
+        if (isFinite(endMs) && endMs <= nowMs) return false;
+      }
+      return true;
+    };
+    const rootEnt = owned.find((o) => isEntActive(o) && !o.parent_org_id);
+    if (rootEnt) return rootEnt;
+    return owned.find(isEntActive) || null;
+  }
+
+  function canCreateAnotherOrg() {
+    const en = isEn();
+    if (!currentAuthUser) {
+      return {
+        ok: false,
+        reason: 'AUTH_REQUIRED',
+        ownedOrgs: [],
+        maxOrgs: 1,
+        enterpriseRootOrg: null,
+        message: en ? 'Sign in with Email or Google first to create a workspace.' : 'חובה להתחבר עם אימייל וסיסמה או חשבון Google כדי לפתוח עסק.'
+      };
+    }
+    const owned = getOwnedOrganizations();
+    const entRoot = getActiveEnterpriseRootOrg();
+    const maxOrgs = entRoot ? PLANS.enterprise.maxDepartments : 1;
+    if (owned.length >= maxOrgs) {
+      return {
+        ok: false,
+        reason: entRoot ? 'ENTERPRISE_LIMIT' : 'UPGRADE_REQUIRED',
+        ownedOrgs: owned,
+        maxOrgs,
+        enterpriseRootOrg: entRoot,
+        message: entRoot
+          ? (en
+              ? `Enterprise accounts include up to ${maxOrgs} workspaces / departments (you currently have ${owned.length}).`
+              : `מנוי Enterprise כולל עד ${maxOrgs} עסקים / מחלקות (קיימים כרגע ${owned.length}).`)
+          : (en
+              ? 'Your current plan allows 1 business only. Upgrade to the Enterprise plan to open up to 3 businesses or departments.'
+              : 'המנוי הנוכחי מאפשר פתיחת עסק או חברה אחת בלבד. כדי לפתוח עסקים או מחלקות נוספות (עד 3) יש לשדרג לחבילה הגבוהה ביותר (Enterprise).')
+      };
+    }
+    return {
+      ok: true,
+      reason: '',
+      ownedOrgs: owned,
+      maxOrgs,
+      enterpriseRootOrg: entRoot,
+      message: ''
+    };
+  }
+
+  function openFirstOwnedOrg() {
+    const owned = getOwnedOrganizations();
+    if (owned.length && window.TenantEngine) {
+      window.TenantEngine.setActiveOrg(owned[0]);
+      window.location.reload();
+    }
+  }
+
+  function openUpgradeFromSetup() {
+    const owned = getOwnedOrganizations();
+    if (!getActiveOrgSafe() && owned.length && window.TenantEngine) {
+      window.TenantEngine.setActiveOrg(owned[0]);
+    }
+    const en = isEn();
+    openBillingModal(en
+      ? 'Upgrade to the Enterprise plan to create up to 3 separate businesses or departments under one account.'
+      : 'שדרג לחבילת ארגון ורשתות (Enterprise) כדי לפתוח עד 3 עסקים או מחלקות נפרדות תחת אותו חשבון.');
+  }
+
+  function showAccountAuthGate() {
+    ['orgSetupScreen', 'loginGateScreen', 'lockedAppShell', 'bottomQuickBar', 'mainRoleNav', 'syncBadge', 'headerRefreshBtn', 'headerMenuBtn'].forEach((id) => {
+      document.getElementById(id)?.classList.add('hidden');
+    });
+    const gate = document.getElementById('accountAuthGateScreen');
+    if (gate) gate.classList.remove('hidden');
+
+    const joinNotice = document.getElementById('gateAuthJoinNotice');
+    if (joinNotice) {
+      let pendingJoin = '';
+      try { pendingJoin = sessionStorage.getItem('mo_pending_join_code_v1') || ''; } catch (e) {}
+      if (pendingJoin) {
+        joinNotice.textContent = isEn()
+          ? `🤝 Sign in or create an account to join team code: ${pendingJoin}`
+          : `🤝 התחבר או הירשם כדי להצטרף לצוות עם קוד ההזמנה: ${pendingJoin}`;
+        joinNotice.classList.remove('hidden');
+      } else {
+        joinNotice.classList.add('hidden');
+      }
+    }
+    switchGateAuthTab(gateAuthModeUi);
+  }
+
+  function hideAccountAuthGate() {
+    document.getElementById('accountAuthGateScreen')?.classList.add('hidden');
+  }
+
+  function switchGateAuthTab(mode) {
+    gateAuthModeUi = mode === 'signup' ? 'signup' : 'signin';
+    const en = isEn();
+    const tIn = document.getElementById('gateAuthTab-signin');
+    const tUp = document.getElementById('gateAuthTab-signup');
+    const confWrap = document.getElementById('gateAuthConfirmWrap');
+    const confInp = document.getElementById('gateAuthConfirmInput');
+    const submitBtn = document.getElementById('gateAuthSubmitBtn');
+    const errEl = document.getElementById('gateAuthError');
+    const infoEl = document.getElementById('gateAuthInfo');
+    if (errEl) errEl.classList.add('hidden');
+    if (infoEl) infoEl.classList.add('hidden');
+
+    if (tIn && tUp) {
+      tIn.className = gateAuthModeUi === 'signin'
+        ? 'py-2 rounded-lg bg-teal-700 text-white font-extrabold text-xs shadow-sm transition'
+        : 'py-2 rounded-lg text-slate-600 hover:bg-white font-extrabold text-xs transition';
+      tUp.className = gateAuthModeUi === 'signup'
+        ? 'py-2 rounded-lg bg-teal-700 text-white font-extrabold text-xs shadow-sm transition'
+        : 'py-2 rounded-lg text-slate-600 hover:bg-white font-extrabold text-xs transition';
+    }
+    if (confWrap) confWrap.classList.toggle('hidden', gateAuthModeUi !== 'signup');
+    if (confInp) confInp.required = (gateAuthModeUi === 'signup');
+    if (submitBtn) {
+      submitBtn.textContent = gateAuthModeUi === 'signup'
+        ? (en ? 'Create Account & Continue' : 'צור חשבון והמשך')
+        : (en ? 'Sign In to Account' : 'התחבר לחשבון');
+    }
+  }
+
+  async function signInWithGoogle(source = 'gate') {
+    const errEl = document.getElementById(source === 'modal' ? 'ownerAuthError' : 'gateAuthError');
+    if (errEl) errEl.classList.add('hidden');
+    if (!sbClient || !sbClient.auth) {
+      alert(isEn() ? 'Cloud connection required.' : 'נדרש חיבור פעיל לאינטרנט.');
+      return;
+    }
+    try {
+      const redirectTo = (window.location.origin + window.location.pathname).replace(/\/index\.html$/i, '/');
+      const { error } = await sbClient.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo,
+          queryParams: { prompt: 'select_account' }
+        }
+      });
+      if (error) {
+        const rawMsg = String(error.message || '');
+        const friendly = /provider is not enabled|unsupported provider/i.test(rawMsg)
+          ? (isEn()
+              ? '❌ Google Sign-In is not enabled yet on the server. Use Email & Password below or enable Google provider in auth settings.'
+              : '❌ התחברות עם Google עדיין לא הופעלה בהגדרות השרת. בינתיים ניתן להירשם ולהתחבר עם אימייל וסיסמה למטה.')
+          : ('❌ ' + rawMsg);
+        if (errEl) {
+          errEl.textContent = friendly;
+          errEl.classList.remove('hidden');
+        } else {
+          alert(friendly);
+        }
+      }
+    } catch (err) {
+      const msg = '❌ ' + (err.message || 'Google sign-in error');
+      if (errEl) {
+        errEl.textContent = msg;
+        errEl.classList.remove('hidden');
+      }
+    }
+  }
+
+  async function submitGateAuthForm(e) {
+    if (e) e.preventDefault();
+    const en = isEn();
+    if (!sbClient || !sbClient.auth) {
+      alert(en ? 'Cloud connection required.' : 'נדרש חיבור פעיל לאינטרנט.');
+      return;
+    }
+    const email = (document.getElementById('gateAuthEmailInput')?.value || '').trim();
+    const password = (document.getElementById('gateAuthPasswordInput')?.value || '');
+    const confirmPw = (document.getElementById('gateAuthConfirmInput')?.value || '');
+    const errEl = document.getElementById('gateAuthError');
+    const infoEl = document.getElementById('gateAuthInfo');
+    const submitBtn = document.getElementById('gateAuthSubmitBtn');
+    if (errEl) errEl.classList.add('hidden');
+    if (infoEl) infoEl.classList.add('hidden');
+
+    if (!email || password.length < 6) {
+      if (errEl) {
+        errEl.textContent = en ? 'Enter a valid email and password (min 6 chars).' : 'נא להזין אימייל תקין וסיסמה (לפחות 6 תווים).';
+        errEl.classList.remove('hidden');
+      }
+      return;
+    }
+    if (gateAuthModeUi === 'signup' && password !== confirmPw) {
+      if (errEl) {
+        errEl.textContent = en ? 'Passwords do not match.' : 'אימות הסיסמה אינו תואם.';
+        errEl.classList.remove('hidden');
+      }
+      return;
+    }
+
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      let res;
+      if (gateAuthModeUi === 'signup') {
+        res = await sbClient.auth.signUp({ email, password });
+      } else {
+        res = await sbClient.auth.signInWithPassword({ email, password });
+      }
+
+      if (res.error) {
+        if (errEl) {
+          let em = String(res.error.message || '');
+          if (/invalid login credentials/i.test(em)) {
+            em = en ? 'Invalid email or password.' : 'אימייל או סיסמה שגויים.';
+          } else if (/user already registered/i.test(em)) {
+            em = en ? 'This email is already registered — switch to Sign In.' : 'האימייל הזה כבר רשום במערכת — עבור ללשונית "התחברות".';
+          }
+          errEl.textContent = '❌ ' + em;
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      if (gateAuthModeUi === 'signup' && (!res.data || !res.data.session)) {
+        if (infoEl) {
+          infoEl.textContent = en
+            ? '✅ Account created! Check your email inbox to confirm your address, then sign in.'
+            : '✅ החשבון נוצר! נשלח מייל אימות לתיבה שלך — אשר אותו ואז התחבר.';
+          infoEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      await syncAuthSession();
+      window.location.reload();
+    } catch (err) {
+      if (errEl) {
+        errEl.textContent = '❌ ' + (err.message || 'Auth error');
+        errEl.classList.remove('hidden');
+      }
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
   }
 
   async function linkActiveOrgToCurrentOwner(silent = false) {
@@ -744,15 +1016,24 @@ window.BillingEngine = (function () {
     }
   }
 
-  async function signOutOwnerAccount() {
-    if (!sbClient || !sbClient.auth) return;
-    try {
-      await sbClient.auth.signOut();
-    } catch (e) {}
+  async function signOutOwnerAccount(wipeDevice = false) {
+    const en = isEn();
+    if (wipeDevice) {
+      const ok = confirm(en
+        ? 'Sign out and permanently remove all saved workspaces and local data from this device?'
+        : 'להתנתק מהחשבון ולמחוק לגמרי את כל העסקים והנתונים המקומיים מהמכשיר הזה?');
+      if (!ok) return;
+      if (window.TenantEngine && window.TenantEngine.removeAllOrgsFromDevice) {
+        window.TenantEngine.removeAllOrgsFromDevice({ skipConfirm: true, skipReload: true });
+      }
+    }
+    if (sbClient && sbClient.auth) {
+      try { await sbClient.auth.signOut(); } catch (e) {}
+    }
+    try { sessionStorage.clear(); } catch (e) {}
     currentAuthUser = null;
     ownerOrgsCache = [];
-    renderOwnerAccountBadges();
-    renderOwnerAuthModal();
+    window.location.reload();
   }
 
   function switchToOwnerOrg(orgId) {
@@ -1266,6 +1547,12 @@ window.BillingEngine = (function () {
       }
     }
 
+    const emailText = (currentAuthUser && currentAuthUser.email) ? currentAuthUser.email : '';
+    const setupEmailEl = document.getElementById('setupSignedInEmail');
+    if (setupEmailEl) setupEmailEl.textContent = emailText;
+    const gateEmailEl = document.getElementById('gateSignedInEmail');
+    if (gateEmailEl) gateEmailEl.textContent = emailText;
+
     const menuPlanBadge = document.getElementById('menuBillingPlanBadge');
     if (menuPlanBadge) {
       const st = getStatus();
@@ -1516,6 +1803,17 @@ window.BillingEngine = (function () {
     linkActiveOrgToCurrentOwner,
     signOutOwnerAccount,
     switchToOwnerOrg,
-    getCurrentAuthUser: () => currentAuthUser
+    getCurrentAuthUser: () => currentAuthUser,
+    pullOwnerOrganizations,
+    getOwnedOrganizations,
+    getActiveEnterpriseRootOrg,
+    canCreateAnotherOrg,
+    openFirstOwnedOrg,
+    openUpgradeFromSetup,
+    showAccountAuthGate,
+    hideAccountAuthGate,
+    switchGateAuthTab,
+    submitGateAuthForm,
+    signInWithGoogle
   };
 })();

@@ -1793,14 +1793,27 @@ function canOpenTickets() {
 }
 
 function applyGateVisibility() {
+  const hasAccount = Boolean(window.BillingEngine && window.BillingEngine.getCurrentAuthUser && window.BillingEngine.getCurrentAuthUser());
+  if (!hasAccount) {
+    if (window.BillingEngine && window.BillingEngine.showAccountAuthGate) {
+      window.BillingEngine.showAccountAuthGate();
+    }
+    return;
+  }
   const gateEl = document.getElementById('loginGateScreen');
   const shellEl = document.getElementById('lockedAppShell');
   const bottomBar = document.getElementById('bottomQuickBar');
+  const menuBtn = document.getElementById('headerMenuBtn');
+  const refBtn = document.getElementById('headerRefreshBtn');
+  const syncBtn = document.getElementById('syncBadge');
   if (gateEl) gateEl.classList.toggle('hidden', isAuthenticatedSession);
   if (shellEl) shellEl.classList.toggle('hidden', !isAuthenticatedSession);
   if (bottomBar) bottomBar.classList.toggle('hidden', !isAuthenticatedSession);
-  if (window.BillingEngine && window.BillingEngine.applyPlanUiAdaptation) {
-    window.BillingEngine.applyPlanUiAdaptation();
+  if (menuBtn) menuBtn.classList.toggle('hidden', !isAuthenticatedSession);
+  if (refBtn) refBtn.classList.toggle('hidden', !isAuthenticatedSession);
+  if (syncBtn && !isAuthenticatedSession) syncBtn.classList.add('hidden');
+  if (window.BillingEngine && window.BillingEngine.refreshUi) {
+    window.BillingEngine.refreshUi();
   }
 }
 

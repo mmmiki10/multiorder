@@ -1601,6 +1601,99 @@ window.TenantEngine = (function () {
     } catch (e) {}
   }
 
+  function purgeOrgLocalData(orgId) {
+    if (!orgId) return;
+    const prefix = `mo_${orgId}_`;
+    try {
+      const lsKeys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(prefix)) lsKeys.push(k);
+      }
+      lsKeys.forEach(k => localStorage.removeItem(k));
+    } catch (e) {}
+    try {
+      const ssKeys = [];
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const k = sessionStorage.key(i);
+        if (k && k.startsWith(prefix)) ssKeys.push(k);
+      }
+      ssKeys.forEach(k => sessionStorage.removeItem(k));
+    } catch (e) {}
+  }
+
+  function removeOrgFromDevice(orgId, options = {}) {
+    if (!orgId) return false;
+    const en = getLang() === 'en';
+    const saved = getSavedOrgsList();
+    const target = saved.find(o => o && o.id === orgId) || (activeOrg && activeOrg.id === orgId ? activeOrg : null);
+    const name = (target && target.company_name) ? target.company_name : orgId;
+
+    if (!options.skipConfirm) {
+      const ok = confirm(en
+        ? `Remove "${name}" completely from this device?\nAll local data, saved PINs, and cached files for this workspace will be wiped from this device.`
+        : `למחוק את "${name}" לגמרי מהמכשיר הזה?\nכל הנתונים המקומיים, קודי הגישה השמורים והזיכרון של העסק במכשיר יימחקו לחלוטין.`);
+      if (!ok) return false;
+    }
+
+    purgeOrgLocalData(orgId);
+    try {
+      const nextSaved = saved.filter(o => o && o.id !== orgId);
+      if (nextSaved.length) localStorage.setItem(SAVED_ORGS_KEY, JSON.stringify(nextSaved));
+      else localStorage.removeItem(SAVED_ORGS_KEY);
+    } catch (e) {}
+
+    const wasActive = Boolean(activeOrg && activeOrg.id === orgId);
+    if (wasActive) {
+      activeOrg = null;
+      try { localStorage.removeItem(ACTIVE_ORG_KEY); } catch (e) {}
+    }
+
+    if (options.skipReload) return true;
+    if (wasActive) {
+      window.location.reload();
+    } else {
+      const setupEl = document.getElementById('orgSetupScreen');
+      if (setupEl && !setupEl.classList.contains('hidden')) {
+        openSetupScreen('create');
+      }
+    }
+    return true;
+  }
+
+  function removeActiveOrgFromDevice() {
+    if (!activeOrg || !activeOrg.id) return false;
+    return removeOrgFromDevice(activeOrg.id, { skipConfirm: false, skipReload: false });
+  }
+
+  function removeAllOrgsFromDevice(options = {}) {
+    const en = getLang() === 'en';
+    if (!options.skipConfirm) {
+      const ok = confirm(en
+        ? 'Remove ALL saved workspaces and local data from this device?'
+        : 'למחוק את כל העסקים השמורים והנתונים המקומיים מהמכשיר הזה?');
+      if (!ok) return false;
+    }
+    const saved = getSavedOrgsList();
+    saved.forEach(o => { if (o && o.id) purgeOrgLocalData(o.id); });
+    if (activeOrg && activeOrg.id) purgeOrgLocalData(activeOrg.id);
+    try {
+      localStorage.removeItem(ACTIVE_ORG_KEY);
+      localStorage.removeItem(SAVED_ORGS_KEY);
+      const leftover = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('mo_org-')) leftover.push(k);
+      }
+      leftover.forEach(k => localStorage.removeItem(k));
+    } catch (e) {}
+    activeOrg = null;
+    if (!options.skipReload) {
+      window.location.reload();
+    }
+    return true;
+  }
+
   function getOrgId() {
     return (activeOrg && activeOrg.id) ? String(activeOrg.id) : 'default';
   }
@@ -1968,6 +2061,41 @@ window.TenantEngine = (function () {
       return !error;
     } catch (e) {
       return false;
+    }
+  }
+
+  async function createNewOrgInCloud(sbClient, orgObj) {
+    if (!sbClient || !orgObj || !orgObj.id) {
+      return { ok: false, error: 'NO_CLOUD' };
+    }
+    try {
+      let logoUrl = orgObj.logo_url || '';
+      if (logoUrl.startsWith('data:image/')) {
+        const uploaded = await uploadLogoToCloudIfAvailable(sbClient, orgObj.id, logoUrl);
+        if (uploaded) logoUrl = uploaded;
+      }
+      const row = {
+        id: orgObj.id,
+        invite_code: orgObj.invite_code,
+        company_name: orgObj.company_name,
+        logo_url: logoUrl,
+        brand_color: orgObj.brand_color || '#0f766e',
+        template_id: orgObj.template_id || 'maintenance',
+        lang: orgObj.lang || 'he',
+        custom_labels: orgObj.custom_labels || {},
+        custom_categories: orgObj.custom_categories || [],
+        owner_user_id: orgObj.owner_user_id || null,
+        owner_email: orgObj.owner_email || '',
+        parent_org_id: orgObj.parent_org_id || '',
+        updated_at: new Date().toISOString()
+      };
+      const { data, error } = await sbClient.from('organizations').insert(row).select().maybeSingle();
+      if (error) {
+        return { ok: false, error: error.message || 'INSERT_FAILED' };
+      }
+      return { ok: true, data: data || row };
+    } catch (e) {
+      return { ok: false, error: (e && e.message) || 'INSERT_ERROR' };
     }
   }
 
@@ -2429,19 +2557,25 @@ window.TenantEngine = (function () {
   }
 
   function openSetupScreen(defaultTab = 'create', prefillInviteCode = '') {
+    // Hard auth gate: nobody can open onboarding / create / join without Email+Password or Google auth
+    if (window.BillingEngine && window.BillingEngine.getCurrentAuthUser && !window.BillingEngine.getCurrentAuthUser()) {
+      window.BillingEngine.showAccountAuthGate();
+      return;
+    }
+
     setupDraftTemplate = (activeOrg && activeOrg.template_id) || 'delivery';
     setupDraftColor = (activeOrg && activeOrg.brand_color) || (templatesMap[setupDraftTemplate] && templatesMap[setupDraftTemplate].default_color) || '#0f766e';
     setupDraftLogo = '';
 
+    ['accountAuthGateScreen', 'loginGateScreen', 'lockedAppShell', 'bottomQuickBar', 'mainRoleNav', 'syncBadge', 'headerRefreshBtn', 'headerMenuBtn'].forEach(id => {
+      document.getElementById(id)?.classList.add('hidden');
+    });
     const setupEl = document.getElementById('orgSetupScreen');
-    const gateEl = document.getElementById('loginGateScreen');
-    const shellEl = document.getElementById('lockedAppShell');
-    const bottomBar = document.getElementById('bottomQuickBar');
-
-    if (gateEl) gateEl.classList.add('hidden');
-    if (shellEl) shellEl.classList.add('hidden');
-    if (bottomBar) bottomBar.classList.add('hidden');
     if (setupEl) setupEl.classList.remove('hidden');
+
+    const authUser = window.BillingEngine && window.BillingEngine.getCurrentAuthUser ? window.BillingEngine.getCurrentAuthUser() : null;
+    const signedEmailEl = document.getElementById('setupSignedInEmail');
+    if (signedEmailEl) signedEmailEl.textContent = (authUser && authUser.email) ? authUser.email : '';
 
     renderTemplateCards('setupTemplatesGrid', setupDraftTemplate, 'selectSetupTemplate');
     renderColorSwatches('setupColorSwatches', setupDraftColor, 'selectSetupColor');
@@ -2453,7 +2587,9 @@ window.TenantEngine = (function () {
     const joinInp = document.getElementById('setupJoinCodeInput');
     if (joinInp && prefillInviteCode) joinInp.value = prefillInviteCode;
 
+    const en = getLang() === 'en';
     const saved = getSavedOrgsList();
+    const savedIds = new Set(saved.map(o => o && o.id).filter(Boolean));
     const savedWrap = document.getElementById('setupSavedOrgsWrap');
     const savedList = document.getElementById('setupSavedOrgsList');
     if (savedWrap && savedList) {
@@ -2461,21 +2597,98 @@ window.TenantEngine = (function () {
         savedWrap.classList.remove('hidden');
         savedList.innerHTML = saved.map(o => {
           const tpl = templatesMap[o.template_id] || BUILTIN_TEMPLATES.custom;
+          const tplName = en ? tpl.name_en : tpl.name_he;
           return `
-            <button type="button" onclick="TenantEngine.switchToSavedOrg('${o.id}')" class="w-full text-right bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-400 rounded-xl p-2.5 flex items-center justify-between gap-2 transition">
-              <div class="flex items-center gap-2 min-w-0">
-                <img src="${o.logo_url || './icon.svg'}" class="w-8 h-8 rounded-lg object-contain bg-white border border-slate-200 p-0.5 shrink-0" />
+            <div class="w-full bg-white border border-slate-200 hover:border-teal-400 rounded-xl p-2 flex items-center justify-between gap-2 transition">
+              <button type="button" onclick="TenantEngine.switchToSavedOrg('${o.id}')" class="flex-1 min-w-0 ${en ? 'text-left' : 'text-right'} flex items-center gap-2">
+                <img src="${o.logo_url || './icon.svg'}" class="w-8 h-8 rounded-lg object-contain bg-slate-50 border border-slate-200 p-0.5 shrink-0" />
                 <div class="min-w-0">
                   <div class="text-xs font-extrabold text-slate-900 truncate">${o.company_name}</div>
-                  <div class="text-[10px] font-bold text-slate-500">${tpl.icon} ${tpl.name_he} • קוד: ${o.invite_code || '—'}</div>
+                  <div class="text-[10px] font-bold text-slate-500">${tpl.icon} ${tplName} • ${en ? 'Code' : 'קוד'}: ${o.invite_code || '—'}</div>
                 </div>
+              </button>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="TenantEngine.switchToSavedOrg('${o.id}')" class="bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg transition">${en ? 'Open' : 'כניסה'}</button>
+                <button type="button" onclick="TenantEngine.removeOrgFromDevice('${o.id}')" title="${en ? 'Remove from device' : 'מחק עסק מהמכשיר'}" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-extrabold px-2 py-1.5 rounded-lg transition">🗑️</button>
               </div>
-              <span class="text-xs font-extrabold text-teal-800 shrink-0">כניסה ◀</span>
-            </button>
+            </div>
           `;
         }).join('');
       } else {
         savedWrap.classList.add('hidden');
+      }
+    }
+
+    // Cloud orgs owned by this signed-in account that are NOT currently saved on device
+    const ownedCloud = (window.BillingEngine && window.BillingEngine.getOwnedOrganizations)
+      ? window.BillingEngine.getOwnedOrganizations().filter(o => o && o.id && !savedIds.has(o.id))
+      : [];
+    const cloudWrap = document.getElementById('setupCloudOrgsWrap');
+    const cloudList = document.getElementById('setupCloudOrgsList');
+    if (cloudWrap && cloudList) {
+      if (ownedCloud.length > 0) {
+        cloudWrap.classList.remove('hidden');
+        cloudList.innerHTML = ownedCloud.map(o => {
+          const tpl = templatesMap[o.template_id] || BUILTIN_TEMPLATES.custom;
+          const tplName = en ? tpl.name_en : tpl.name_he;
+          return `
+            <button type="button" onclick="BillingEngine.switchToOwnerOrg('${o.id}')" class="w-full ${en ? 'text-left' : 'text-right'} bg-white hover:bg-indigo-50 border border-indigo-200 rounded-xl p-2.5 flex items-center justify-between gap-2 transition">
+              <div class="flex items-center gap-2 min-w-0">
+                <img src="${o.logo_url || './icon.svg'}" class="w-8 h-8 rounded-lg object-contain bg-slate-50 border border-slate-200 p-0.5 shrink-0" />
+                <div class="min-w-0">
+                  <div class="text-xs font-extrabold text-slate-900 truncate">${o.company_name}</div>
+                  <div class="text-[10px] font-bold text-indigo-700">${tpl.icon} ${tplName} • ${en ? 'Cloud Account' : 'שמור בחשבון הענן'}</div>
+                </div>
+              </div>
+              <span class="text-[11px] font-extrabold bg-indigo-700 text-white px-2.5 py-1 rounded-lg shrink-0">${en ? 'Open' : 'פתח במכשיר'}</span>
+            </button>
+          `;
+        }).join('');
+      } else {
+        cloudWrap.classList.add('hidden');
+      }
+    }
+
+    // Enforce 1-business limit for non-Enterprise accounts (and max 3 for Enterprise)
+    const createCheck = (window.BillingEngine && window.BillingEngine.canCreateAnotherOrg)
+      ? window.BillingEngine.canCreateAnotherOrg()
+      : { ok: true, ownedOrgs: [], maxOrgs: 1, enterpriseRootOrg: null };
+
+    const limitBanner = document.getElementById('setupCreateLimitBanner');
+    const limitTitle = document.getElementById('setupCreateLimitTitle');
+    const limitDesc = document.getElementById('setupCreateLimitDesc');
+    const upgradeBtn = document.getElementById('setupUpgradeEnterpriseBtn');
+    const entBadge = document.getElementById('setupEnterpriseExtraBadge');
+    const formFields = document.getElementById('setupCreateFormFields');
+
+    if (!createCheck.ok) {
+      if (formFields) formFields.classList.add('hidden');
+      if (entBadge) entBadge.classList.add('hidden');
+      if (limitBanner) limitBanner.classList.remove('hidden');
+      const existingNames = (createCheck.ownedOrgs || []).map(o => o.company_name).filter(Boolean).join(', ');
+      if (limitTitle) {
+        limitTitle.textContent = createCheck.reason === 'ENTERPRISE_LIMIT'
+          ? (en ? 'Maximum Enterprise Workspaces Reached (3/3)' : 'הגעת למקסימום העסקים בחבילת Enterprise (3/3)')
+          : (en ? '1 Business Limit on Current Plan' : 'במנוי הנוכחי ניתן לפתוח עסק אחד בלבד');
+      }
+      if (limitDesc) {
+        limitDesc.textContent = createCheck.message + (existingNames ? (en ? ` Active business: ${existingNames}.` : ` העסק הקיים בחשבונך: ${existingNames}.`) : '');
+      }
+      if (upgradeBtn) {
+        upgradeBtn.classList.toggle('hidden', createCheck.reason === 'ENTERPRISE_LIMIT');
+      }
+    } else {
+      if (formFields) formFields.classList.remove('hidden');
+      if (limitBanner) limitBanner.classList.add('hidden');
+      if (entBadge) {
+        if (createCheck.enterpriseRootOrg && createCheck.ownedOrgs.length > 0) {
+          entBadge.textContent = en
+            ? `👑 Enterprise Plan Active — workspace ${createCheck.ownedOrgs.length + 1} of ${createCheck.maxOrgs} included`
+            : `👑 מנוי Enterprise פעיל — פתיחת עסק ${createCheck.ownedOrgs.length + 1} מתוך ${createCheck.maxOrgs} הכלולים במנוי`;
+          entBadge.classList.remove('hidden');
+        } else {
+          entBadge.classList.add('hidden');
+        }
       }
     }
 
@@ -2484,10 +2697,31 @@ window.TenantEngine = (function () {
 
   async function submitCreateOrg(e) {
     if (e) e.preventDefault();
+    const authUser = (window.BillingEngine && window.BillingEngine.getCurrentAuthUser) ? window.BillingEngine.getCurrentAuthUser() : null;
+    if (!authUser) {
+      if (window.BillingEngine && window.BillingEngine.showAccountAuthGate) {
+        window.BillingEngine.showAccountAuthGate();
+      }
+      return;
+    }
+
+    if (window.BillingEngine && window.BillingEngine.pullOwnerOrganizations) {
+      await window.BillingEngine.pullOwnerOrganizations();
+    }
+    const check = (window.BillingEngine && window.BillingEngine.canCreateAnotherOrg)
+      ? window.BillingEngine.canCreateAnotherOrg()
+      : { ok: true, enterpriseRootOrg: null };
+    if (!check.ok) {
+      alert('🔒 ' + check.message);
+      openSetupScreen('create');
+      return;
+    }
+
     const nameInp = document.getElementById('setupCompanyNameInput');
     const mgrInp = document.getElementById('setupManagerNameInput');
     const regInp = document.getElementById('setupRegionNameInput');
     const pinInp = document.getElementById('setupManagerPinInput');
+    const submitBtn = document.getElementById('setupCreateSubmitBtn');
 
     const companyName = (nameInp ? nameInp.value : '').trim();
     if (!companyName) {
@@ -2506,10 +2740,10 @@ window.TenantEngine = (function () {
     const mgrPin = (pinInp ? pinInp.value : '').trim();
     const validPin = mgrPin.length >= 4 ? mgrPin : '1234';
 
-    const authUser = (window.BillingEngine && window.BillingEngine.getCurrentAuthUser) ? window.BillingEngine.getCurrentAuthUser() : null;
     const nowIso = new Date().toISOString();
     const trialDays = (getConfig().BILLING && getConfig().BILLING.TRIAL_DAYS) || 30;
     const trialEndIso = new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000).toISOString();
+    const entRoot = check.enterpriseRootOrg;
     const newOrg = {
       id: generateOrgId(),
       invite_code: generateInviteCode(),
@@ -2520,39 +2754,67 @@ window.TenantEngine = (function () {
       lang: uiLang,
       custom_labels: {},
       custom_categories: [],
-      owner_user_id: authUser ? authUser.id : null,
-      owner_email: authUser ? (authUser.email || '') : '',
-      plan: 'trial',
-      billing_cycle: 'monthly',
-      subscription_status: 'trialing',
-      trial_ends_at: trialEndIso,
-      current_period_end: null,
-      parent_org_id: '',
+      owner_user_id: authUser.id,
+      owner_email: authUser.email || '',
+      plan: entRoot ? 'enterprise' : 'trial',
+      billing_cycle: entRoot ? (entRoot.billing_cycle || 'monthly') : 'monthly',
+      subscription_status: entRoot ? 'active' : 'trialing',
+      trial_ends_at: entRoot ? (entRoot.trial_ends_at || trialEndIso) : trialEndIso,
+      current_period_end: entRoot ? (entRoot.current_period_end || null) : null,
+      parent_org_id: entRoot ? (entRoot.parent_org_id || entRoot.id) : '',
       created_at: nowIso
     };
 
-    saveActiveOrg(newOrg);
-
+    if (submitBtn) submitBtn.disabled = true;
     try {
-      localStorage.setItem(scopedStorageKey('mo_regions_v1'), JSON.stringify([regionName]));
-      localStorage.setItem(scopedStorageKey('mo_managers_v1'), JSON.stringify([{ id: 'am-1', name: mgrName, region: regionName, phone: '', staff: [] }]));
-      localStorage.setItem(scopedStorageKey('mo_staff_v1'), JSON.stringify([mgrName]));
-      localStorage.setItem(scopedStorageKey('mo_gardens_v1'), JSON.stringify([]));
-      localStorage.setItem(scopedStorageKey('mo_tickets_v1'), JSON.stringify([]));
-      localStorage.setItem(scopedStorageKey('mo_materials_dict_v1'), JSON.stringify(getDefaultMaterialsDict()));
-      localStorage.setItem(scopedStorageKey('mo_materials_dict_tpl_v1'), newOrg.template_id);
-      localStorage.setItem(scopedStorageKey('mo_manager_pin_v1'), validPin);
-      localStorage.setItem(scopedStorageKey('mo_teacher_pin_v1'), '1234');
-      localStorage.setItem(scopedStorageKey('mo_tech_pin_v1'), '1234');
-      localStorage.setItem(scopedStorageKey('mo_persistent_auth_v1'), JSON.stringify({ mode: 'manager', pin: validPin, savedAt: new Date().toISOString() }));
-      localStorage.setItem(scopedStorageKey('mo_unlocked_roles_v1'), JSON.stringify({ manager: validPin }));
-    } catch (err) {}
+      if (typeof sb !== 'undefined' && sb) {
+        const res = await createNewOrgInCloud(sb, newOrg);
+        if (!res.ok) {
+          const errMsg = String(res.error || '');
+          if (errMsg.includes('MO_ORG_LIMIT_REACHED')) {
+            alert(uiLang === 'en'
+              ? '🔒 Your current plan allows 1 business only. Upgrade to Enterprise to open additional businesses.'
+              : '🔒 המנוי הנוכחי מאפשר פתיחת עסק אחד בלבד. כדי לפתוח עסק נוסף יש לשדרג לחבילת Enterprise.');
+            if (window.BillingEngine && window.BillingEngine.pullOwnerOrganizations) {
+              await window.BillingEngine.pullOwnerOrganizations();
+            }
+            openSetupScreen('create');
+            return;
+          }
+          if (errMsg.includes('MO_AUTH_REQUIRED')) {
+            alert(uiLang === 'en' ? 'Please sign in again to create a workspace.' : 'נדרשת התחברות מחדש לחשבון כדי לפתוח עסק.');
+            if (window.BillingEngine) window.BillingEngine.showAccountAuthGate();
+            return;
+          }
+          alert((uiLang === 'en' ? '❌ Cloud error: ' : '❌ שגיאה ביצירת העסק בענן: ') + errMsg);
+          return;
+        }
+        if (res.data && res.data.id) {
+          Object.assign(newOrg, res.data);
+        }
+      }
 
-    if (typeof sb !== 'undefined' && sb) {
-      await syncActiveOrgToCloud(sb);
+      saveActiveOrg(newOrg);
+
+      try {
+        localStorage.setItem(scopedStorageKey('mo_regions_v1'), JSON.stringify([regionName]));
+        localStorage.setItem(scopedStorageKey('mo_managers_v1'), JSON.stringify([{ id: 'am-1', name: mgrName, region: regionName, phone: '', staff: [] }]));
+        localStorage.setItem(scopedStorageKey('mo_staff_v1'), JSON.stringify([mgrName]));
+        localStorage.setItem(scopedStorageKey('mo_gardens_v1'), JSON.stringify([]));
+        localStorage.setItem(scopedStorageKey('mo_tickets_v1'), JSON.stringify([]));
+        localStorage.setItem(scopedStorageKey('mo_materials_dict_v1'), JSON.stringify(getDefaultMaterialsDict()));
+        localStorage.setItem(scopedStorageKey('mo_materials_dict_tpl_v1'), newOrg.template_id);
+        localStorage.setItem(scopedStorageKey('mo_manager_pin_v1'), validPin);
+        localStorage.setItem(scopedStorageKey('mo_teacher_pin_v1'), '1234');
+        localStorage.setItem(scopedStorageKey('mo_tech_pin_v1'), '1234');
+        localStorage.setItem(scopedStorageKey('mo_persistent_auth_v1'), JSON.stringify({ mode: 'manager', pin: validPin, savedAt: new Date().toISOString() }));
+        localStorage.setItem(scopedStorageKey('mo_unlocked_roles_v1'), JSON.stringify({ manager: validPin }));
+      } catch (err) {}
+
+      window.location.reload();
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
     }
-
-    window.location.reload();
   }
 
   async function submitJoinOrg(e) {
@@ -2838,6 +3100,9 @@ window.TenantEngine = (function () {
     createSubDepartment,
     copyTeamInviteLink,
     shareTeamInviteWhatsApp,
+    removeOrgFromDevice,
+    removeActiveOrgFromDevice,
+    removeAllOrgsFromDevice,
     refreshVisibleSetupOrBranding
   };
 })();

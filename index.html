@@ -155,7 +155,7 @@
           </button>
 
           <!-- Refresh -->
-          <button onclick="manualRefresh()" title="רענן וסנכרן נתונים" class="shrink-0 p-2 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 transition">
+          <button id="headerRefreshBtn" onclick="manualRefresh()" title="רענן וסנכרן נתונים" class="shrink-0 p-2 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 transition">
             <svg id="refreshIcon" class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
             </svg>
@@ -188,6 +188,72 @@
     </div>
   </header>
 
+  <!-- ==================== MANDATORY ACCOUNT AUTH GATE (EMAIL/PASSWORD OR GOOGLE) ==================== -->
+  <div id="accountAuthGateScreen" class="hidden max-w-md mx-auto px-4 pt-8 pb-12">
+    <div class="bg-white rounded-3xl p-6 card-shadow border border-slate-200/90 space-y-5">
+      <div class="flex items-center justify-between gap-2 pb-1">
+        <span class="text-[11px] font-extrabold text-slate-400" data-no-i18n>MultiOrder Account</span>
+        <div class="inline-flex items-center gap-1 bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-[11px] font-extrabold" data-no-i18n>
+          <button type="button" onclick="I18n.setLang('he')" class="px-2.5 py-1 rounded-lg hover:bg-white text-slate-800 transition">🇮🇱 עברית</button>
+          <button type="button" onclick="I18n.setLang('en')" class="px-2.5 py-1 rounded-lg hover:bg-white text-slate-800 transition">🇺🇸 English</button>
+        </div>
+      </div>
+
+      <div class="text-center space-y-2">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-white p-1 border border-teal-200 shadow-sm flex items-center justify-center overflow-hidden">
+          <img src="./icon.svg" alt="MultiOrder" class="w-full h-full object-contain rounded-xl" />
+        </div>
+        <div>
+          <h2 class="text-xl font-extrabold text-slate-900">התחברות או הרשמה</h2>
+          <p class="text-xs text-slate-500 mt-1 leading-relaxed">כדי לפתוח עסק, להצטרף לצוות או להיכנס למערכת יש להתחבר עם חשבון אישי</p>
+        </div>
+      </div>
+
+      <div id="gateAuthJoinNotice" class="hidden bg-emerald-50 border border-emerald-200 text-emerald-950 rounded-2xl p-3 text-xs font-extrabold text-center"></div>
+
+      <!-- Google Sign-In / Sign-Up Button -->
+      <button type="button" onclick="BillingEngine.signInWithGoogle('gate')" class="w-full bg-white hover:bg-slate-50 active:scale-[0.99] border-2 border-slate-200 hover:border-slate-300 text-slate-800 font-extrabold text-sm py-3 px-4 rounded-2xl shadow-xs flex items-center justify-center gap-2.5 transition">
+        <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.28v3.1A12 12 0 0 0 12 24z"/>
+          <path fill="#FBBC05" d="M5.28 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.28a12 12 0 0 0 0 10.8l4-3.1z"/>
+          <path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.94 1.19 15.23 0 12 0A12 12 0 0 0 1.28 6.6l4 3.1c.95-2.84 3.6-4.95 6.72-4.95z"/>
+        </svg>
+        <span>המשך עם חשבון Google</span>
+      </button>
+
+      <div class="flex items-center gap-3 text-[11px] font-bold text-slate-400">
+        <div class="flex-1 h-px bg-slate-200"></div>
+        <span>או עם אימייל וסיסמה</span>
+        <div class="flex-1 h-px bg-slate-200"></div>
+      </div>
+
+      <!-- Sign-In / Sign-Up Tabs -->
+      <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
+        <button type="button" id="gateAuthTab-signin" onclick="BillingEngine.switchGateAuthTab('signin')" class="py-2 rounded-lg bg-teal-700 text-white font-extrabold text-xs shadow-sm transition">התחברות</button>
+        <button type="button" id="gateAuthTab-signup" onclick="BillingEngine.switchGateAuthTab('signup')" class="py-2 rounded-lg text-slate-600 hover:bg-white font-extrabold text-xs transition">הרשמה חדשה</button>
+      </div>
+
+      <form onsubmit="BillingEngine.submitGateAuthForm(event)" class="space-y-3">
+        <div>
+          <label for="gateAuthEmailInput" class="block text-xs font-extrabold text-slate-700 mb-1">אימייל:</label>
+          <input id="gateAuthEmailInput" type="email" dir="ltr" required placeholder="you@company.com" class="w-full bg-slate-50 border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-900 outline-none" />
+        </div>
+        <div>
+          <label for="gateAuthPasswordInput" class="block text-xs font-extrabold text-slate-700 mb-1">סיסמה (מינימום 6 תווים):</label>
+          <input id="gateAuthPasswordInput" type="password" dir="ltr" required minlength="6" placeholder="••••••" class="w-full bg-slate-50 border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-900 outline-none" />
+        </div>
+        <div id="gateAuthConfirmWrap" class="hidden">
+          <label for="gateAuthConfirmInput" class="block text-xs font-extrabold text-slate-700 mb-1">אימות סיסמה:</label>
+          <input id="gateAuthConfirmInput" type="password" dir="ltr" minlength="6" placeholder="••••••" class="w-full bg-slate-50 border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-900 outline-none" />
+        </div>
+        <p id="gateAuthError" class="hidden text-xs font-extrabold text-rose-600 leading-relaxed"></p>
+        <p id="gateAuthInfo" class="hidden text-xs font-extrabold text-emerald-700 leading-relaxed"></p>
+        <button type="submit" id="gateAuthSubmitBtn" class="w-full bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white font-extrabold text-sm py-3 rounded-xl shadow transition">התחבר לחשבון</button>
+      </form>
+    </div>
+  </div>
+
   <!-- ==================== FIRST-RUN ONBOARDING: INDUSTRY, LOGO & TEAM JOIN ==================== -->
   <div id="orgSetupScreen" class="hidden max-w-lg mx-auto px-4 pt-6 pb-12">
     <div class="bg-white rounded-3xl p-5 sm:p-6 card-shadow border border-slate-200/90 space-y-5">
@@ -209,17 +275,32 @@
         </div>
       </div>
 
-      <!-- Saved Organizations on this Device (if any) -->
+      <!-- Active Signed-In Account Bar -->
+      <div id="setupSignedInBar" class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-[10px] font-bold text-emerald-800">מחובר לחשבון:</div>
+          <div id="setupSignedInEmail" class="text-xs font-extrabold text-emerald-950 truncate" dir="ltr"></div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="BillingEngine.signOutOwnerAccount(false)" class="bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl transition">🚪 התנתק</button>
+          <button type="button" onclick="BillingEngine.signOutOwnerAccount(true)" class="bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl transition">🧹 נקה מכשיר</button>
+        </div>
+      </div>
+
+      <!-- Saved Organizations on this Device (with Delete from Device button) -->
       <div id="setupSavedOrgsWrap" class="hidden bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2">
-        <div class="text-[11px] font-extrabold text-slate-700">🏢 ארגונים שמורים במכשיר זה:</div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-extrabold text-slate-700">📱 עסקים שמורים במכשיר זה:</span>
+          <button type="button" onclick="TenantEngine.removeAllOrgsFromDevice()" class="text-[10px] font-extrabold text-rose-700 hover:underline">🗑️ מחק הכל מהמכשיר</button>
+        </div>
         <div id="setupSavedOrgsList" class="space-y-1.5"></div>
       </div>
 
-      <!-- Cross-Device Owner Login Shortcut (PC + Android Sync) -->
-      <button type="button" onclick="BillingEngine.openOwnerAuthModal('signin')" class="w-full bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-950 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-extrabold transition">
-        <span class="flex items-center gap-2"><span>☁️</span><span>יש לך כבר חשבון בעל עסק? התחבר לסנכרון מחשב + נייד</span></span>
-        <span class="shrink-0 bg-indigo-700 text-white text-[10px] px-2 py-0.5 rounded-full">התחבר</span>
-      </button>
+      <!-- Cloud Organizations Owned by This Account (not currently saved on device) -->
+      <div id="setupCloudOrgsWrap" class="hidden bg-indigo-50/80 border border-indigo-200 rounded-2xl p-3 space-y-2">
+        <div class="text-[11px] font-extrabold text-indigo-950">☁️ העסקים בחשבון הענן שלך:</div>
+        <div id="setupCloudOrgsList" class="space-y-1.5"></div>
+      </div>
 
       <!-- Tabs: Create New Company vs Join Team -->
       <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-2xl border border-slate-200">
@@ -233,6 +314,23 @@
 
       <!-- PANEL A: CREATE NEW WORKSPACE -->
       <form autocomplete="off" id="setupPanel-create" onsubmit="TenantEngine.submitCreateOrg(event)" class="space-y-4">
+        <!-- Non-Enterprise 1-Business Limit Banner -->
+        <div id="setupCreateLimitBanner" class="hidden bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 space-y-3 text-center">
+          <div class="text-2xl">🔒</div>
+          <div class="space-y-1">
+            <div id="setupCreateLimitTitle" class="text-sm font-extrabold text-amber-950">במנוי הנוכחי ניתן לפתוח עסק אחד בלבד</div>
+            <p id="setupCreateLimitDesc" class="text-xs font-semibold text-amber-900 leading-relaxed"></p>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2 pt-1">
+            <button type="button" id="setupOpenExistingOrgBtn" onclick="BillingEngine.openFirstOwnedOrg()" class="flex-1 bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold py-2.5 px-3 rounded-xl shadow-xs transition">🏢 פתח את העסק הקיים שלי</button>
+            <button type="button" id="setupUpgradeEnterpriseBtn" onclick="BillingEngine.openUpgradeFromSetup()" class="flex-1 bg-purple-700 hover:bg-purple-800 text-white text-xs font-extrabold py-2.5 px-3 rounded-xl shadow-xs transition">👑 שדרג ל-Enterprise</button>
+          </div>
+        </div>
+
+        <!-- Enterprise Multi-Business Info Badge -->
+        <div id="setupEnterpriseExtraBadge" class="hidden bg-purple-50 border border-purple-200 text-purple-950 rounded-2xl p-3 text-xs font-extrabold text-center"></div>
+
+        <div id="setupCreateFormFields" class="space-y-4">
         <div class="space-y-1.5">
           <label class="block text-xs font-extrabold text-slate-800">1. בחר את תחום הפעילות של העסק:</label>
           <div id="setupTemplatesGrid" class="grid grid-cols-2 gap-2"></div>
@@ -285,9 +383,10 @@
           </div>
         </div>
 
-        <button type="submit" class="w-full bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white font-extrabold text-sm py-3.5 rounded-2xl shadow-md transition">
+        <button type="submit" id="setupCreateSubmitBtn" class="w-full bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white font-extrabold text-sm py-3.5 rounded-2xl shadow-md transition">
           ✅ צור סביבת עבודה והתחל לעבוד
         </button>
+        </div>
       </form>
 
       <!-- PANEL B: JOIN EXISTING TEAM -->
@@ -309,12 +408,17 @@
   </div>
 
   <!-- ==================== LOGIN GATE SCREEN (SHOWN BEFORE AUTHENTICATION) ==================== -->
-  <div id="loginGateScreen" class="max-w-md mx-auto px-4 pt-8 pb-12">
+  <div id="loginGateScreen" class="hidden max-w-md mx-auto px-4 pt-8 pb-12">
     <div class="bg-white rounded-3xl p-6 card-shadow border border-slate-200/90 text-center space-y-5">
-      <div class="flex items-center justify-end" data-no-i18n>
-        <div class="inline-flex items-center gap-1 bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-[11px] font-extrabold">
-          <button type="button" onclick="I18n.setLang('he')" class="px-2.5 py-1 rounded-lg hover:bg-white text-slate-800 transition">🇮🇱 עברית</button>
-          <button type="button" onclick="I18n.setLang('en')" class="px-2.5 py-1 rounded-lg hover:bg-white text-slate-800 transition">🇺🇸 English</button>
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 min-w-0 text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-xl border border-slate-200">
+          <span>👤</span>
+          <span id="gateSignedInEmail" class="truncate max-w-[140px]" dir="ltr"></span>
+          <button type="button" onclick="BillingEngine.signOutOwnerAccount(false)" class="text-rose-700 font-extrabold hover:underline shrink-0">התנתק</button>
+        </div>
+        <div class="inline-flex items-center gap-1 bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-[11px] font-extrabold shrink-0" data-no-i18n>
+          <button type="button" onclick="I18n.setLang('he')" class="px-2 py-1 rounded-lg hover:bg-white text-slate-800 transition">🇮🇱 עברית</button>
+          <button type="button" onclick="I18n.setLang('en')" class="px-2 py-1 rounded-lg hover:bg-white text-slate-800 transition">🇺🇸 English</button>
         </div>
       </div>
       <div class="flex flex-col items-center gap-2.5">
@@ -358,9 +462,9 @@
           🔓 כניסה למערכת
         </button>
         <p class="text-[11px] font-semibold text-slate-400 pt-0.5">💾 המכשיר זוכר את הכניסה אוטומטית לפעמים הבאות (עד התנתקות)</p>
-        <div class="pt-2 border-t border-slate-100 space-y-2">
-          <button type="button" onclick="TenantEngine.openSetupScreen('create')" class="block w-full text-xs font-extrabold text-teal-800 hover:underline">🏢 החלף חברה / הקם עסק חדש / הצטרף עם קוד צוות</button>
-          <button type="button" onclick="BillingEngine.openOwnerAuthModal('signin')" class="block w-full text-xs font-bold text-indigo-700 hover:underline">☁️ כניסת בעל עסק (סנכרון מחשב ואפליקציה)</button>
+        <div class="pt-2.5 border-t border-slate-100 space-y-2">
+          <button type="button" onclick="TenantEngine.openSetupScreen('create')" class="block w-full text-xs font-extrabold text-teal-800 hover:underline">🏢 החלף עסק / הצטרף לצוות עם קוד</button>
+          <button type="button" onclick="TenantEngine.removeActiveOrgFromDevice()" class="w-full bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-extrabold text-xs py-2.5 rounded-xl transition">🗑️ מחק / הסר עסק זה מהמכשיר</button>
         </div>
       </form>
     </div>
@@ -2519,6 +2623,16 @@
         </button>
       </div>
 
+      <!-- Remove Workspace from Device & Account Sign-Out -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+        <button type="button" onclick="closeAppMenuModal(); TenantEngine.removeActiveOrgFromDevice();" class="bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 rounded-xl px-3 py-2.5 text-xs font-extrabold transition">
+          🗑️ הסר עסק מהמכשיר
+        </button>
+        <button type="button" onclick="closeAppMenuModal(); BillingEngine.signOutOwnerAccount(false);" class="bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 rounded-xl px-3 py-2.5 text-xs font-extrabold transition">
+          🚪 התנתק מהחשבון
+        </button>
+      </div>
+
       <!-- Install PWA Button inside Menu -->
       <button type="button" id="menuInstallAppBtn" onclick="closeAppMenuModal(); handleInstallAppClick();" class="w-full bg-slate-900 hover:bg-slate-800 text-white rounded-xl px-3.5 py-3 flex items-center justify-center gap-2 text-xs font-extrabold shadow-sm transition">
         <span>📲</span>
@@ -3294,6 +3408,7 @@
         <div class="pt-2 border-t border-slate-100 flex flex-wrap gap-2">
           <button type="submit" class="flex-1 bg-teal-700 hover:bg-teal-800 text-white font-extrabold text-xs sm:text-sm py-3 rounded-xl shadow transition">💾 שמור מיתוג והחל על כל הצוות</button>
           <button type="button" onclick="TenantEngine.closeBrandingModal(); TenantEngine.openSetupScreen('create');" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-xs py-3 px-3.5 rounded-xl transition">🔄 החלף חברה</button>
+          <button type="button" onclick="TenantEngine.closeBrandingModal(); TenantEngine.removeActiveOrgFromDevice();" class="bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-extrabold text-xs py-3 px-3 rounded-xl transition">🗑️ הסר מהמכשיר</button>
         </div>
       </form>
     </div>
@@ -3383,7 +3498,10 @@
             <div class="text-[11px] font-bold text-emerald-800">מחובר לחשבון בעל העסק:</div>
             <div id="ownerAuthCurrentEmail" class="text-xs font-extrabold text-emerald-950 truncate" dir="ltr"></div>
           </div>
-          <button type="button" onclick="BillingEngine.signOutOwnerAccount()" class="shrink-0 bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl transition">התנתק</button>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" onclick="BillingEngine.signOutOwnerAccount(false)" class="bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl transition">התנתק</button>
+            <button type="button" onclick="BillingEngine.signOutOwnerAccount(true)" title="התנתק ומחק עסקים מהמכשיר" class="bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold px-2 py-1.5 rounded-xl transition">🧹</button>
+          </div>
         </div>
 
         <button type="button" id="ownerLinkCurrentOrgBtn" onclick="BillingEngine.linkActiveOrgToCurrentOwner(false)" class="hidden w-full bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold py-2.5 px-3 rounded-xl shadow-sm transition">
@@ -3398,6 +3516,15 @@
 
       <!-- Sign-In / Sign-Up Form -->
       <div id="ownerAuthFormBox" class="space-y-3">
+        <button type="button" onclick="BillingEngine.signInWithGoogle('modal')" class="w-full bg-white hover:bg-slate-50 border-2 border-slate-200 text-slate-800 font-extrabold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 transition">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.28v3.1A12 12 0 0 0 12 24z"/>
+            <path fill="#FBBC05" d="M5.28 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.28a12 12 0 0 0 0 10.8l4-3.1z"/>
+            <path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.94 1.19 15.23 0 12 0A12 12 0 0 0 1.28 6.6l4 3.1c.95-2.84 3.6-4.95 6.72-4.95z"/>
+          </svg>
+          <span>המשך עם חשבון Google</span>
+        </button>
         <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
           <button type="button" id="ownerAuthTab-signin" onclick="BillingEngine.switchOwnerAuthTab('signin')" class="py-2 rounded-lg bg-teal-700 text-white font-extrabold text-xs shadow-sm transition">התחברות</button>
           <button type="button" id="ownerAuthTab-signup" onclick="BillingEngine.switchOwnerAuthTab('signup')" class="py-2 rounded-lg text-slate-600 hover:bg-white font-extrabold text-xs transition">יצירת חשבון חדש</button>
@@ -3420,12 +3547,12 @@
     </div>
   </div>
 
-  <script src="app-config.js?v=multiorder-v8"></script>
-  <script src="i18n.js?v=multiorder-v8"></script>
-  <script src="tenant-engine.js?v=multiorder-v8"></script>
-  <script src="billing-engine.js?v=multiorder-v8"></script>
-  <script src="app-core.js?v=multiorder-v8"></script>
-  <script src="app-features.js?v=multiorder-v8"></script>
+  <script src="app-config.js?v=multiorder-v9"></script>
+  <script src="i18n.js?v=multiorder-v9"></script>
+  <script src="tenant-engine.js?v=multiorder-v9"></script>
+  <script src="billing-engine.js?v=multiorder-v9"></script>
+  <script src="app-core.js?v=multiorder-v9"></script>
+  <script src="app-features.js?v=multiorder-v9"></script>
 
   <!-- ==================== FLOATING DOUBLE-SWIPE / BACK EXIT TOAST ==================== -->
   <div id="exitAppToastBar" class="hidden fixed bottom-24 left-4 right-4 z-[80] max-w-sm mx-auto pointer-events-none">

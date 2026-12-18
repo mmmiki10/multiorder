@@ -1438,16 +1438,43 @@ async function initApp() {
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
+  // Capture ?join=INVITE_CODE early so it survives Email/Google auth redirects
+  try {
+    const _urlParams = new URLSearchParams(window.location.search);
+    const _urlJoinCode = (_urlParams.get('join') || '').trim();
+    if (_urlJoinCode) {
+      try { sessionStorage.setItem('mo_pending_join_code_v1', _urlJoinCode); } catch (e) {}
+      window.history.replaceState({}, document.title, safeGetAppBaseUrl());
+    }
+  } catch (e) {}
+
   if (window.BillingEngine && window.BillingEngine.init) {
     await window.BillingEngine.init(typeof sb !== 'undefined' ? sb : null);
   }
-  // 1. Handle ?join=INVITE_CODE direct team invite links before anything else
+
+  // 0. MANDATORY ACCOUNT AUTH GATE (Email+Password or Google) — zero anonymous access!
+  const _signedInUser = (window.BillingEngine && window.BillingEngine.getCurrentAuthUser)
+    ? window.BillingEngine.getCurrentAuthUser()
+    : null;
+  if (!_signedInUser) {
+    if (window.BillingEngine && window.BillingEngine.showAccountAuthGate) {
+      window.BillingEngine.showAccountAuthGate();
+    }
+    return;
+  }
+  if (window.BillingEngine && window.BillingEngine.hideAccountAuthGate) {
+    window.BillingEngine.hideAccountAuthGate();
+  }
+
+  // 1. Handle pending ?join=INVITE_CODE after user is authenticated
   try {
-    const _urlParams = new URLSearchParams(window.location.search);
-    const _joinCode = (_urlParams.get('join') || '').trim();
+    let _joinCode = '';
+    try {
+      _joinCode = (sessionStorage.getItem('mo_pending_join_code_v1') || '').trim();
+      if (_joinCode) sessionStorage.removeItem('mo_pending_join_code_v1');
+    } catch (e) {}
     if (_joinCode && window.TenantEngine) {
-      window.history.replaceState({}, document.title, safeGetAppBaseUrl());
-      if (hasCloudBackend()) {
+      if (typeof sb !== 'undefined' && sb) {
         try {
           await window.TenantEngine.joinOrgByInviteCode(sb, _joinCode);
         } catch (err) {
@@ -1461,7 +1488,7 @@ async function initApp() {
     }
   } catch (e) {}
 
-  // 2. First-run Multi-Industry & White-Label Onboarding if no workspace is configured yet
+  // 2. Multi-Industry & White-Label Onboarding if no workspace is active on this device
   if (window.TenantEngine) {
     if (sb) {
       await window.TenantEngine.syncTemplatesFromCloud(sb);
