@@ -5,8 +5,8 @@ window.BillingEngine = (function () {
       id: 'trial',
       name_he: 'ניסיון חינם (חבילת עסקים)',
       name_en: 'Free Trial (Business)',
-      badge_he: '14 ימי ניסיון',
-      badge_en: '14-Day Trial',
+      badge_he: '30 ימי ניסיון',
+      badge_en: '30-Day Trial',
       color: '#0f766e',
       price_ils_mo: 0,
       price_ils_yr: 0,
@@ -146,7 +146,7 @@ window.BillingEngine = (function () {
   function getBillingConfig() {
     const cfg = (window.MULTIORDER_CONFIG && window.MULTIORDER_CONFIG.BILLING) || {};
     return {
-      TRIAL_DAYS: cfg.TRIAL_DAYS || 14,
+      TRIAL_DAYS: cfg.TRIAL_DAYS || 30,
       SALES_WHATSAPP_PHONE: cfg.SALES_WHATSAPP_PHONE || '',
       SUPPORT_EMAIL: cfg.SUPPORT_EMAIL || '',
       WEB_CHECKOUT_URLS: cfg.WEB_CHECKOUT_URLS || {},
@@ -203,8 +203,8 @@ window.BillingEngine = (function () {
         isExpired: false,
         isOverQuota: false,
         isReadOnly: false,
-        daysLeft: 14,
-        hoursLeft: 336,
+        daysLeft: 30,
+        hoursLeft: 720,
         endDateIso: '',
         usage,
         overQuotaReasons: []
@@ -299,8 +299,8 @@ window.BillingEngine = (function () {
     const en = isEn();
     if (st.isExpired) {
       lastBlockedReason = en
-        ? `Your ${st.isTrial ? '14-day free trial' : 'subscription'} has ended. Your data is safe in Read-Only mode — choose a plan to continue editing.`
-        : `תקופת ${st.isTrial ? 'הניסיון החינמית (14 יום)' : 'המנוי'} הסתיימה. כל הנתונים שלך שמורים במצב צפייה בלבד — בחר חבילה כדי להמשיך לעבוד.`;
+        ? `Your ${st.isTrial ? '30-day free trial' : 'subscription'} has ended. Your data is safe in Read-Only mode — choose a plan to continue editing.`
+        : `תקופת ${st.isTrial ? 'הניסיון החינמית (30 יום)' : 'המנוי'} הסתיימה. כל הנתונים שלך שמורים במצב צפייה בלבד — בחר חבילה כדי להמשיך לעבוד.`;
     } else if (st.isOverQuota) {
       lastBlockedReason = en
         ? `Account exceeds current plan limits (${st.overQuotaReasons.join(' • ')}). Upgrade your plan or reduce usage to resume editing.`
@@ -925,8 +925,8 @@ window.BillingEngine = (function () {
         curSubEl.className = 'text-xs font-extrabold text-rose-700 mt-0.5';
       } else if (st.isTrial) {
         curSubEl.textContent = en
-          ? `⏳ ${st.daysLeft} days left in your 14-day full Business trial`
-          : `⏳ נותרו ${st.daysLeft} ימים מתוך 14 ימי הניסיון המלאים (חבילת עסקים)`;
+          ? `⏳ ${st.daysLeft} days left in your 30-day full Business trial`
+          : `⏳ נותרו ${st.daysLeft} ימים מתוך 30 ימי הניסיון המלאים (חבילת עסקים)`;
         curSubEl.className = 'text-xs font-bold text-teal-800 mt-0.5';
       } else {
         const endStr = st.endDateIso ? new Date(st.endDateIso).toLocaleDateString(en ? 'en-US' : 'he-IL') : '';
@@ -1133,18 +1133,18 @@ window.BillingEngine = (function () {
     }
 
     if (st.isTrial && mgr) {
-      const urgent = st.daysLeft <= 3;
+      const urgent = st.daysLeft <= 5;
       el.classList.remove('hidden');
       el.innerHTML = `
-        <div class="${urgent ? 'bg-amber-50 border-amber-300 text-amber-950' : 'bg-teal-50/90 border-teal-200 text-teal-950'} border rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2 shadow-2xs">
-          <div class="text-xs font-extrabold flex items-center gap-1.5 min-w-0">
+        <div class="${urgent ? 'bg-amber-50 border-amber-300 text-amber-950 shadow-xs' : 'bg-slate-100/90 border-slate-200/90 text-slate-700'} border rounded-2xl px-3.5 py-1.5 flex items-center justify-between gap-2">
+          <div class="text-[11px] sm:text-xs ${urgent ? 'font-extrabold' : 'font-semibold'} flex items-center gap-1.5 min-w-0">
             <span>${urgent ? '⏰' : '✨'}</span>
             <span class="truncate">${en
-              ? `Free Business Trial: ${st.daysLeft} ${st.daysLeft === 1 ? 'day' : 'days'} left`
-              : `ניסיון חינם מלא (חבילת עסקים): נותרו ${st.daysLeft} ימים`}</span>
+              ? (urgent ? `Free trial ends in ${st.daysLeft} ${st.daysLeft === 1 ? 'day' : 'days'} — choose a plan to keep editing` : `Free 30-day trial: ${st.daysLeft} days remaining`)
+              : (urgent ? `חודש הניסיון מסתיים בעוד ${st.daysLeft} ימים — בחר חבילה כדי להמשיך ברצף` : `חודש ניסיון חינם מלא: נותרו ${st.daysLeft} ימים`)}</span>
           </div>
-          <button type="button" onclick="BillingEngine.openBillingModal()" class="shrink-0 bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-extrabold px-3 py-1.5 rounded-xl transition">
-            ${en ? 'View Plans' : 'חבילות ושדרוג'}
+          <button type="button" onclick="BillingEngine.openBillingModal()" class="shrink-0 ${urgent ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' : 'bg-white hover:bg-slate-50 text-slate-800 border border-slate-300'} text-[11px] font-extrabold px-2.5 py-1 rounded-xl transition">
+            ${en ? 'Plans' : 'חבילות'}
           </button>
         </div>
       `;
@@ -1186,9 +1186,190 @@ window.BillingEngine = (function () {
     }
   }
 
+  function isSoloPlan() {
+    const st = getStatus();
+    return st.planId === 'starter';
+  }
+
+  function hasFeature(featureKey) {
+    const st = getStatus();
+    return Boolean(st.plan && st.plan.features && st.plan.features[featureKey]);
+  }
+
+  function syncAppVersionLabels() {
+    const ver = (window.MULTIORDER_CONFIG && window.MULTIORDER_CONFIG.APP_VERSION) || '1.2.0';
+    document.querySelectorAll('[data-app-version]').forEach((el) => {
+      el.textContent = ver;
+    });
+  }
+
+  function renderEnterpriseMenuQuickSwitcher() {
+    const wrap = document.getElementById('menuEnterpriseDeptsQuickBox');
+    const listEl = document.getElementById('menuEnterpriseDeptsQuickList');
+    if (!wrap || !listEl) return;
+
+    const st = getStatus();
+    const org = getActiveOrgSafe();
+    const isEnt = st.isPaid && st.planId === 'enterprise' && Boolean(org);
+    wrap.classList.toggle('hidden', !isEnt);
+    if (!isEnt) return;
+
+    const en = isEn();
+    const rootId = org.parent_org_id || org.id;
+    const allDepts = (window.TenantEngine && window.TenantEngine.getSavedOrgsList)
+      ? window.TenantEngine.getSavedOrgsList().filter((o) => o && (o.id === rootId || o.parent_org_id === rootId))
+      : [org];
+
+    const items = allDepts.length ? allDepts : [org];
+    listEl.innerHTML = items.map((d) => {
+      const isCur = d.id === org.id;
+      return `
+        <button type="button" onclick="if(!${isCur}){ closeAppMenuModal(); TenantEngine.switchToSavedOrg('${escHtml(d.id)}'); }" class="w-full text-right px-2.5 py-2 rounded-xl border text-xs flex items-center justify-between gap-2 transition ${isCur ? 'bg-purple-700 text-white border-purple-700 font-extrabold shadow-xs' : 'bg-white hover:bg-purple-50 text-slate-800 border-purple-200 font-bold'}">
+          <span class="truncate">🏢 ${escHtml(d.company_name)}</span>
+          <span class="shrink-0 text-[10px] ${isCur ? 'bg-white/20 text-white px-2 py-0.5 rounded-full' : 'text-purple-800'}">${isCur ? (en ? 'Active' : 'פעיל') : (en ? 'Switch →' : 'עבור ◀')}</span>
+        </button>
+      `;
+    }).join('');
+  }
+
+  function applyPlanUiAdaptation() {
+    syncAppVersionLabels();
+    const st = getStatus();
+    const solo = st.planId === 'starter';
+    const en = isEn();
+    const allowRoute = hasFeature('daily_route');
+    const allowSched = hasFeature('upcoming_schedule');
+    const allowScanner = hasFeature('report_scanner');
+    const allowBranding = hasFeature('branding');
+    const allowCards = hasFeature('completion_cards');
+    const allowMap = hasFeature('national_map');
+    const allowCsv = hasFeature('csv_export');
+    const isMgr = isManagerRoleActive();
+    const isTeacher = (typeof editMode !== 'undefined' && editMode === 'teacher');
+
+    // 1. Header subtitle: hide multi-region counter on Starter
+    document.getElementById('headerRegionCountWrap')?.classList.toggle('hidden', solo);
+
+    // 2. Login Gate: hide Worker/Requester tabs on Starter & auto-select Manager
+    const gateRoles = document.getElementById('gateRoleSelectorWrap');
+    if (gateRoles) {
+      gateRoles.classList.toggle('hidden', solo);
+      if (solo && typeof selectGateRole === 'function' && typeof selectedGateRole !== 'undefined' && selectedGateRole !== 'manager') {
+        selectGateRole('manager');
+      }
+      if (solo) {
+        const hint = document.getElementById('gateRoleHint');
+        if (hint) {
+          hint.textContent = en
+            ? 'Solo Owner Plan — enter your PIN to access your workspace'
+            : 'מנוי עצמאי (בסיס) — הזן קוד כניסה לניהול המשימות והאתרים שלך';
+        }
+      }
+    }
+
+    // 3. Main Navigation Bar (Manager mode)
+    const mainNav = document.getElementById('mainRoleNav');
+    const tabLead = document.getElementById('tab-lead');
+    const tabTechLbl = document.getElementById('tabTechLabel');
+    const tabAdminLbl = document.getElementById('tabAdminLabel');
+    if (isMgr && mainNav && !isTeacher) {
+      if (solo) {
+        mainNav.classList.remove('grid-cols-3');
+        mainNav.classList.add('grid-cols-2');
+        if (tabLead) tabLead.classList.add('hidden');
+        const tasksLbl = (window.TenantEngine && window.TenantEngine.label) ? window.TenantEngine.label('tasks', en ? 'Tasks' : 'משימות') : (en ? 'Tasks' : 'משימות');
+        if (tabTechLbl) tabTechLbl.textContent = en ? `My ${tasksLbl}` : `ה${tasksLbl} שלי`;
+        if (tabAdminLbl) tabAdminLbl.textContent = en ? 'Summary' : 'סיכום';
+        if (typeof currentRole !== 'undefined' && currentRole === 'lead' && typeof switchRole === 'function') {
+          switchRole('tech', true);
+        }
+      } else {
+        if (tabLead) tabLead.classList.remove('hidden');
+        mainNav.classList.remove('grid-cols-2');
+        mainNav.classList.add('grid-cols-3');
+        if (tabAdminLbl) tabAdminLbl.textContent = en ? 'Overview' : 'תמונת מצב';
+      }
+    }
+
+    // 4. View 1 (Tech / Solo Main Screen): hide team & region filters on Starter, show solo quick-add bar
+    document.getElementById('techFilterSelectorsGrid')?.classList.toggle('hidden', solo);
+    document.getElementById('soloStarterQuickActionsBar')?.classList.toggle('hidden', !solo || !isMgr);
+    const homeBarTech = document.getElementById('homeRegionBarTech');
+    if (homeBarTech && solo) homeBarTech.innerHTML = '';
+
+    // 5. View 3 (Admin / Summary): hide multi-region, CSV & national map on Starter
+    document.getElementById('admRegionCountWrap')?.classList.toggle('hidden', solo);
+    document.getElementById('admRegionsManagersBtn')?.classList.toggle('hidden', solo);
+    document.getElementById('admExportCsvBtn')?.classList.toggle('hidden', !allowCsv);
+    document.getElementById('adminRegionBarsCard')?.classList.toggle('hidden', solo);
+    document.getElementById('adminNationalMapCard')?.classList.toggle('hidden', !allowMap);
+
+    // 6. Bottom Quick Bar: swap Daily Route for quick "+ New Task" on Starter
+    document.getElementById('bottomRouteBtn')?.classList.toggle('hidden', !allowRoute);
+    document.getElementById('bottomSoloNewTaskBtn')?.classList.toggle('hidden', allowRoute);
+
+    // 7. App Menu: cleanly show ONLY tools relevant to the active tier
+    document.getElementById('menuSwitchRoleBtn')?.classList.toggle('hidden', solo);
+    if (!isTeacher) {
+      document.getElementById('menuHomeRegionWrapper')?.classList.toggle('hidden', solo);
+      document.getElementById('menuDailyRouteBtn')?.classList.toggle('hidden', !allowRoute);
+    }
+    document.getElementById('menuUpcomingScheduleBtn')?.classList.toggle('hidden', !allowSched);
+    document.getElementById('menuScannerBtn')?.classList.toggle('hidden', !allowScanner);
+    document.getElementById('menuBrandingBtn')?.classList.toggle('hidden', !allowBranding);
+
+    const dirMenuLbl = document.getElementById('menuDirectoryBtnLabel');
+    if (dirMenuLbl) {
+      const sitesLbl = (window.TenantEngine && window.TenantEngine.label) ? window.TenantEngine.label('sites', en ? 'Sites' : 'יעדים') : (en ? 'Sites' : 'יעדים');
+      dirMenuLbl.textContent = solo
+        ? (en ? `Manage ${sitesLbl}` : `ניהול ${sitesLbl}`)
+        : (en ? `Regions, Crew & ${sitesLbl}` : `ניהול אזורים, צוות ו${sitesLbl}`);
+    }
+
+    // 8. Directory Modal: hide Regions/Managers/Staff tabs on Starter
+    document.getElementById('dirTabsGrid')?.classList.toggle('hidden', solo);
+    const dirTitle = document.getElementById('dirModalTitle');
+    if (dirTitle) {
+      const sitesLbl = (window.TenantEngine && window.TenantEngine.label) ? window.TenantEngine.label('sites', en ? 'Sites' : 'יעדים') : (en ? 'Sites' : 'יעדים');
+      dirTitle.textContent = solo
+        ? (en ? `Manage ${sitesLbl}` : `ניהול ${sitesLbl}`)
+        : (en ? `Regions, Crew & ${sitesLbl}` : `הגדרות אזורים, צוות ו${sitesLbl}`);
+    }
+
+    // 9. Change PIN Modal: hide Worker & Requester PIN tabs on Starter
+    document.getElementById('cpTargetSection')?.classList.toggle('hidden', solo);
+
+    // 10. New Ticket Modal: hide Region & Team Assignee on Starter
+    const ntRegionWrap = document.getElementById('ntRegionWrap');
+    const ntRegionTownGrid = document.getElementById('ntRegionTownGrid');
+    if (ntRegionWrap) ntRegionWrap.classList.toggle('hidden', solo);
+    if (ntRegionTownGrid) {
+      ntRegionTownGrid.classList.toggle('grid-cols-2', !solo);
+      ntRegionTownGrid.classList.toggle('grid-cols-1', solo);
+    }
+    if (solo) {
+      document.getElementById('ntAssignedWrapper')?.classList.add('hidden');
+    }
+
+    // 11. Work Modal: hide Region badge, Team Assignee, and Branded Card button on Starter
+    document.getElementById('wmRegionBadge')?.classList.toggle('hidden', solo);
+    if (solo) {
+      document.getElementById('wmAssignedSection')?.classList.add('hidden');
+    }
+    document.getElementById('wmBrandedCardBtn')?.classList.toggle('hidden', !allowCards);
+    const wmShareGrid = document.getElementById('wmShareActionsGrid');
+    if (wmShareGrid) {
+      wmShareGrid.classList.toggle('sm:grid-cols-2', allowCards);
+    }
+
+    // 12. Enterprise Quick Department Switcher in Menu
+    renderEnterpriseMenuQuickSwitcher();
+  }
+
   function refreshUi() {
     renderTopBanner();
     renderOwnerAccountBadges();
+    applyPlanUiAdaptation();
   }
 
   async function init(client) {
@@ -1219,6 +1400,9 @@ window.BillingEngine = (function () {
     canUseFeature,
     canAddResource,
     canRoleLogin,
+    isSoloPlan,
+    hasFeature,
+    applyPlanUiAdaptation,
     handleServerExpiredError,
     refreshUi,
     openBillingModal,

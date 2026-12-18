@@ -1799,6 +1799,9 @@ function applyGateVisibility() {
   if (gateEl) gateEl.classList.toggle('hidden', isAuthenticatedSession);
   if (shellEl) shellEl.classList.toggle('hidden', !isAuthenticatedSession);
   if (bottomBar) bottomBar.classList.toggle('hidden', !isAuthenticatedSession);
+  if (window.BillingEngine && window.BillingEngine.applyPlanUiAdaptation) {
+    window.BillingEngine.applyPlanUiAdaptation();
+  }
 }
 
 function selectGateRole(role) {
@@ -2312,6 +2315,9 @@ function updateEditModeUi(skipRender = false) {
     }
     switchRole(currentRole || 'tech', skipRender);
   }
+  if (window.BillingEngine && window.BillingEngine.applyPlanUiAdaptation) {
+    window.BillingEngine.applyPlanUiAdaptation();
+  }
 }
 
 function handleEditModeHeaderClick() {
@@ -2660,7 +2666,11 @@ function openChangePinModal() {
   document.getElementById('cpConfirmInput').value = '';
   const msg = document.getElementById('cpFeedbackMsg');
   msg.classList.add('hidden');
-  selectChangePinTarget('tech');
+  const solo = Boolean(window.BillingEngine && window.BillingEngine.isSoloPlan && window.BillingEngine.isSoloPlan());
+  selectChangePinTarget(solo ? 'manager' : 'tech');
+  if (window.BillingEngine && window.BillingEngine.applyPlanUiAdaptation) {
+    window.BillingEngine.applyPlanUiAdaptation();
+  }
   document.getElementById('changePinModal').classList.remove('hidden');
   setTimeout(() => document.getElementById('cpNewInput').focus(), 60);
 }
@@ -7435,8 +7445,12 @@ function openDirectoryModal(initialTab = 'gardens') {
     openPinUnlockModal(() => openDirectoryModal(initialTab), 'manager', true);
     return;
   }
-  switchDirTab(initialTab);
+  const solo = Boolean(window.BillingEngine && window.BillingEngine.isSoloPlan && window.BillingEngine.isSoloPlan());
+  switchDirTab(solo ? 'gardens' : initialTab);
   renderDirectoryLists();
+  if (window.BillingEngine && window.BillingEngine.applyPlanUiAdaptation) {
+    window.BillingEngine.applyPlanUiAdaptation();
+  }
   document.getElementById('directoryModal').classList.remove('hidden');
 }
 
@@ -8600,6 +8614,7 @@ function toggleHomeRegionOnly(onlyHome) {
 }
 
 function buildHomeRegionBarHtml() {
+  if (window.BillingEngine && window.BillingEngine.isSoloPlan && window.BillingEngine.isSoloPlan()) return '';
   const regions = getAllRegions();
   if (!regions.length) return '';
 
@@ -11505,8 +11520,9 @@ function renderUpcomingScheduleTopBanner() {
   const banner = document.getElementById('upcomingScheduleTopBanner');
   if (!banner) return;
 
-  // NEVER show to Building Managers (teacher mode), unauthenticated users, or Overview/Admin map screen
-  if (!isAuthenticatedSession || editMode === 'teacher' || currentRole === 'admin') {
+  // NEVER show to Building Managers (teacher mode), unauthenticated users, Starter plan, or Overview/Admin screen
+  const schedAllowed = !(window.BillingEngine && window.BillingEngine.hasFeature && !window.BillingEngine.hasFeature('upcoming_schedule'));
+  if (!isAuthenticatedSession || editMode === 'teacher' || currentRole === 'admin' || !schedAllowed) {
     banner.classList.add('hidden');
     banner.innerHTML = '';
     return;

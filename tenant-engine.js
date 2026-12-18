@@ -2210,6 +2210,8 @@ window.TenantEngine = (function () {
     document.querySelectorAll('[data-brand-template-badge]').forEach(el => { el.textContent = `${prof.icon} ${profName}`; });
     document.querySelectorAll('[data-brand-logo]').forEach(img => { img.src = logo; img.alt = company; });
     document.querySelectorAll('[data-brand-invite-code]').forEach(el => { el.textContent = getInviteCode() || '—'; });
+    const appVer = getConfig().APP_VERSION || '1.2.0';
+    document.querySelectorAll('[data-app-version]').forEach(el => { el.textContent = appVer; });
 
     // Generic dynamic label bindings
     document.querySelectorAll('[data-lbl]').forEach(el => {
@@ -2506,7 +2508,7 @@ window.TenantEngine = (function () {
 
     const authUser = (window.BillingEngine && window.BillingEngine.getCurrentAuthUser) ? window.BillingEngine.getCurrentAuthUser() : null;
     const nowIso = new Date().toISOString();
-    const trialDays = (getConfig().BILLING && getConfig().BILLING.TRIAL_DAYS) || 14;
+    const trialDays = (getConfig().BILLING && getConfig().BILLING.TRIAL_DAYS) || 30;
     const trialEndIso = new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000).toISOString();
     const newOrg = {
       id: generateOrgId(),

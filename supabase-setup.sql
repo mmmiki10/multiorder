@@ -36,16 +36,16 @@ ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS owner_email text DEFAU
 ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS plan text NOT NULL DEFAULT 'trial';
 ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS billing_cycle text DEFAULT 'monthly';
 ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS subscription_status text NOT NULL DEFAULT 'trialing';
-ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS trial_ends_at timestamptz DEFAULT (now() + interval '14 days');
+ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS trial_ends_at timestamptz DEFAULT (now() + interval '30 days');
 ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS current_period_end timestamptz;
 ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS billing_provider text DEFAULT '';
 ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS billing_customer_id text DEFAULT '';
 ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS billing_subscription_id text DEFAULT '';
 ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS parent_org_id text DEFAULT '';
 
--- הענקת 14 ימי ניסיון לארגונים קיימים שעוד לא היה להם תאריך סיום ניסיון
+-- הענקת 30 ימי ניסיון לארגונים קיימים שעוד לא היה להם תאריך סיום ניסיון
 UPDATE public.organizations
-SET trial_ends_at = now() + interval '14 days',
+SET trial_ends_at = now() + interval '30 days',
     plan = COALESCE(NULLIF(plan, ''), 'trial'),
     subscription_status = COALESCE(NULLIF(subscription_status, ''), 'trialing')
 WHERE trial_ends_at IS NULL AND plan = 'trial';
@@ -182,14 +182,14 @@ BEGIN
           NEW.parent_org_id := '';
           NEW.plan := 'trial';
           NEW.subscription_status := 'trialing';
-          NEW.trial_ends_at := now() + interval '14 days';
+          NEW.trial_ends_at := now() + interval '30 days';
           NEW.current_period_end := NULL;
           NEW.billing_provider := '';
         END IF;
       ELSE
         NEW.plan := 'trial';
         NEW.subscription_status := 'trialing';
-        NEW.trial_ends_at := now() + interval '14 days';
+        NEW.trial_ends_at := now() + interval '30 days';
         NEW.current_period_end := NULL;
         NEW.billing_provider := '';
         NEW.billing_customer_id := '';

@@ -1,9 +1,9 @@
-// MultiOrder Global Config v1.1 (Multi-Tenant + Subscriptions + TWA Ready)
+// MultiOrder Global Config v1.2 (Multi-Tenant + Subscriptions + TWA Ready)
 window.MULTIORDER_CONFIG = {
   APP_NAME: 'MultiOrder',
   APP_TAGLINE_HE: 'סדר וארגון רב-תחומי לצוותי שטח',
   APP_TAGLINE_EN: 'All-in-One Multi-Field Operations',
-  APP_VERSION: '1.1.0',
+  APP_VERSION: '1.2.0',
 
   // פרטי פרויקט Supabase (מופרד לחלוטין מעמותת פרח)
   SUPABASE_URL: 'https://tqjvsgqioaazdvuqgsem.supabase.co',
@@ -15,7 +15,7 @@ window.MULTIORDER_CONFIG = {
 
   // ==================== BILLING & SUBSCRIPTIONS CONFIG ====================
   BILLING: {
-    TRIAL_DAYS: 14,
+    TRIAL_DAYS: 30,
     // טלפון וואטסאפ להזמנת מנוי ישיר / קוד הפעלה / העברה בנקאית (בפורמט בינלאומי ללא +, למשל 972501234567)
     SALES_WHATSAPP_PHONE: '',
     // אימייל לתמיכה / פניות ארגונים

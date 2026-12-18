@@ -4303,7 +4303,7 @@ function renderGroupedTickets(ticketList, isLeadMode = false, sortMode = 'priori
                     </div>
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0 text-teal-800 font-extrabold text-xs">
-                    ${gardenIdForEdit ? `
+                    ${(gardenIdForEdit && (!window.BillingEngine || window.BillingEngine.hasFeature('daily_route'))) ? `
                       <button type="button" onclick="event.stopPropagation(); toggleGardenInDailyRoute('${escapeAttr(gardenIdForEdit)}')" title="${inRoute ? 'הסר מהסבב של היום' : 'הוסף לסבב של היום'}" class="px-2 py-1.5 rounded-lg text-[11px] font-extrabold border transition ${inRoute ? 'bg-teal-700 text-white border-teal-700' : 'bg-slate-50 hover:bg-teal-50 text-teal-900 border-slate-200'}">
                         ${inRoute ? `✅ ב${escapeHtml(moLbl('routeShort', 'מסלול'))}` : `🚐 ל${escapeHtml(moLbl('routeShort', 'מסלול'))}`}
                       </button>
@@ -4380,7 +4380,7 @@ function renderGroupedTickets(ticketList, isLeadMode = false, sortMode = 'priori
                             </select>
                           </div>
                           <div class="mr-auto flex items-center gap-1.5">
-                            ${(t.status === 'טופלה' || hasTicketAnyPhoto(t)) ? `<button type="button" onclick="event.stopPropagation(); openCompletionCardModal('${escapeAttr(t.id)}')" title="כרטיס סגירת עבודה ממותג לשליחה" class="bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-300 text-[11px] font-bold px-2 py-1 rounded-lg">🖼️</button>` : ''}
+                            ${((!window.BillingEngine || window.BillingEngine.hasFeature('completion_cards')) && (t.status === 'טופלה' || hasTicketAnyPhoto(t))) ? `<button type="button" onclick="event.stopPropagation(); openCompletionCardModal('${escapeAttr(t.id)}')" title="כרטיס סגירת עבודה ממותג לשליחה" class="bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-300 text-[11px] font-bold px-2 py-1 rounded-lg">🖼️</button>` : ''}
                             <button type="button" onclick="event.stopPropagation(); shareTicketWhatsAppById('${escapeAttr(t.id)}')" title="שלח סיכום בוואטסאפ" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-bold px-2 py-1 rounded-lg">💬</button>
                             <button onclick="openWorkModal('${t.id}')" class="bg-teal-700 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">עריכה מלאה</button>
                           </div>
@@ -4390,7 +4390,7 @@ function renderGroupedTickets(ticketList, isLeadMode = false, sortMode = 'priori
                         <div class="flex items-center justify-between gap-2 mt-2 pt-2 border-t border-slate-200/70">
                           <span class="text-[11px] font-bold text-slate-500">👤 ${escapeHtml(moLbl('worker', 'איש צוות'))}: ${escapeHtml(t.assigned_to)}</span>
                           <div class="flex items-center gap-1.5">
-                            ${(t.status === 'טופלה' || hasTicketAnyPhoto(t)) ? `<button type="button" onclick="event.stopPropagation(); openCompletionCardModal('${escapeAttr(t.id)}')" title="כרטיס סגירת עבודה ממותג לשליחה" class="bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-300 text-xs font-bold py-1.5 px-2.5 rounded-xl">🖼️</button>` : ''}
+                            ${((!window.BillingEngine || window.BillingEngine.hasFeature('completion_cards')) && (t.status === 'טופלה' || hasTicketAnyPhoto(t))) ? `<button type="button" onclick="event.stopPropagation(); openCompletionCardModal('${escapeAttr(t.id)}')" title="כרטיס סגירת עבודה ממותג לשליחה" class="bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-300 text-xs font-bold py-1.5 px-2.5 rounded-xl">🖼️</button>` : ''}
                             <button type="button" onclick="event.stopPropagation(); shareTicketWhatsAppById('${escapeAttr(t.id)}')" title="שלח סיכום בוואטסאפ" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-bold py-1.5 px-2.5 rounded-xl">💬</button>
                             <button onclick="openWorkModal('${t.id}')" class="bg-teal-700 hover:bg-teal-800 active:scale-95 text-white font-bold text-xs py-1.5 px-3 rounded-xl flex items-center gap-1 shadow-sm transition">
                               <span>${moProfile().icon || '📋'}</span>
@@ -4465,7 +4465,7 @@ function renderGroupedTickets(ticketList, isLeadMode = false, sortMode = 'priori
                     </div>
 
                     <div class="flex items-center gap-1.5 shrink-0">
-                      ${gardenIdForEdit ? `
+                      ${(gardenIdForEdit && (!window.BillingEngine || window.BillingEngine.hasFeature('daily_route'))) ? `
                         <button type="button" onclick="toggleGardenInDailyRoute('${escapeAttr(gardenIdForEdit)}')" title="הוסף או הסר מ${escapeAttr(moLbl('routeTitle', 'המסלול'))}" class="text-xs font-bold px-2 py-1.5 rounded-lg border transition ${isGardenInDailyRoute(gardenIdForEdit) ? 'bg-teal-700 text-white border-teal-700' : 'bg-slate-50 hover:bg-teal-50 text-teal-900 border-slate-200'}">🚐</button>
                       ` : ''}
                       ${lastMaint.hasHistory ? `
@@ -4589,7 +4589,7 @@ function renderFlatTickets(ticketList, isLeadMode = false, sortMode = 'priority_
           </div>
         ` : ''}
 
-        <div class="grid ${(t.status === 'טופלה' || hasTicketAnyPhoto(t)) ? 'grid-cols-4' : 'grid-cols-3'} gap-1.5 mt-3 pt-2.5 border-t border-slate-100">
+        <div class="grid ${((!window.BillingEngine || window.BillingEngine.hasFeature('completion_cards')) && (t.status === 'טופלה' || hasTicketAnyPhoto(t))) ? 'grid-cols-4' : 'grid-cols-3'} gap-1.5 mt-3 pt-2.5 border-t border-slate-100">
           <a href="${nav.wazeUrl}" target="_blank" class="bg-sky-50 hover:bg-sky-100 text-sky-800 font-bold text-xs py-2.5 px-1.5 rounded-xl flex items-center justify-center gap-1 border border-sky-200/80 transition">
             <span>🧭</span>
             <span>Waze</span>
@@ -4598,7 +4598,7 @@ function renderFlatTickets(ticketList, isLeadMode = false, sortMode = 'priority_
             <span>💬</span>
             <span>וואטסאפ</span>
           </button>
-          ${(t.status === 'טופלה' || hasTicketAnyPhoto(t)) ? `
+          ${((!window.BillingEngine || window.BillingEngine.hasFeature('completion_cards')) && (t.status === 'טופלה' || hasTicketAnyPhoto(t))) ? `
             <button type="button" onclick="event.stopPropagation(); openCompletionCardModal('${escapeAttr(t.id)}')" class="bg-teal-50 hover:bg-teal-100 text-teal-900 font-bold text-xs py-2.5 px-1.5 rounded-xl flex items-center justify-center gap-1 border border-teal-200 transition">
               <span>🖼️</span>
               <span>כרטיס</span>
@@ -4843,7 +4843,12 @@ function renderAdminView() {
     `;
   }).join('');
 
-  scheduleAdminNationalMapRender();
+  if (!window.BillingEngine || window.BillingEngine.hasFeature('national_map')) {
+    scheduleAdminNationalMapRender();
+  }
+  if (window.BillingEngine && window.BillingEngine.applyPlanUiAdaptation) {
+    window.BillingEngine.applyPlanUiAdaptation();
+  }
 }
 
 // ==================== INTERACTIVE NATIONWIDE COMMAND MAP (LEAFLET + PASTEL MANAGER ZONES) ====================
@@ -6051,6 +6056,7 @@ function applyQuickTag(category, titlePrefix, forcedPriority) {
 }
 
 function configureNewTicketModalRoleUi() {
+  setTimeout(() => { if (window.BillingEngine && window.BillingEngine.applyPlanUiAdaptation) window.BillingEngine.applyPlanUiAdaptation(); }, 0);
   const assignedWrap = document.getElementById('ntAssignedWrapper');
   const addrWrap = document.getElementById('ntAddressWrapper');
   const submitBtn = document.getElementById('ntSubmitBtn');
@@ -6502,6 +6508,9 @@ function openWorkModal(ticketId) {
   selectWorkPriority(workDraftPriority);
   renderMaterialChips();
   renderPhotoPreviews();
+  if (window.BillingEngine && window.BillingEngine.applyPlanUiAdaptation) {
+    window.BillingEngine.applyPlanUiAdaptation();
+  }
   document.getElementById('workModal').classList.remove('hidden');
 }
 
