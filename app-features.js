@@ -5579,9 +5579,10 @@ function buildAdminMapPopupHtml(pt) {
   const nav = buildNavigationInfo(g, label, g.town);
   const inRoute = (!g._fromTicket && g.id) ? isGardenInDailyRoute(g.id) : false;
   const theme = pt.theme;
+  const canGeocodeSingle = Boolean(pt.precision !== 'gps' && !g._fromTicket && g.id && g.address && String(g.address).trim() && String(g.address).trim() !== 'בבנייה' && isManagerMode());
   const precisionNote = pt.precision === 'gps'
     ? '<span class="text-[10px] font-bold text-emerald-800">📡 מיקום GPS מדויק</span>'
-    : '<span class="text-[10px] font-semibold text-slate-500">📍 מיקום לפי יישוב</span>';
+    : `<div class="flex items-center gap-1.5 flex-wrap"><span class="text-[10px] font-semibold text-slate-500">📍 מיקום לפי יישוב</span>${canGeocodeSingle ? `<button type="button" onclick="geocodeSingleGardenFromMap('${escapeAttr(g.id)}')" class="text-[10px] font-extrabold bg-white hover:bg-sky-50 text-sky-800 border border-sky-300 px-1.5 py-0.5 rounded-md shadow-2xs transition">🔍 דייק עכשיו</button>` : ''}</div>`;
 
   const ticketsHtml = pt.openCount > 0
     ? `
@@ -5971,6 +5972,32 @@ function cancelAdminMapGeocode() {
   adminMapGeocodeCancelled = true;
 }
 
+async function geocodeSingleGardenFromMap(gardenId) {
+  if (!isManagerMode() || !gardenId) return;
+  const g = gardensList.find(x => x.id === gardenId);
+  if (!g || !g.address) return;
+  const progBox = document.getElementById('adminMapGeocodeProgress');
+  const progTxt = document.getElementById('adminMapGeocodeProgressText');
+  if (progBox) progBox.classList.remove('hidden');
+  if (progTxt) progTxt.textContent = `⏳ מאתר כתובת מדויקת עבור ${gardenDisplayTitle(g)} (${g.address})...`;
+
+  const hit = await geocodeAddressSmart(g.address, g.town, g.name);
+  if (hit && isFinite(hit.lat) && isFinite(hit.lng)) {
+    g.lat = hit.lat;
+    g.lng = hit.lng;
+    await persistDirectoryState(null, `עודכן מיקום מדויק: ${gardenDisplayTitle(g)}`);
+    if (progTxt) progTxt.textContent = `✅ אותר מיקום מדויק ל-${gardenDisplayTitle(g)}!`;
+    initOrUpdateAdminNationalMap(false);
+    if (adminMapInstance) {
+      adminMapInstance.flyTo([g.lat, g.lng], 16, { duration: 0.7 });
+    }
+    setTimeout(() => { if (!adminMapGeocodeRunning && progBox) progBox.classList.add('hidden'); }, 3200);
+  } else {
+    if (progTxt) progTxt.textContent = `⚠️ לא נמצאה כתובת מדויקת ל-"${g.address}" — ניתן לדייק ידנית בעריכת האתר.`;
+    setTimeout(() => { if (!adminMapGeocodeRunning && progBox) progBox.classList.add('hidden'); }, 4500);
+  }
+}
+
 async function geocodeMissingGardenAddresses() {
   if (!isManagerMode() || adminMapGeocodeRunning) return;
   const targets = gardensList.filter(g =>
@@ -5979,8 +6006,8 @@ async function geocodeMissingGardenAddresses() {
   );
   if (!targets.length) return;
 
-  if (!confirm(`לאתר קואורדינטות מדויקות ל-${targets.length} ${moLbl('sites', 'אתרים')} לפי כתובות הרחוב שלהם ולשמור בענן?
-(לוקח כ-${Math.ceil(targets.length * 1.15)} שניות — ניתן לעצור בכל רגע)`)) {
+  const estSec = Math.max(3, Math.ceil(targets.length * 0.35));
+  if (!confirm(`לאתר קואורדינטות מדויקות ל-${targets.length} ${moLbl('sites', 'אתרים')} לפי כתובות הרחוב שלהם ולשמור בענן?\n(לוקח כ-${estSec} שניות — ניתן לעצור בכל רגע)`)) {
     return;
   }
 
@@ -5993,49 +6020,56 @@ async function geocodeMissingGardenAddresses() {
   if (geoBtn) geoBtn.disabled = true;
 
   let updatedCount = 0;
+  let unsavedCount = 0;
+  const failedNames = [];
 
   for (let i = 0; i < targets.length; i++) {
     if (adminMapGeocodeCancelled) break;
     const g = targets[i];
     if (progTxt) {
-      progTxt.textContent = `⏳ מאתר (${i + 1}/${targets.length}): ${gardenDisplayTitle(g)} — ${g.address}...`;
+      progTxt.textContent = `⏳ מאתר (${i + 1}/${targets.length}) • ✅ אותרו ${updatedCount} • ${gardenDisplayTitle(g)} — ${g.address}...`;
     }
-    const cleanAddr = String(g.address || '').trim();
-    const townStr = (g.town && g.town !== 'כללי' && g.town !== 'General') ? g.town : '';
-    const hasHe = /[\u0590-\u05FF]/.test(`${cleanAddr} ${townStr}`);
-    const query = [cleanAddr, townStr, hasHe ? 'ישראל' : ''].filter(Boolean).join(', ');
-    const ccParam = hasHe ? '&countrycodes=il' : '';
-    try {
-      const resp = await fetch(`https://nominatim.openstreetmap.org/search?format=json${ccParam}&limit=1&q=${encodeURIComponent(query)}`, {
-        headers: { 'Accept-Language': hasHe ? 'he' : 'en' }
-      });
-      if (resp.ok) {
-        const arr = await resp.json();
-        if (Array.isArray(arr) && arr.length > 0) {
-          const lat = parseFloat(arr[0].lat);
-          const lng = parseFloat(arr[0].lon);
-          if (isFinite(lat) && isFinite(lng) && lat >= -85 && lat <= 85 && lng >= -180 && lng <= 180) {
-            g.lat = lat;
-            g.lng = lng;
-            updatedCount++;
-            initOrUpdateAdminNationalMap(false);
-          }
-        }
+
+    const hit = await geocodeAddressSmart(g.address, g.town, g.name);
+    if (hit && isFinite(hit.lat) && isFinite(hit.lng)) {
+      g.lat = hit.lat;
+      g.lng = hit.lng;
+      updatedCount++;
+      unsavedCount++;
+      invalidatePerfCaches();
+      initOrUpdateAdminNationalMap(false);
+      // Checkpoint save every 15 sites so progress is never lost
+      if (unsavedCount >= 15) {
+        unsavedCount = 0;
+        saveLocalCache();
+        await persistDirectoryState(null, `עודכנו מיקומים מדויקים (${updatedCount})`);
       }
-    } catch (e) {}
+    } else {
+      failedNames.push(`${gardenDisplayTitle(g)} (${g.address})`);
+    }
 
     if (i < targets.length - 1 && !adminMapGeocodeCancelled) {
-      await new Promise(r => setTimeout(r, 1100));
+      await new Promise(r => setTimeout(r, (hit && hit.usedNominatim) ? 1050 : 220));
     }
   }
 
   adminMapGeocodeRunning = false;
-  if (progBox) progBox.classList.add('hidden');
   if (updatedCount > 0) {
     await persistDirectoryState(null, `עודכנו מיקומים מדויקים ל-${updatedCount} ${moLbl('sites', 'אתרים')}`);
     initOrUpdateAdminNationalMap(true);
   } else {
     initOrUpdateAdminNationalMap(false);
+  }
+
+  if (progTxt && progBox) {
+    if (updatedCount > 0) {
+      progTxt.textContent = failedNames.length > 0
+        ? `✅ דוקרו ${updatedCount} מתוך ${targets.length} ${moLbl('sites', 'אתרים')} ונשמרו בענן! (${failedNames.length} כתובות לא זוהו — בדוק שם רחוב/עיר)`
+        : `✅ כל ${updatedCount} ה${moLbl('sites', 'אתרים')} דוקרו בהצלחה על המפה ונשמרו בענן!`;
+    } else {
+      progTxt.textContent = `⚠️ לא הצלחנו לאתר כתובות חדשות (בדוק חיבור אינטרנט או תקינות שם הרחוב והעיר).`;
+    }
+    setTimeout(() => { if (!adminMapGeocodeRunning) progBox.classList.add('hidden'); }, 6500);
   }
 }
 
@@ -6439,6 +6473,20 @@ async function submitNewTicket(e) {
 
   if (isManagerMode() && dirChanged) {
     await persistDirectoryState();
+    const _geoTarget = (sel.value === '__CUSTOM__')
+      ? gardensList[0]
+      : gardensList.find(x => x.id === sel.value);
+    if (_geoTarget && _geoTarget.address) {
+      const _directHit = parseDirectCoordsFromAddress(_geoTarget.address);
+      if (_directHit) {
+        _geoTarget.lat = _directHit.lat;
+        _geoTarget.lng = _directHit.lng;
+      } else {
+        _geoTarget.lat = null;
+        _geoTarget.lng = null;
+        autoGeocodeGardensInBackground([_geoTarget.id]);
+      }
+    }
   }
 
   // Automatically assign to regional manager by region when opened in Teacher Mode

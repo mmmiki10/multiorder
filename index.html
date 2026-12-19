@@ -1675,8 +1675,9 @@
             <span id="amGpsStatus" class="text-[11px] font-bold text-sky-700">לא נשמרו נ.צ.</span>
           </div>
           <p class="text-[11px] text-sky-800 leading-relaxed">אם אתה נמצא כרגע במקום, לחץ לדקירת נ.צ. GPS מדויקות — הניווט ייקח ישירות לנקודה.</p>
-          <div class="flex gap-2">
-            <button type="button" onclick="captureCurrentGpsForGarden()" id="amGpsBtn" class="flex-1 bg-sky-700 hover:bg-sky-800 text-white text-xs font-extrabold py-2 rounded-lg shadow-sm">📍 דקור מיקום GPS נוכחי</button>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="geocodeDraftAddressInModal()" id="amGeocodeAddrBtn" class="flex-1 bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold py-2 px-2.5 rounded-lg shadow-sm transition">🔍 אתר לפי כתובת</button>
+            <button type="button" onclick="captureCurrentGpsForGarden()" id="amGpsBtn" class="flex-1 bg-sky-700 hover:bg-sky-800 text-white text-xs font-extrabold py-2 px-2.5 rounded-lg shadow-sm transition">📍 דקור GPS נוכחי</button>
             <button type="button" onclick="clearGardenGps()" id="amClearGpsBtn" class="hidden px-3 py-2 rounded-lg bg-white border border-sky-300 text-sky-900 text-xs font-bold">נקה GPS</button>
           </div>
         </div>
@@ -3713,12 +3714,12 @@
     </div>
   </div>
 
-  <script src="app-config.js?v=multiorder-v14h"></script>
-  <script src="i18n.js?v=multiorder-v14h"></script>
-  <script src="tenant-engine.js?v=multiorder-v14h"></script>
-  <script src="billing-engine.js?v=multiorder-v14h"></script>
-  <script src="app-core.js?v=multiorder-v14h"></script>
-  <script src="app-features.js?v=multiorder-v14h"></script>
+  <script src="app-config.js?v=multiorder-v14i"></script>
+  <script src="i18n.js?v=multiorder-v14i"></script>
+  <script src="tenant-engine.js?v=multiorder-v14i"></script>
+  <script src="billing-engine.js?v=multiorder-v14i"></script>
+  <script src="app-core.js?v=multiorder-v14i"></script>
+  <script src="app-features.js?v=multiorder-v14i"></script>
 
   <!-- ==================== FLOATING DOUBLE-SWIPE / BACK EXIT TOAST ==================== -->
   <div id="exitAppToastBar" class="hidden fixed bottom-24 left-4 right-4 z-[80] max-w-sm mx-auto pointer-events-none">

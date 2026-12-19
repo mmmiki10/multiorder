@@ -3161,8 +3161,8 @@ function normalizeGarden(item, idx = 0) {
     town,
     region,
     address,
-    lat: typeof item.lat === 'number' ? item.lat : null,
-    lng: typeof item.lng === 'number' ? item.lng : null,
+    lat: (item.lat !== null && item.lat !== undefined && item.lat !== '' && isFinite(Number(item.lat))) ? Number(item.lat) : null,
+    lng: (item.lng !== null && item.lng !== undefined && item.lng !== '' && isFinite(Number(item.lng))) ? Number(item.lng) : null,
     contact_name: String(item.contact_name || '').trim(),
     contact_phone: String(item.contact_phone || '').trim(),
     gate_code: String(item.gate_code || '').trim(),
@@ -8285,6 +8285,10 @@ async function applyBulkGardens(replaceAll) {
   document.getElementById('bulkPasteBox').classList.add('hidden');
   renderDirectoryLists();
   await persistDirectoryState(snap, replaceAll ? `הוחלפה רשימת ה${moLbl('sites', 'אתרים')} (${parsedNew.length})` : `נוספו ${parsedNew.length} ${moLbl('sites', 'אתרים')}`);
+  const bulkIdsToGeo = parsedNew.filter(g => g.address && typeof g.lat !== 'number').map(g => g.id);
+  if (bulkIdsToGeo.length) {
+    autoGeocodeGardensInBackground(bulkIdsToGeo);
+  }
 }
 
 async function clearAllGardens() {
@@ -8300,6 +8304,334 @@ async function clearAllGardens() {
   gardensList = [];
   renderDirectoryLists();
   await persistDirectoryState(snap, `נמחקו ${prevCount} ${moLbl('sites', 'אתרים')} מהרשימה`);
+}
+
+
+// ==================== SMART 3-TIER GEOCODING ENGINE & AUTO-GEOCODE ON ADDRESS SAVE ====================
+function parseDirectCoordsFromAddress(rawAddress) {
+  const s = String(rawAddress || '').trim();
+  if (!s) return null;
+  // Direct "lat, lng"
+  let m = s.match(/(-?\d{1,2}\.\d{4,})\s*,\s*(-?\d{1,3}\.\d{4,})/);
+  if (!m) {
+    // Waze / Google Maps URL formats: ll=lat,lng | @lat,lng | q=lat,lng | destination=lat,lng
+    m = s.match(/(?:ll=|@|q=|destination=)(-?\d{1,2}\.\d{3,})[,%2C\s]+(-?\d{1,3}\.\d{3,})/i);
+  }
+  if (m) {
+    const lat = parseFloat(m[1]);
+    const lng = parseFloat(m[2]);
+    if (isFinite(lat) && isFinite(lng) && lat >= -85 && lat <= 85 && lng >= -180 && lng <= 180) {
+      return { lat, lng, source: 'direct_coords', precision: 'gps' };
+    }
+  }
+  return null;
+}
+
+function cleanAddressForGeocode(rawAddress, rawTown = '') {
+  let addr = String(rawAddress || '').trim();
+  let town = String(rawTown || '').trim();
+  if (town === 'כללי' || town === 'ללא יישוב' || town === 'General') town = '';
+
+  // Extract city from "(יישוב: ...)" if town is empty
+  const parenTown = addr.match(/\(יישוב:\s*([^)]+)\)/i);
+  if (parenTown && parenTown[1] && !town) {
+    town = parenTown[1].trim();
+  }
+
+  // Strip parenthetical notes & apartment/floor/entrance/building noise
+  addr = addr
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/(?:קומה|ק['"׳]\s*|דירה|כניסה|בניין|מבנה|חדר|אגף|ת\.?ד\.?)\s*[א-ת0-9'"׳״\-\/]+/gi, ' ')
+    .replace(/(?:apt|suite|ste|floor|fl|unit|bldg)\.?\s*[a-z0-9\-]+/gi, ' ')
+    .replace(/^(?:רחוב|רח['"׳״]?|רח\.)\s+/i, '')
+    .replace(/[|•]/g, ', ')
+    .replace(/\s*,\s*,+/g, ',')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[\s,\-–—]+|[\s,\-–—]+$/g, '')
+    .trim();
+
+  // Remove duplicate town from street part so we never send "בני ברק, בני ברק"
+  let streetPart = addr;
+  if (town) {
+    const escapedTown = town.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const townEndRx = new RegExp(`(?:[\s,\-–—]+)?${escapedTown}(?:[\s,\-–—]+ישראל)?$`, 'i');
+    streetPart = streetPart.replace(townEndRx, '').trim();
+    streetPart = streetPart.replace(/^[\s,\-–—]+|[\s,\-–—]+$/g, '').trim();
+  }
+  streetPart = streetPart.replace(/(?:,\s*)?(?:ישראל|israel)$/i, '').trim();
+
+  // Street-only fallback (without house number) if house number isn't in map database
+  const streetOnlyPart = streetPart
+    .replace(/\s+\d+[א-תa-z]?(?:\s*[\/-]\s*\d+[א-תa-z]?)?$/i, '')
+    .replace(/^\d+[א-תa-z]?\s+/, '')
+    .trim();
+
+  const hasHe = /[\u0590-\u05FF]/.test(`${addr} ${town}`);
+  const fullParts = [];
+  if (streetPart) fullParts.push(streetPart);
+  else if (addr) fullParts.push(addr);
+  if (town && !fullParts.some(p => p.includes(town))) fullParts.push(town);
+  if (hasHe) fullParts.push('ישראל');
+
+  return {
+    raw: String(rawAddress || '').trim(),
+    streetPart: streetPart || addr,
+    streetOnlyPart: (streetOnlyPart && streetOnlyPart.length >= 2 && streetOnlyPart !== streetPart) ? streetOnlyPart : '',
+    town,
+    hasHe,
+    fullQuery: fullParts.join(', ')
+  };
+}
+
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function isCoordConsistentWithTown(lat, lng, townStr) {
+  if (!townStr || typeof lookupIsraeliTownCoord !== 'function') return true;
+  const ref = lookupIsraeliTownCoord(townStr, '', '', '');
+  if (!ref || ref.precision !== 'town') return true;
+  const distKm = haversineKm(lat, lng, ref.lat, ref.lng);
+  return distKm <= 28;
+}
+
+async function fetchGeocodeArcGis(queryStr, hasHe, townStr) {
+  if (!queryStr) return null;
+  const params = new URLSearchParams({
+    SingleLine: queryStr,
+    f: 'json',
+    maxLocations: '4',
+    outFields: 'Match_addr,Addr_type,City'
+  });
+  if (hasHe) {
+    params.set('countryCode', 'ISR');
+    params.set('langCode', 'HE');
+  }
+  const resp = await fetch(`https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?${params.toString()}`);
+  if (!resp.ok) return null;
+  const data = await resp.json();
+  const cands = (data && Array.isArray(data.candidates)) ? data.candidates : [];
+  const rejectedTypes = new Set(['Locality', 'Subadmin', 'Admin', 'Postal', 'PostalLoc', 'Country', 'Zone']);
+
+  for (const c of cands) {
+    const score = Number(c.score || 0);
+    const addrType = String((c.attributes && c.attributes.Addr_type) || '');
+    const lat = Number(c.location && c.location.y);
+    const lng = Number(c.location && c.location.x);
+    if (!isFinite(lat) || !isFinite(lng) || score < 76) continue;
+    if (rejectedTypes.has(addrType)) continue;
+    if (!isCoordConsistentWithTown(lat, lng, townStr)) continue;
+    return { lat, lng, source: 'arcgis', addrType, score, usedNominatim: false };
+  }
+  return null;
+}
+
+async function fetchGeocodeNominatim(cleaned) {
+  const ccParam = cleaned.hasHe ? '&countrycodes=il' : '';
+  const langParam = cleaned.hasHe ? '&accept-language=he' : '&accept-language=en';
+  const badTypes = new Set(['city', 'town', 'village', 'municipality', 'administrative', 'county', 'state', 'country', 'suburb', 'hamlet']);
+
+  const urls = [];
+  if (cleaned.streetPart && cleaned.town) {
+    urls.push(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=3${ccParam}${langParam}&street=${encodeURIComponent(cleaned.streetPart)}&city=${encodeURIComponent(cleaned.town)}${cleaned.hasHe ? '&country=Israel' : ''}`);
+  }
+  if (cleaned.fullQuery) {
+    urls.push(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=3${ccParam}${langParam}&q=${encodeURIComponent(cleaned.fullQuery)}`);
+  }
+  if (cleaned.streetOnlyPart && cleaned.town) {
+    urls.push(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=3${ccParam}${langParam}&street=${encodeURIComponent(cleaned.streetOnlyPart)}&city=${encodeURIComponent(cleaned.town)}${cleaned.hasHe ? '&country=Israel' : ''}`);
+  }
+
+  for (const url of urls) {
+    try {
+      const resp = await fetch(url);
+      if (!resp.ok) continue;
+      const arr = await resp.json();
+      if (!Array.isArray(arr) || !arr.length) continue;
+      for (const item of arr) {
+        const lat = parseFloat(item.lat);
+        const lng = parseFloat(item.lon);
+        const aType = String(item.addresstype || item.type || '').toLowerCase();
+        const hasStreetAddr = Boolean(item.address && (item.address.road || item.address.pedestrian || item.address.house_number || item.address.building || item.address.amenity));
+        if (!isFinite(lat) || !isFinite(lng)) continue;
+        if (badTypes.has(aType) && !hasStreetAddr) continue;
+        if (!isCoordConsistentWithTown(lat, lng, cleaned.town)) continue;
+        return { lat, lng, source: 'nominatim', usedNominatim: true };
+      }
+    } catch (e) {}
+  }
+  return null;
+}
+
+async function fetchGeocodePhoton(cleaned) {
+  if (!cleaned.fullQuery) return null;
+  try {
+    const resp = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(cleaned.fullQuery)}&limit=4`);
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    const feats = (data && Array.isArray(data.features)) ? data.features : [];
+    const badVals = new Set(['city', 'town', 'village', 'county', 'state', 'country', 'suburb']);
+    for (const f of feats) {
+      const coords = f.geometry && f.geometry.coordinates;
+      const props = f.properties || {};
+      if (!Array.isArray(coords) || coords.length < 2) continue;
+      const lng = parseFloat(coords[0]);
+      const lat = parseFloat(coords[1]);
+      if (!isFinite(lat) || !isFinite(lng)) continue;
+      const hasStreet = Boolean(props.street || props.housenumber || (props.osm_key === 'highway') || (props.osm_key === 'building') || (props.osm_key === 'amenity'));
+      if (badVals.has(String(props.osm_value || '').toLowerCase()) && !hasStreet) continue;
+      if (!isCoordConsistentWithTown(lat, lng, cleaned.town)) continue;
+      return { lat, lng, source: 'photon', usedNominatim: false };
+    }
+  } catch (e) {}
+  return null;
+}
+
+async function geocodeAddressSmart(rawAddress, rawTown = '', rawName = '') {
+  const direct = parseDirectCoordsFromAddress(rawAddress);
+  if (direct) return direct;
+
+  const cleaned = cleanAddressForGeocode(rawAddress, rawTown);
+  if (!cleaned.fullQuery || cleaned.raw === 'בבנייה' || cleaned.raw.startsWith('http://') || cleaned.raw.startsWith('https://')) {
+    return null;
+  }
+
+  // Tier 1: ArcGIS World Geocoding (best Hebrew & Israeli street/house-number accuracy)
+  try {
+    const arcHit = await fetchGeocodeArcGis(cleaned.fullQuery, cleaned.hasHe, cleaned.town);
+    if (arcHit) return arcHit;
+    if (cleaned.streetOnlyPart && cleaned.town) {
+      const streetQ = [cleaned.streetOnlyPart, cleaned.town, cleaned.hasHe ? 'ישראל' : ''].filter(Boolean).join(', ');
+      const arcStreetHit = await fetchGeocodeArcGis(streetQ, cleaned.hasHe, cleaned.town);
+      if (arcStreetHit) return arcStreetHit;
+    }
+  } catch (e) {}
+
+  // Tier 2: OpenStreetMap Nominatim (structured street+city, then free-text)
+  try {
+    const nomHit = await fetchGeocodeNominatim(cleaned);
+    if (nomHit) return nomHit;
+  } catch (e) {}
+
+  // Tier 3: Komoot Photon fallback
+  try {
+    const phHit = await fetchGeocodePhoton(cleaned);
+    if (phHit) return phHit;
+  } catch (e) {}
+
+  return null;
+}
+
+let _bgGeocodeQueue = [];
+let _bgGeocodeActive = false;
+
+function autoGeocodeGardensInBackground(gardenIds) {
+  const ids = (Array.isArray(gardenIds) ? gardenIds : [gardenIds]).filter(Boolean);
+  if (!ids.length) return;
+  ids.forEach(id => {
+    if (!_bgGeocodeQueue.includes(id)) _bgGeocodeQueue.push(id);
+  });
+  if (!_bgGeocodeActive) {
+    processBgGeocodeQueue();
+  }
+}
+
+async function processBgGeocodeQueue() {
+  if (_bgGeocodeActive) return;
+  _bgGeocodeActive = true;
+  let updatedAny = false;
+
+  try {
+    while (_bgGeocodeQueue.length > 0) {
+      const gId = _bgGeocodeQueue.shift();
+      const g = gardensList.find(x => x.id === gId);
+      if (!g) continue;
+      if (typeof g.lat === 'number' && typeof g.lng === 'number' && isFinite(g.lat) && isFinite(g.lng)) continue;
+      if (!g.address || !String(g.address).trim() || String(g.address).trim() === 'בבנייה') continue;
+
+      const hit = await geocodeAddressSmart(g.address, g.town, g.name);
+      if (hit && isFinite(hit.lat) && isFinite(hit.lng)) {
+        const curG = gardensList.find(x => x.id === gId);
+        if (curG) {
+          curG.lat = hit.lat;
+          curG.lng = hit.lng;
+          updatedAny = true;
+          invalidatePerfCaches();
+          saveLocalCache();
+          // Refresh open UI views immediately so user sees exact pin right away
+          const dirModal = document.getElementById('directoryModal');
+          if (dirModal && !dirModal.classList.contains('hidden')) renderDirectoryLists();
+          if (currentRole === 'admin' && isManagerMode() && typeof initOrUpdateAdminNationalMap === 'function') {
+            initOrUpdateAdminNationalMap(false);
+          }
+        }
+      }
+
+      if (_bgGeocodeQueue.length > 0) {
+        await new Promise(r => setTimeout(r, (hit && hit.usedNominatim) ? 1050 : 250));
+      }
+    }
+
+    if (updatedAny) {
+      const nowIso = new Date().toISOString();
+      const payload = [
+        { key: 'regions', value: regionsList, updated_at: nowIso },
+        { key: 'area_managers', value: areaManagersList, updated_at: nowIso },
+        { key: 'gardens', value: gardensList, updated_at: nowIso },
+        { key: 'staff', value: staffList, updated_at: nowIso },
+        { key: 'gardens_history', value: gardensHistory, updated_at: nowIso }
+      ];
+      enqueueOfflineOp({ type: 'upsert_directory', key: 'directory_bundle', payload });
+      saveLocalCache();
+      if (!undoCommitTimeout) {
+        await commitOutboxNow();
+      }
+      if (currentRole === 'admin' && isManagerMode() && typeof initOrUpdateAdminNationalMap === 'function') {
+        initOrUpdateAdminNationalMap(false);
+      }
+    }
+  } finally {
+    _bgGeocodeActive = false;
+  }
+}
+
+async function geocodeDraftAddressInModal() {
+  const addrVal = (document.getElementById('amAddressInput')?.value || '').trim();
+  const townVal = (document.getElementById('amTownInput')?.value || '').trim();
+  const nameVal = (document.getElementById('amNameInput')?.value || '').trim();
+  const statusEl = document.getElementById('amGpsStatus');
+  const btn = document.getElementById('amGeocodeAddrBtn');
+  const en = isEnUi();
+
+  if (!addrVal) {
+    if (statusEl) statusEl.textContent = en ? 'Enter a street address first' : 'הזן קודם כתובת רחוב למעלה';
+    document.getElementById('amAddressInput')?.focus();
+    return;
+  }
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = en ? '⏳ Locating...' : '⏳ מאתר כתובת...';
+  }
+  try {
+    const hit = await geocodeAddressSmart(addrVal, townVal, nameVal);
+    if (hit && isFinite(hit.lat) && isFinite(hit.lng)) {
+      draftGardenLat = hit.lat;
+      draftGardenLng = hit.lng;
+      updateAddressGpsUi();
+    } else {
+      if (statusEl) statusEl.textContent = en ? '⚠️ Address not found — verify street & city' : '⚠️ הכתובת לא נמצאה — בדוק שם רחוב ועיר';
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = en ? '🔍 Locate by Address' : '🔍 אתר לפי כתובת';
+    }
+  }
 }
 
 async function addGardenItem() {
@@ -8320,15 +8652,17 @@ async function addGardenItem() {
   const town = townInp.value.trim() || extractTownFromGardenLabel(rawName, address) || 'כללי';
   const cleanName = stripTownSuffix(rawName, town) || rawName;
   const region = (regSel.value && regSel.value !== '__UPGRADE_REGIONS__') ? regSel.value : inferRegionFromTown(town);
+  const directCoords = parseDirectCoordsFromAddress(address);
+  const newGardenId = makeId('g');
 
   gardensList.unshift({
-    id: makeId('g'),
+    id: newGardenId,
     name: cleanName,
     town,
     region,
     address,
-    lat: null,
-    lng: null
+    lat: directCoords ? directCoords.lat : null,
+    lng: directCoords ? directCoords.lng : null
   });
 
   nameInp.value = '';
@@ -8336,6 +8670,9 @@ async function addGardenItem() {
   addrInp.value = '';
   renderDirectoryLists();
   await persistDirectoryState(snap, `נוסף ${moLbl('siteShort', 'יעד')}: ${rawName}`);
+  if (address && !directCoords) {
+    autoGeocodeGardensInBackground([newGardenId]);
+  }
 }
 
 async function removeGardenById(id) {
@@ -8613,7 +8950,27 @@ async function saveAddressModal() {
     renderDirectoryLists();
   }
 
+  const addrOrTownChanged = (newAddress !== (oldGarden.address || '')) || (newTown !== (oldGarden.town || ''));
+  const userKeptOldPin = (draftGardenLat === oldGarden.lat && draftGardenLng === oldGarden.lng);
+  let needAutoGeoAfterSave = false;
+  if (finalSavedGarden.address) {
+    const directHit = parseDirectCoordsFromAddress(finalSavedGarden.address);
+    if (directHit) {
+      finalSavedGarden.lat = directHit.lat;
+      finalSavedGarden.lng = directHit.lng;
+    } else if (addrOrTownChanged && userKeptOldPin) {
+      finalSavedGarden.lat = null;
+      finalSavedGarden.lng = null;
+      needAutoGeoAfterSave = true;
+    } else if (typeof finalSavedGarden.lat !== 'number' || typeof finalSavedGarden.lng !== 'number') {
+      needAutoGeoAfterSave = true;
+    }
+  }
+
   await persistDirectoryState(addrUndoSnap, `עודכן ${moLbl('siteShort', 'יעד')}: ${unifiedKindergartenTitle}`);
+  if (needAutoGeoAfterSave && finalSavedGarden && finalSavedGarden.id) {
+    autoGeocodeGardensInBackground([finalSavedGarden.id]);
+  }
 
   if (activeWorkTicketId) {
     const nav = buildNavigationInfo(finalSavedGarden, unifiedKindergartenTitle, unifiedTown);
