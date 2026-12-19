@@ -1,5 +1,5 @@
 // MultiOrder Service Worker v1.4 (Network-First + Offline Shell for PWA & Google Play TWA)
-const CACHE_NAME = 'multiorder-shell-v14m';
+const CACHE_NAME = 'multiorder-shell-v14n';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,9 @@ const SHELL_ASSETS = [
   './refund.html',
   './manifest.json',
   './icon.svg',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-maskable-512.png',
   './app-config.js',
   './i18n.js',
   './tenant-engine.js',

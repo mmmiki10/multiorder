@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-title" content="MultiOrder" />
   <title>MultiOrder • ניהול תחזוקת מבנים וצוותי שטח</title>
   <link id="appManifestLink" rel="manifest" href="./manifest.json" />
-  <link id="appleTouchIconLink" rel="apple-touch-icon" href="./icon.svg" />
+  <link id="appleTouchIconLink" rel="apple-touch-icon" href="./icon-192.png" />
   <link id="faviconLink" rel="icon" type="image/svg+xml" href="./icon.svg" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -294,7 +294,7 @@
 
       <!-- Public Pricing & Legal Links (Accessible before sign-in for customers & billing compliance) -->
       <div class="pt-3 border-t border-slate-100 text-center space-y-1.5">
-        <a href="./pricing.html" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-extrabold text-teal-800 hover:underline">
+        <a data-web-only-billing href="./pricing.html" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-extrabold text-teal-800 hover:underline">
           <span>💎</span>
           <span>צפה בפרטי המוצר, חבילות ומחירים</span>
         </a>
@@ -2783,8 +2783,8 @@
 
         <!-- Compact Legal & Pricing Links -->
         <div class="pt-1.5 flex items-center justify-center flex-wrap gap-x-2 gap-y-1 text-[10px] font-bold text-slate-400">
-          <a href="./pricing.html" target="_blank" rel="noopener" class="hover:text-teal-800 hover:underline">תמחור</a>
-          <span>•</span>
+          <a data-web-only-billing href="./pricing.html" target="_blank" rel="noopener" class="hover:text-teal-800 hover:underline">תמחור</a>
+          <span data-web-only-billing>•</span>
           <a href="./terms.html" target="_blank" rel="noopener" class="hover:text-teal-800 hover:underline">תנאי שימוש</a>
           <span>•</span>
           <a href="./privacy.html" target="_blank" rel="noopener" class="hover:text-teal-800 hover:underline">מדיניות פרטיות</a>
@@ -3688,8 +3688,25 @@
         </button>
       </div>
 
-      <!-- Direct Activation Code / License Key Box -->
-      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2">
+      <!-- Google Play Restore & Subscription Management Box (Visible ONLY inside Play Store Android App) -->
+      <div id="billingPlayRestoreBox" class="hidden bg-sky-50/90 border border-sky-200 rounded-2xl p-3.5 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs font-extrabold text-sky-950">📱 ניהול מנוי Google Play</div>
+          <span class="text-[10px] font-extrabold bg-sky-700 text-white px-2 py-0.5 rounded-full">Google Play Billing</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button type="button" id="billingPlayRestoreBtn" onclick="BillingEngine.restoreGooglePlayPurchases(false)" class="bg-sky-700 hover:bg-sky-800 active:scale-[0.99] text-white text-xs font-extrabold py-2.5 px-3 rounded-xl shadow-xs transition">
+            🔄 שחזר רכישות מ-Google Play
+          </button>
+          <button type="button" onclick="BillingEngine.openGooglePlayManageSubscriptions()" class="bg-white hover:bg-sky-100 border border-sky-300 text-sky-950 text-xs font-extrabold py-2.5 px-3 rounded-xl transition">
+            ⚙️ נהל או בטל מנוי ב-Google Play
+          </button>
+        </div>
+        <p id="billingPlayRestoreMsg" class="hidden text-xs font-extrabold"></p>
+      </div>
+
+      <!-- Direct Activation Code / License Key Box (Web Only — auto-hidden in Play Store app) -->
+      <div data-web-only-billing class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2">
         <div class="text-xs font-extrabold text-slate-800">🔑 יש לך קוד הפעלה / רישיון?</div>
         <form onsubmit="BillingEngine.submitActivationCode(event)" class="flex gap-2">
           <input id="billingActivationCodeInput" type="text" dir="ltr" placeholder="MO-BIZ-2026-XXXX" class="flex-1 bg-white border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-2 text-xs font-extrabold text-slate-900 uppercase tracking-wider outline-none" />
@@ -3700,10 +3717,10 @@
 
       <!-- Billing Legal & Refund Assurance Footer -->
       <div class="pt-2 border-t border-slate-100 text-center space-y-1">
-        <p class="text-[11px] font-semibold text-slate-500">ביטול בכל עת ללא קנסות • החזר כספי מלא תוך 14 יום • תשלום מאובטח</p>
+        <p id="billingModalFooterPolicyText" class="text-[11px] font-semibold text-slate-500">ביטול בכל עת ללא קנסות • החזר כספי מלא תוך 14 יום • תשלום מאובטח</p>
         <div class="flex items-center justify-center flex-wrap gap-x-2.5 gap-y-1 text-[11px] font-bold text-teal-800">
-          <a href="./pricing.html" target="_blank" rel="noopener" class="hover:underline">דף תמחור מלא</a>
-          <span class="text-slate-300">•</span>
+          <a data-web-only-billing href="./pricing.html" target="_blank" rel="noopener" class="hover:underline">דף תמחור מלא</a>
+          <span data-web-only-billing class="text-slate-300">•</span>
           <a href="./terms.html" target="_blank" rel="noopener" class="hover:underline">תנאי שימוש</a>
           <span class="text-slate-300">•</span>
           <a href="./refund.html" target="_blank" rel="noopener" class="hover:underline">מדיניות החזרים</a>
@@ -3784,12 +3801,12 @@
     </div>
   </div>
 
-  <script src="app-config.js?v=multiorder-v14m"></script>
-  <script src="i18n.js?v=multiorder-v14m"></script>
-  <script src="tenant-engine.js?v=multiorder-v14m"></script>
-  <script src="billing-engine.js?v=multiorder-v14m"></script>
-  <script src="app-core.js?v=multiorder-v14m"></script>
-  <script src="app-features.js?v=multiorder-v14m"></script>
+  <script src="app-config.js?v=multiorder-v14n"></script>
+  <script src="i18n.js?v=multiorder-v14n"></script>
+  <script src="tenant-engine.js?v=multiorder-v14n"></script>
+  <script src="billing-engine.js?v=multiorder-v14n"></script>
+  <script src="app-core.js?v=multiorder-v14n"></script>
+  <script src="app-features.js?v=multiorder-v14n"></script>
 
   <!-- ==================== FLOATING DOUBLE-SWIPE / BACK EXIT TOAST ==================== -->
   <div id="exitAppToastBar" class="hidden fixed bottom-24 left-4 right-4 z-[80] max-w-sm mx-auto pointer-events-none">
