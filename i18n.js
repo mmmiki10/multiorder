@@ -702,6 +702,8 @@ window.I18n = (function () {
     'אותו מנוי עובד אוטומטית גם במחשב וגם באפליקציה בנייד': 'One subscription syncs seamlessly across Desktop & Mobile',
     'מצב המנוי הנוכחי:': 'Current Plan Status:',
     'ניסיון חינם (חבילת עסקים)': 'Free Trial (Business)',
+    'חינם (התחלה)': 'Free',
+    'חינם • שדרג': 'Free • Upgrade',
     'חודשי': 'Monthly',
     'שנתי (חודשיים חינם)': 'Yearly (2 Months Free)',
     '🏢 מחלקות וחברות בארגון (עד 3 מחלקות תחת אותו מנוי Enterprise)': '🏢 Organization Branches (up to 3 departments on Enterprise)',

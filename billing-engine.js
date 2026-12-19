@@ -9,13 +9,13 @@ window.BillingEngine = (function () {
   };
 
   const PLANS = {
-    trial: {
-      id: 'trial',
-      name_he: 'ניסיון חינם (חבילת עסקים)',
-      name_en: 'Free Trial (Business)',
-      badge_he: '30 ימי ניסיון',
-      badge_en: '30-Day Trial',
-      color: '#0f766e',
+    free: {
+      id: 'free',
+      name_he: 'חינם (התחלה)',
+      name_en: 'Free',
+      badge_he: 'חינם לתמיד',
+      badge_en: 'Free Forever',
+      color: '#475569',
       regular_ils_mo: 0,
       regular_ils_yr: 0,
       regular_usd_mo: 0,
@@ -24,26 +24,27 @@ window.BillingEngine = (function () {
       price_ils_yr: 0,
       price_usd_mo: 0,
       price_usd_yr: 0,
-      maxSites: 60,
-      maxStaff: 8,
-      maxRegions: 5,
+      maxSites: 10,
+      maxStaff: 1,
+      maxRegions: 1,
+      maxScheduleDays: 1,
       maxDepartments: 1,
       features: {
-        requester_portal: true,
-        branding: true,
-        completion_cards: true,
-        daily_route: true,
+        requester_portal: false,
+        branding: false,
+        completion_cards: false,
+        daily_route: false,
         upcoming_schedule: true,
-        report_scanner: true,
-        national_map: true,
-        csv_export: true,
+        report_scanner: false,
+        national_map: false,
+        csv_export: false,
         multi_department: false
       }
     },
     starter: {
       id: 'starter',
-      name_he: 'בסיס (עצמאי / עסק קטן)',
-      name_en: 'Starter (Solo)',
+      name_he: 'בסיס (עצמאי)',
+      name_en: 'Basic (Solo)',
       badge_he: 'עצמאי',
       badge_en: 'Solo',
       color: '#059669',
@@ -55,16 +56,17 @@ window.BillingEngine = (function () {
       price_ils_yr: 250,
       price_usd_mo: 6,
       price_usd_yr: 60,
-      maxSites: 15,
+      maxSites: 30,
       maxStaff: 1,
       maxRegions: 1,
+      maxScheduleDays: 3,
       maxDepartments: 1,
       features: {
         requester_portal: false,
         branding: false,
         completion_cards: false,
         daily_route: false,
-        upcoming_schedule: false,
+        upcoming_schedule: true,
         report_scanner: false,
         national_map: false,
         csv_export: false,
@@ -86,9 +88,10 @@ window.BillingEngine = (function () {
       price_ils_yr: 750,
       price_usd_mo: 19,
       price_usd_yr: 190,
-      maxSites: 60,
+      maxSites: 100,
       maxStaff: 8,
       maxRegions: 5,
+      maxScheduleDays: 7,
       maxDepartments: 1,
       features: {
         requester_portal: true,
@@ -104,10 +107,10 @@ window.BillingEngine = (function () {
     },
     enterprise: {
       id: 'enterprise',
-      name_he: 'ארגון ורשתות',
-      name_en: 'Enterprise',
-      badge_he: 'ללא הגבלה + 3 תחומים',
-      badge_en: 'Unlimited + 3 Fields',
+      name_he: 'פרימיום (ללא הגבלה)',
+      name_en: 'Premium (Unlimited)',
+      badge_he: 'ללא הגבלה',
+      badge_en: 'Unlimited',
       color: '#7c3aed',
       regular_ils_mo: 390,
       regular_ils_yr: 3900,
@@ -120,7 +123,8 @@ window.BillingEngine = (function () {
       maxSites: Infinity,
       maxStaff: Infinity,
       maxRegions: Infinity,
-      maxDepartments: 3,
+      maxScheduleDays: Infinity,
+      maxDepartments: 1,
       features: {
         requester_portal: true,
         branding: true,
@@ -130,21 +134,21 @@ window.BillingEngine = (function () {
         report_scanner: true,
         national_map: true,
         csv_export: true,
-        multi_department: true
+        multi_department: false
       }
     }
   };
 
   const FEATURE_NAMES = {
-    requester_portal: { he: 'פורטל מזמיני עבודה ולקוחות', en: 'Requester / Client Portal', minPlan: 'business' },
-    branding: { he: 'מיתוג אישי (לוגו וצבעי מותג)', en: 'Custom Branding (Logo & Colors)', minPlan: 'business' },
+    requester_portal: { he: 'פורטל אחראי אתרים ולקוחות', en: 'Site Contact / Client Portal', minPlan: 'business' },
+    branding: { he: 'מיתוג אישי (לוגו וצבעי מותג) וחיבור צוות', en: 'Custom Branding (Logo & Colors) & Team Invite', minPlan: 'business' },
     completion_cards: { he: 'כרטיסי סגירה ממותגים לוואטסאפ', en: 'Branded WhatsApp Completion Cards', minPlan: 'business' },
-    daily_route: { he: 'מסלול יומי וצ׳ק-ליסט העמסה לרכב', en: 'Daily Route & Load Checklist', minPlan: 'business' },
-    upcoming_schedule: { he: 'לו״ז שבועי ותכנון ימים קרובים', en: 'Weekly Schedule Planner', minPlan: 'business' },
-    report_scanner: { he: 'סורק דוחות חכם וקליטת רשימות', en: 'Smart Report Scanner & Batch Import', minPlan: 'business' },
-    national_map: { he: 'מפת שליטה אזורית וניווט', en: 'Interactive Operations Command Map', minPlan: 'business' },
+    daily_route: { he: 'סבב יומי וצ׳ק-ליסט העמסה לרכב', en: 'Daily Service Route & Load Checklist', minPlan: 'business' },
+    upcoming_schedule: { he: 'לו״ז ותכנון עבודות קדימה', en: 'Upcoming Schedule Planner', minPlan: 'free' },
+    report_scanner: { he: 'סורק דוחות בטיחות וקליטת רשימות', en: 'Inspection Report Scanner & Batch Import', minPlan: 'business' },
+    national_map: { he: 'מפת שליטה אזורית וניווט', en: 'Interactive Regional Command Map', minPlan: 'business' },
     csv_export: { he: 'ייצוא דוחות לאקסל (CSV)', en: 'Excel / CSV Reports Export', minPlan: 'business' },
-    multi_department: { he: 'פתיחת עד 3 תחומים / מחלקות תחת אותו מנוי', en: 'Up to 3 Departments / Industries', minPlan: 'enterprise' }
+    multi_department: { he: 'פתיחת מספר חברות / מחלקות', en: 'Multiple Branches', minPlan: 'enterprise' }
   };
 
   let sbClient = null;
@@ -248,90 +252,90 @@ window.BillingEngine = (function () {
     const usage = getUsageStats();
     if (!org) {
       return {
-        planId: 'trial',
-        plan: PLANS.trial,
-        isTrial: true,
+        planId: 'free',
+        plan: PLANS.free,
+        isFree: true,
+        isTrial: false,
         isPaid: false,
         isExpired: false,
         isOverQuota: false,
         isReadOnly: false,
-        daysLeft: 30,
-        hoursLeft: 720,
+        daysLeft: Infinity,
+        hoursLeft: Infinity,
         endDateIso: '',
         usage,
         overQuotaReasons: []
       };
     }
 
-    const rawPlan = String(org.plan || 'trial').toLowerCase();
-    const subStatus = String(org.subscription_status || (rawPlan === 'trial' ? 'trialing' : 'active')).toLowerCase();
+    const rawPlanOrig = String(org.plan || 'free').toLowerCase();
+    // Map legacy 'trial' rows seamlessly to 'free' so new workspaces start directly on the Free plan without DB errors
+    const rawPlan = (rawPlanOrig === 'trial' || !PLANS[rawPlanOrig]) ? 'free' : rawPlanOrig;
+    const subStatus = String(org.subscription_status || 'active').toLowerCase();
     const nowMs = getNowMs();
-    const cfg = getBillingConfig();
 
-    let isTrial = rawPlan === 'trial';
+    let isFree = rawPlan === 'free';
     let isPaid = (rawPlan === 'starter' || rawPlan === 'business' || rawPlan === 'enterprise') && subStatus === 'active';
     let endMs = null;
 
-    if (isTrial) {
-      if (org.trial_ends_at) {
-        endMs = new Date(org.trial_ends_at).getTime();
-      } else if (org.created_at) {
-        endMs = new Date(org.created_at).getTime() + (cfg.TRIAL_DAYS * 24 * 60 * 60 * 1000);
-      } else {
-        endMs = nowMs + (cfg.TRIAL_DAYS * 24 * 60 * 60 * 1000);
-      }
-    } else if (org.current_period_end) {
+    if (!isFree && org.current_period_end) {
       endMs = new Date(org.current_period_end).getTime();
     }
 
     let isExpired = false;
-    let daysLeft = 0;
-    let hoursLeft = 0;
-    if (isFinite(endMs) && endMs !== null) {
-      const diffMs = endMs - nowMs;
-      if (diffMs <= 0) {
+    let daysLeft = Infinity;
+    let hoursLeft = Infinity;
+    if (!isFree) {
+      if (isFinite(endMs) && endMs !== null) {
+        const diffMs = endMs - nowMs;
+        if (diffMs <= 0) {
+          isExpired = true;
+          daysLeft = 0;
+          hoursLeft = 0;
+        } else {
+          hoursLeft = Math.ceil(diffMs / (1000 * 60 * 60));
+          daysLeft = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+        }
+      } else if (!isPaid) {
         isExpired = true;
-      } else {
-        hoursLeft = Math.ceil(diffMs / (1000 * 60 * 60));
-        daysLeft = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+        daysLeft = 0;
+        hoursLeft = 0;
       }
-    } else if (!isTrial && !isPaid) {
-      isExpired = true;
+
+      if (subStatus !== 'active' && subStatus !== 'trialing') {
+        isExpired = true;
+      }
     }
 
-    if (!isTrial && subStatus !== 'active' && subStatus !== 'trialing') {
-      isExpired = true;
-    }
+    // If a paid subscription expired, fall back to Free tier limits (read-only if over Free quota)
+    const effectivePlanId = isExpired ? 'free' : rawPlan;
+    const planObj = PLANS[effectivePlanId] || PLANS.free;
 
-    const planObj = PLANS[rawPlan] || PLANS.trial;
-
-    // Quota overage check (prevents building 40 sites in trial then running on Starter forever!)
     const overQuotaReasons = [];
-    if (!isExpired && !isTrial) {
-      if (isFinite(planObj.maxSites) && usage.sitesCount > planObj.maxSites) {
-        overQuotaReasons.push(isEn()
-          ? `Sites: ${usage.sitesCount} / ${planObj.maxSites} allowed on ${planObj.name_en}`
-          : `אתרים: ${usage.sitesCount} מתוך ${planObj.maxSites} מותרים בחבילת ${planObj.name_he}`);
-      }
-      if (isFinite(planObj.maxStaff) && usage.staffCount > planObj.maxStaff) {
-        overQuotaReasons.push(isEn()
-          ? `Team members: ${usage.staffCount} / ${planObj.maxStaff} allowed`
-          : `אנשי צוות: ${usage.staffCount} מתוך ${planObj.maxStaff} מותרים`);
-      }
-      if (isFinite(planObj.maxRegions) && usage.regionsCount > planObj.maxRegions) {
-        overQuotaReasons.push(isEn()
-          ? `Regions: ${usage.regionsCount} / ${planObj.maxRegions} allowed`
-          : `אזורים: ${usage.regionsCount} מתוך ${planObj.maxRegions} מותרים`);
-      }
+    if (isFinite(planObj.maxSites) && usage.sitesCount > planObj.maxSites) {
+      overQuotaReasons.push(isEn()
+        ? `Sites: ${usage.sitesCount} / ${planObj.maxSites} allowed on ${planObj.name_en}`
+        : `אתרים: ${usage.sitesCount} מתוך ${planObj.maxSites} מותרים בחבילת ${planObj.name_he}`);
+    }
+    if (isFinite(planObj.maxStaff) && usage.staffCount > planObj.maxStaff) {
+      overQuotaReasons.push(isEn()
+        ? `Team members: ${usage.staffCount} / ${planObj.maxStaff} allowed`
+        : `אנשי צוות: ${usage.staffCount} מתוך ${planObj.maxStaff} מותרים`);
+    }
+    if (isFinite(planObj.maxRegions) && usage.regionsCount > planObj.maxRegions) {
+      overQuotaReasons.push(isEn()
+        ? `Regions: ${usage.regionsCount} / ${planObj.maxRegions} allowed`
+        : `אזורים: ${usage.regionsCount} מתוך ${planObj.maxRegions} מותרים`);
     }
 
     const isOverQuota = overQuotaReasons.length > 0;
-    const isReadOnly = isExpired || isOverQuota;
+    const isReadOnly = isOverQuota;
 
     return {
       planId: planObj.id,
       plan: planObj,
-      isTrial,
+      isFree: planObj.id === 'free',
+      isTrial: false,
       isPaid: isPaid && !isExpired,
       isExpired,
       isOverQuota,
@@ -344,16 +348,64 @@ window.BillingEngine = (function () {
     };
   }
 
+  function getScheduleDaysLimit() {
+    const st = getStatus();
+    const maxD = st.plan && st.plan.maxScheduleDays;
+    return (typeof maxD === 'number') ? maxD : 1;
+  }
+
+  function formatScheduleLimitLabel(maxDays, en) {
+    if (!isFinite(maxDays)) return en ? 'Unlimited' : 'ללא הגבלה';
+    if (maxDays <= 1) return en ? '1 day (Today)' : 'יום 1 (היום)';
+    if (maxDays === 7) return en ? '7 days (1 week)' : 'עד שבוע (7 ימים)';
+    return en ? `Up to ${maxDays} days` : `עד ${maxDays} ימים`;
+  }
+
+  function getMaxScheduleIsoDate() {
+    const maxD = getScheduleDaysLimit();
+    if (!isFinite(maxD)) return '';
+    const d = new Date();
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() + Math.max(0, maxD - 1));
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function canScheduleDate(isoDateStr, promptIfBlocked = true) {
+    if (!isoDateStr || !/^\d{4}-\d{2}-\d{2}$/.test(isoDateStr)) return true;
+    const maxD = getScheduleDaysLimit();
+    if (!isFinite(maxD)) return true;
+    const maxIso = getMaxScheduleIsoDate();
+    if (!maxIso || isoDateStr <= maxIso) return true;
+
+    if (promptIfBlocked) {
+      const st = getStatus();
+      const en = isEn();
+      let upgradeTarget = en ? 'a higher plan' : 'חבילה מתקדמת יותר';
+      if (st.planId === 'free') upgradeTarget = en ? 'Basic (3 days), Business (7 days), or Premium (unlimited)' : 'בסיס (3 ימים), עסקים (שבוע) או פרימיום (ללא הגבלה)';
+      else if (st.planId === 'starter') upgradeTarget = en ? 'Business (7 days) or Premium (unlimited)' : 'עסקים (שבוע קדימה) או פרימיום (ללא הגבלה)';
+      else if (st.planId === 'business') upgradeTarget = en ? 'Premium (unlimited)' : 'פרימיום (ללא הגבלת ימים)';
+
+      const msg = en
+        ? `Your ${st.plan.name_en} plan allows scheduling ${formatScheduleLimitLabel(maxD, true)}. Upgrade to ${upgradeTarget} to plan further ahead.`
+        : `חבילת ${st.plan.name_he} מאפשרת לתכנן לו״ז ${formatScheduleLimitLabel(maxD, false)}. שדרג לחבילת ${upgradeTarget} כדי לתכנן רחוק יותר קדימה.`;
+      if (isManagerRoleActive()) {
+        openBillingModal(msg);
+      } else {
+        alert(msg);
+      }
+    }
+    return false;
+  }
+
   function canWrite(actionLabelHe = '', actionLabelEn = '') {
     const st = getStatus();
     if (!st.isReadOnly) return true;
 
     const en = isEn();
-    if (st.isExpired) {
-      lastBlockedReason = en
-        ? `Your ${st.isTrial ? '30-day free trial' : 'subscription'} has ended. Your data is safe in Read-Only mode — choose a plan to continue editing.`
-        : `תקופת ${st.isTrial ? 'הניסיון החינמית (30 יום)' : 'המנוי'} הסתיימה. כל הנתונים שלך שמורים במצב צפייה בלבד — בחר חבילה כדי להמשיך לעבוד.`;
-    } else if (st.isOverQuota) {
+    if (st.isOverQuota) {
       lastBlockedReason = en
         ? `Account exceeds current plan limits (${st.overQuotaReasons.join(' • ')}). Upgrade your plan or reduce usage to resume editing.`
         : `הארגון חורג ממכסת החבילה הנוכחית (${st.overQuotaReasons.join(' • ')}). שדרג חבילה או צמצם פריטים כדי להמשיך בעריכה.`;
@@ -418,27 +470,17 @@ window.BillingEngine = (function () {
   }
 
   function canRoleLogin(targetMode) {
-    // Manager can ALWAYS enter (in Read-Only mode if expired) so they can inspect data & upgrade!
     if (targetMode === 'manager') return { ok: true };
 
     const st = getStatus();
     const en = isEn();
 
-    if (st.isExpired) {
-      return {
-        ok: false,
-        message: en
-          ? 'The company trial/subscription has ended. Please ask your manager to activate a subscription.'
-          : 'תקופת הניסיון או המנוי של החברה הסתיימה — פנה למנהל להפעלת המנוי.'
-      };
-    }
-
     if (targetMode === 'teacher' && !st.plan.features.requester_portal) {
       return {
         ok: false,
         message: en
-          ? 'The Requester Portal requires the Business plan or higher. Ask your manager to upgrade.'
-          : 'פורטל מזמיני עבודה פתוח החל מחבילת "עסקים וצוותים". פנה למנהל לשדרוג.'
+          ? 'The Site Contact Portal is included in Business & Teams or Premium plans. Ask your manager to upgrade.'
+          : 'פורטל אחראי אתרים פתוח החל מחבילת "עסקים וצוותים". פנה למנהל לשדרוג.'
       };
     }
 
@@ -446,8 +488,8 @@ window.BillingEngine = (function () {
       return {
         ok: false,
         message: en
-          ? 'The Starter plan is for 1 owner only. Upgrade to Business to connect field team members.'
-          : 'חבילת הבסיס מיועדת למשתמש אחד (המנהל). שדרג לחבילת "עסקים וצוותים" כדי לחבר אנשי צוות.'
+          ? `The ${st.plan.name_en} plan is for 1 owner only. Upgrade to Business & Teams to connect field technicians.`
+          : `חבילת ${st.plan.name_he} מיועדת למשתמש אחד (בעל העסק). שדרג לחבילת "עסקים וצוותים" כדי לחבר טכנאים וצוות.`
       };
     }
 
@@ -587,21 +629,7 @@ window.BillingEngine = (function () {
   }
 
   function getActiveEnterpriseRootOrg() {
-    const owned = getOwnedOrganizations();
-    const nowMs = getNowMs();
-    const isEntActive = (o) => {
-      if (!o) return false;
-      if (String(o.plan || '').toLowerCase() !== 'enterprise') return false;
-      if (String(o.subscription_status || '').toLowerCase() !== 'active') return false;
-      if (o.current_period_end) {
-        const endMs = new Date(o.current_period_end).getTime();
-        if (isFinite(endMs) && endMs <= nowMs) return false;
-      }
-      return true;
-    };
-    const rootEnt = owned.find((o) => isEntActive(o) && !o.parent_org_id);
-    if (rootEnt) return rootEnt;
-    return owned.find(isEntActive) || null;
+    return null;
   }
 
   function canCreateAnotherOrg() {
@@ -617,30 +645,24 @@ window.BillingEngine = (function () {
       };
     }
     const owned = getOwnedOrganizations();
-    const entRoot = getActiveEnterpriseRootOrg();
-    const maxOrgs = entRoot ? PLANS.enterprise.maxDepartments : 1;
-    if (owned.length >= maxOrgs) {
+    if (owned.length >= 1) {
       return {
         ok: false,
-        reason: entRoot ? 'ENTERPRISE_LIMIT' : 'UPGRADE_REQUIRED',
+        reason: 'SINGLE_WORKSPACE_LIMIT',
         ownedOrgs: owned,
-        maxOrgs,
-        enterpriseRootOrg: entRoot,
-        message: entRoot
-          ? (en
-              ? `Enterprise accounts include up to ${maxOrgs} workspaces / departments (you currently have ${owned.length}).`
-              : `מנוי Enterprise כולל עד ${maxOrgs} עסקים / מחלקות (קיימים כרגע ${owned.length}).`)
-          : (en
-              ? 'Your current plan allows 1 business only. Upgrade to the Enterprise plan to open up to 3 businesses or departments.'
-              : 'המנוי הנוכחי מאפשר פתיחת עסק או חברה אחת בלבד. כדי לפתוח עסקים או מחלקות נוספות (עד 3) יש לשדרג לחבילה הגבוהה ביותר (Enterprise).')
+        maxOrgs: 1,
+        enterpriseRootOrg: null,
+        message: en
+          ? 'Each account manages one workspace. Open your existing workspace below.'
+          : 'לכל חשבון מוגדרת סביבת עבודה אחת. תוכל לפתוח את העסק הקיים שלך למטה.'
       };
     }
     return {
       ok: true,
       reason: '',
       ownedOrgs: owned,
-      maxOrgs,
-      enterpriseRootOrg: entRoot,
+      maxOrgs: 1,
+      enterpriseRootOrg: null,
       message: ''
     };
   }
@@ -1258,9 +1280,7 @@ window.BillingEngine = (function () {
   function renderBillingModalContent() {
     const st = getStatus();
     const en = isEn();
-    const org = getActiveOrgSafe();
 
-    // Reason alert banner inside modal
     const reasonBox = document.getElementById('billingReasonAlert');
     if (reasonBox) {
       if (lastBlockedReason) {
@@ -1271,7 +1291,6 @@ window.BillingEngine = (function () {
       }
     }
 
-    // Current Status Summary Card
     const curPlanEl = document.getElementById('billingCurrentPlanName');
     const curSubEl = document.getElementById('billingCurrentPlanSub');
     const usageGrid = document.getElementById('billingUsageMeters');
@@ -1279,15 +1298,15 @@ window.BillingEngine = (function () {
       curPlanEl.textContent = en ? st.plan.name_en : st.plan.name_he;
     }
     if (curSubEl) {
-      if (st.isExpired) {
+      if (st.isOverQuota) {
         curSubEl.textContent = en
-          ? '🔒 Expired — Read-Only mode active. Choose a plan to unlock editing.'
-          : '🔒 המנוי / הניסיון הסתיים — מצב צפייה בלבד. בחר חבילה לפתיחת העריכה.';
+          ? '⚠️ Over plan limit — upgrade below to resume editing.'
+          : '⚠️ חריגה ממכסת החבילה — שדרג חבילה למטה כדי להמשיך לערוך.';
         curSubEl.className = 'text-xs font-extrabold text-rose-700 mt-0.5';
-      } else if (st.isTrial) {
+      } else if (st.isFree) {
         curSubEl.textContent = en
-          ? `⏳ ${st.daysLeft} days left in your 30-day full Business trial`
-          : `⏳ נותרו ${st.daysLeft} ימים מתוך 30 ימי הניסיון המלאים (חבילת עסקים)`;
+          ? '✨ Active Free Plan (10 sites • 1-day schedule) — upgrade anytime to unlock more sites, team & pro tools'
+          : '✨ חבילה חינמית פעילה (עד 10 אתרים • לו״ז ליום אחד) — שדרג בכל עת לפתיחת עוד אתרים, צוות וכלים מתקדמים';
         curSubEl.className = 'text-xs font-bold text-teal-800 mt-0.5';
       } else {
         const endStr = st.endDateIso ? new Date(st.endDateIso).toLocaleDateString(en ? 'en-US' : 'he-IL') : '';
@@ -1302,7 +1321,7 @@ window.BillingEngine = (function () {
       const meter = (label, cur, max) => {
         const isInf = !isFinite(max);
         const over = !isInf && cur > max;
-        const pct = isInf ? 20 : Math.min(100, Math.round((cur / Math.max(1, max)) * 100));
+        const pct = isInf ? 22 : Math.min(100, Math.round((cur / Math.max(1, max)) * 100));
         return `
           <div class="bg-white border ${over ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'} rounded-xl p-2">
             <div class="flex items-center justify-between text-[11px] font-extrabold">
@@ -1315,14 +1334,27 @@ window.BillingEngine = (function () {
           </div>
         `;
       };
+      const schedMax = st.plan.maxScheduleDays;
+      const schedLbl = formatScheduleLimitLabel(schedMax, en);
+      const schedPct = !isFinite(schedMax) ? 100 : Math.min(100, Math.round((schedMax / 7) * 100));
+      const schedMeter = `
+        <div class="bg-white border border-slate-200 rounded-xl p-2">
+          <div class="flex items-center justify-between text-[11px] font-extrabold gap-1">
+            <span class="text-slate-600">${en ? 'Schedule' : 'טווח לו״ז'}</span>
+            <span class="text-indigo-800 truncate">${escHtml(schedLbl)}</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-1.5">
+            <div class="h-full rounded-full bg-indigo-600" style="width:${Math.max(15, schedPct)}%"></div>
+          </div>
+        </div>
+      `;
       usageGrid.innerHTML =
         meter(en ? 'Sites' : 'אתרים', st.usage.sitesCount, st.plan.maxSites) +
         meter(en ? 'Team' : 'צוות', st.usage.staffCount, st.plan.maxStaff) +
         meter(en ? 'Regions' : 'אזורים', st.usage.regionsCount, st.plan.maxRegions) +
-        meter(isSingleIndustry() ? (en ? 'Branches' : 'מחלקות') : (en ? 'Fields' : 'תחומים'), st.usage.deptsCount, st.plan.maxDepartments);
+        schedMeter;
     }
 
-    // Cycle Toggle UI
     const moBtn = document.getElementById('billingCycleMonthlyBtn');
     const yrBtn = document.getElementById('billingCycleYearlyBtn');
     if (moBtn && yrBtn) {
@@ -1334,7 +1366,6 @@ window.BillingEngine = (function () {
         : 'px-3 py-1.5 rounded-lg text-slate-600 hover:bg-white text-xs font-extrabold transition';
     }
 
-    // 3 Plan Cards
     const cardsEl = document.getElementById('billingPlanCardsGrid');
     if (cardsEl) {
       const tiers = [
@@ -1342,62 +1373,46 @@ window.BillingEngine = (function () {
           plan: PLANS.starter,
           bullets_he: [
             '👤 משתמש אחד (בעל העסק)',
-            '📍 עד 15 אתרים / יעדים • אזור 1',
-            '🛠️ ניהול משימות, תמונות וניווט',
-            '🚫 ללא צוות נוסף, מיתוג או כרטיסי וואטסאפ'
+            '📍 עד 30 אתרים / מבנים • אזור 1',
+            '📅 תכנון לו״ז עד 3 ימים קדימה',
+            '🛠️ ניהול קריאות תחזוקה, תמונות וניווט'
           ],
           bullets_en: [
             '👤 1 Owner User (Solo)',
-            '📍 Up to 15 Sites • 1 Region',
-            '🛠️ Task tracking, photos & GPS nav',
-            '🚫 No crew, branding or WhatsApp cards'
+            '📍 Up to 30 Sites / Buildings • 1 Region',
+            '📅 Schedule up to 3 days ahead',
+            '🛠️ Work orders, photos & GPS nav'
           ]
         },
         {
           plan: PLANS.business,
           highlight: true,
-          bullets_he: isSingleIndustry() ? [
+          bullets_he: [
             '👥 עד 8 טכנאים ואנשי צוות + פורטל אחראי אתרים',
-            '📍 עד 60 אתרים / מבנים • עד 5 אזורים',
-            '🎨 מיתוג אישי (לוגו + צבעים) וכרטיסי סגירה לוואטסאפ',
-            '🚐 סבב יומי, צ׳ק-ליסט העמסה, לו״ז, סורק דוחות ו-CSV'
-          ] : [
-            '👥 עד 8 אנשי צוות + פורטל מזמיני עבודה',
-            '📍 עד 60 אתרים • עד 5 אזורים • תחום 1',
-            '🎨 מיתוג אישי (לוגו + צבעים) וכרטיסי וואטסאפ',
-            '🚐 מסלול יומי, צ׳ק-ליסט העמסה, לו״ז, סורק דוחות ו-CSV'
+            '📍 עד 100 אתרים / מבנים • עד 5 אזורים',
+            '📅 תכנון לו״ז עד שבוע קדימה (7 ימים)',
+            '🎨 מיתוג אישי, כרטיסי וואטסאפ, סבב יומי, מפה, סורק דוחות ו-CSV'
           ],
-          bullets_en: isSingleIndustry() ? [
+          bullets_en: [
             '👥 Up to 8 Field Techs + Site Contact Portal',
-            '📍 Up to 60 Sites / Buildings • 5 Regions',
-            '🎨 Custom Logo/Colors & WhatsApp Completion Cards',
-            '🚐 Daily Route, Load Checklist, Schedule, Scanner & CSV'
-          ] : [
-            '👥 Up to 8 Team Members + Client Portal',
-            '📍 Up to 60 Sites • 5 Regions • 1 Industry',
-            '🎨 Custom Logo/Colors & WhatsApp Cards',
-            '🚐 Daily Route, Load Checklist, Schedule, Scanner & CSV'
+            '📍 Up to 100 Sites / Buildings • 5 Regions',
+            '📅 Schedule up to 7 days ahead (1 week)',
+            '🎨 Custom Branding, WhatsApp Cards, Daily Route, Map, Scanner & CSV'
           ]
         },
         {
           plan: PLANS.enterprise,
-          bullets_he: isSingleIndustry() ? [
+          bullets_he: [
             '♾️ ללא הגבלת אתרים, מבנים, טכנאים ואזורים',
-            '🏢 עד 3 חברות / אגפי אחזקה נפרדים תחת אותו מנוי',
-            '🗺️ מפת שליטה ארצית מלאה ומנהלי אזורים'
-          ] : [
-            '♾️ ללא הגבלת אתרים, עובדים ואזורים',
-            '🏢 עד 3 תחומים / מחלקות תחת אותו מנוי (למשל תחזוקה + ניקיון + שליחויות)',
-            '🗺️ מפת שליטה ארצית מלאה ומנהלי אזורים'
+            '📅 תכנון לו״ז ללא הגבלת ימים קדימה',
+            '🗺️ מפת שליטה ארצית מלאה ומנהלי אזורים',
+            '⚡ כל כלי הפרו, גיבויים ומיתוג מלא ללא תקרה'
           ],
-          bullets_en: isSingleIndustry() ? [
-            '♾️ Unlimited Sites, Field Techs & Regions',
-            '🏢 Up to 3 Maintenance Branches / Companies on 1 Plan',
-            '🗺️ Full Multi-Region Command Map & Area Managers'
-          ] : [
-            '♾️ Unlimited Sites, Crew & Regions',
-            '🏢 Up to 3 Industries / Departments on 1 Subscription',
-            '🗺️ Full Multi-Region Command Map & Area Managers'
+          bullets_en: [
+            '♾️ Unlimited Sites, Buildings, Techs & Regions',
+            '📅 Unlimited schedule horizon (plan weeks & months ahead)',
+            '🗺️ Full Multi-Region Command Map & Area Managers',
+            '⚡ All Pro Tools, Backups & Custom Branding with zero caps'
           ]
         }
       ];
@@ -1410,7 +1425,7 @@ window.BillingEngine = (function () {
               <span>${escHtml(en ? LAUNCH_PROMO.badge_en : LAUNCH_PROMO.badge_he)}</span>
             </div>
             <span class="text-[11px] font-bold bg-black/20 px-2.5 py-1 rounded-xl">
-              ${en ? 'Half-price introductory rates on all plans' : 'חצי מחיר על כל החבילות לרגל ההשקה'}
+              ${en ? 'Half-price introductory rates on all paid plans' : 'חצי מחיר על כל המנויים לרגל ההשקה'}
             </span>
           </div>
         `
@@ -1453,7 +1468,7 @@ window.BillingEngine = (function () {
             <div class="space-y-2">
               <div class="flex items-center justify-between gap-1.5">
                 <span class="text-sm font-extrabold text-slate-900">${escHtml(en ? plan.name_en : plan.name_he)}</span>
-                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full text-white" style="background:${plan.color};">${escHtml((plan.id === 'enterprise' && isSingleIndustry()) ? (en ? 'Unlimited + 3 Branches' : 'ללא הגבלה + 3 מחלקות') : (en ? plan.badge_en : plan.badge_he))}</span>
+                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full text-white" style="background:${plan.color};">${escHtml(en ? plan.badge_en : plan.badge_he)}</span>
               </div>
               <div>
                 ${priceBlockHtml}
@@ -1466,7 +1481,7 @@ window.BillingEngine = (function () {
             <button type="button" onclick="BillingEngine.startPlanCheckout('${plan.id}')" ${isCurrent ? 'disabled' : ''} class="w-full py-2.5 rounded-xl text-xs font-extrabold transition ${isCurrent ? 'bg-emerald-100 text-emerald-800 cursor-default' : (highlight ? 'bg-teal-700 hover:bg-teal-800 text-white shadow-sm' : 'bg-slate-900 hover:bg-slate-800 text-white')}">
               ${isCurrent
                 ? (en ? '✓ Current Plan' : '✓ החבילה הפעילה שלך')
-                : (en ? `Choose ${plan.name_en}` : `בחר חבילת ${plan.name_he}`)}
+                : (en ? `Upgrade to ${plan.name_en}` : `שדרג לחבילת ${plan.name_he}`)}
             </button>
           </div>
         `;
@@ -1475,36 +1490,8 @@ window.BillingEngine = (function () {
       cardsEl.innerHTML = promoBannerHtml + cardsHtml;
     }
 
-    // Enterprise Multi-Department Section
-    const entWrap = document.getElementById('billingEnterpriseDeptsSection');
-    const entList = document.getElementById('billingEnterpriseDeptsList');
-    const entForm = document.getElementById('billingEnterpriseAddDeptForm');
-    if (entWrap && entList) {
-      const isEntActive = st.isPaid && st.planId === 'enterprise';
-      entWrap.classList.toggle('hidden', !isEntActive);
-      if (isEntActive && org) {
-        const rootId = org.parent_org_id || org.id;
-        const allDepts = (window.TenantEngine && window.TenantEngine.getSavedOrgsList)
-          ? window.TenantEngine.getSavedOrgsList().filter((o) => o.id === rootId || o.parent_org_id === rootId)
-          : [org];
-        entList.innerHTML = allDepts.map((d) => {
-          const isCur = d.id === org.id;
-          return `
-            <button type="button" onclick="TenantEngine.switchToSavedOrg('${escHtml(d.id)}')" class="w-full text-right p-2 rounded-xl border ${isCur ? 'bg-purple-50 border-purple-500' : 'bg-white border-slate-200 hover:border-purple-400'} flex items-center justify-between gap-2 text-xs">
-              <span class="font-extrabold text-slate-900 truncate">${escHtml(d.company_name)}</span>
-              <span class="text-[10px] font-bold text-purple-800">${isCur ? (en ? 'Active' : 'מחלקה פעילה') : (en ? 'Switch →' : 'עבור ◀')}</span>
-            </button>
-          `;
-        }).join('');
-        if (entForm) {
-          entForm.classList.toggle('hidden', allDepts.length >= PLANS.enterprise.maxDepartments);
-        }
-        const entTplSel = document.getElementById('entDeptTemplateSelect');
-        if (entTplSel) entTplSel.classList.toggle('hidden', isSingleIndustry());
-        const entCustomBtn = document.getElementById('entDeptCustomIndustryBtn');
-        if (entCustomBtn) entCustomBtn.classList.toggle('hidden', isSingleIndustry());
-      }
-    }
+    // Always keep legacy multi-department section hidden (removed per single-company model)
+    document.getElementById('billingEnterpriseDeptsSection')?.classList.add('hidden');
   }
 
   function dismissCheckoutSuccessBanner() {
@@ -1535,47 +1522,51 @@ window.BillingEngine = (function () {
       return;
     }
 
-    if (st.isExpired) {
-      el.classList.remove('hidden');
-      el.innerHTML = `
-        <div class="bg-rose-700 text-white rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2.5 shadow-md border border-rose-400/50">
-          <div class="text-xs leading-snug">
-            <strong class="block font-extrabold">🔒 ${en ? 'Trial / Subscription Ended — Read-Only Mode' : 'תקופת הניסיון הסתיימה — מצב צפייה בלבד'}</strong>
-            <span class="text-rose-100">${en ? 'All your data is safely stored. Activate a plan to add or edit tasks.' : 'כל הנתונים שלך שמורים בבטחה. הפעל מנוי כדי לפתוח מחדש עריכה וצוות.'}</span>
-          </div>
-          ${mgr ? `<button type="button" onclick="BillingEngine.openBillingModal()" class="shrink-0 bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold px-3.5 py-2 rounded-xl shadow-sm transition">🚀 ${en ? 'Activate Plan' : 'הפעל מנוי'}</button>` : ''}
-        </div>
-      `;
-      return;
-    }
-
     if (st.isOverQuota) {
       el.classList.remove('hidden');
       el.innerHTML = `
         <div class="bg-amber-600 text-white rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2.5 shadow-md">
           <div class="text-xs leading-snug">
-            <strong class="block font-extrabold">⚠️ ${en ? 'Plan Limit Exceeded — Read-Only Mode' : 'חריגה ממכסת החבילה — מצב צפייה בלבד'}</strong>
+            <strong class="block font-extrabold">⚠️ ${en ? 'Plan Limit Reached — Read-Only Mode' : 'הגעת למכסת החבילה — מצב צפייה בלבד'}</strong>
             <span class="text-amber-50">${escHtml(st.overQuotaReasons.join(' • '))}</span>
           </div>
-          ${mgr ? `<button type="button" onclick="BillingEngine.openBillingModal()" class="shrink-0 bg-white text-amber-900 text-xs font-extrabold px-3.5 py-2 rounded-xl shadow-sm transition">⬆️ ${en ? 'Upgrade Plan' : 'שדרג חבילה'}</button>` : ''}
+          ${mgr ? `<button type="button" onclick="BillingEngine.openBillingModal()" class="shrink-0 bg-white text-amber-900 text-xs font-extrabold px-3.5 py-2 rounded-xl shadow-sm transition">👑 ${en ? 'Upgrade Plan' : 'שדרג חבילה'}</button>` : ''}
         </div>
       `;
       return;
     }
 
-    if (st.isTrial && mgr) {
-      const urgent = st.daysLeft <= 5;
+    if (st.isFree && mgr) {
+      const nearLimit = st.usage.sitesCount >= 8;
       el.classList.remove('hidden');
       el.innerHTML = `
-        <div class="${urgent ? 'bg-amber-50 border-amber-300 text-amber-950 shadow-xs' : 'bg-slate-100/90 border-slate-200/90 text-slate-700'} border rounded-2xl px-3.5 py-1.5 flex items-center justify-between gap-2">
-          <div class="text-[11px] sm:text-xs ${urgent ? 'font-extrabold' : 'font-semibold'} flex items-center gap-1.5 min-w-0">
-            <span>${urgent ? '⏰' : '✨'}</span>
+        <div class="bg-gradient-to-l ${nearLimit ? 'from-amber-50 via-orange-50 to-amber-50 border-amber-300' : 'from-teal-50/90 via-white to-amber-50/80 border-teal-200'} border rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+          <div class="text-[11px] sm:text-xs font-bold text-slate-800 flex items-center gap-1.5 min-w-0">
+            <span class="shrink-0">✨</span>
             <span class="truncate">${en
-              ? (urgent ? `Free trial ends in ${st.daysLeft} ${st.daysLeft === 1 ? 'day' : 'days'} — choose a plan to keep editing` : `Free 30-day trial: ${st.daysLeft} days remaining`)
-              : (urgent ? `חודש הניסיון מסתיים בעוד ${st.daysLeft} ימים — בחר חבילה כדי להמשיך ברצף` : `חודש ניסיון חינם מלא: נותרו ${st.daysLeft} ימים`)}</span>
+              ? `<b>Free Plan</b> • ${st.usage.sitesCount}/10 sites • 1-day schedule — unlock team, WhatsApp cards &amp; more`
+              : `<b>גרסה חינמית</b> • ${st.usage.sitesCount}/10 אתרים • לו״ז ליום 1 — רוצה צוות, עוד אתרים וכרטיסי וואטסאפ?`}</span>
           </div>
-          <button type="button" onclick="BillingEngine.openBillingModal()" class="shrink-0 ${urgent ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' : 'bg-white hover:bg-slate-50 text-slate-800 border border-slate-300'} text-[11px] font-extrabold px-2.5 py-1 rounded-xl transition">
-            ${en ? 'Plans' : 'חבילות'}
+          <button type="button" onclick="BillingEngine.openBillingModal()" class="shrink-0 bg-gradient-to-l from-amber-400 to-amber-300 hover:brightness-95 active:scale-95 text-slate-950 text-[11px] font-extrabold px-3 py-1.5 rounded-xl shadow-xs transition">
+            👑 ${en ? 'Upgrade (50% OFF)' : 'שדרג חבילה (50% הנחה)'}
+          </button>
+        </div>
+      `;
+      return;
+    }
+
+    if (st.planId === 'starter' && mgr) {
+      el.classList.remove('hidden');
+      el.innerHTML = `
+        <div class="bg-slate-100/90 border border-slate-200 rounded-2xl px-3.5 py-1.5 flex items-center justify-between gap-2">
+          <div class="text-[11px] sm:text-xs font-semibold text-slate-700 flex items-center gap-1.5 min-w-0">
+            <span>⚡</span>
+            <span class="truncate">${en
+              ? `Basic Plan (${st.usage.sitesCount}/30 sites • 3-day schedule) — upgrade for team, routes &amp; branded cards`
+              : `חבילת בסיס (${st.usage.sitesCount}/30 אתרים • לו״ז 3 ימים) — שדרג לעסקים לצוות, מסלול יומי ומיתוג`}</span>
+          </div>
+          <button type="button" onclick="BillingEngine.openBillingModal()" class="shrink-0 bg-white hover:bg-slate-50 text-teal-900 border border-teal-300 text-[11px] font-extrabold px-2.5 py-1 rounded-xl transition">
+            👑 ${en ? 'Upgrade' : 'שדרוג'}
           </button>
         </div>
       `;
@@ -1610,14 +1601,14 @@ window.BillingEngine = (function () {
     const menuPlanBadge = document.getElementById('menuBillingPlanBadge');
     if (menuPlanBadge) {
       const st = getStatus();
-      if (st.isExpired) {
-        menuPlanBadge.textContent = en ? 'Expired' : 'פג תוקף';
+      if (st.isOverQuota) {
+        menuPlanBadge.textContent = en ? 'Limit' : 'חריגה';
         menuPlanBadge.className = 'shrink-0 bg-rose-600 text-white text-[10px] px-1.5 py-0.5 rounded-full';
-      } else if (st.isTrial) {
-        menuPlanBadge.textContent = en ? `${st.daysLeft}d` : `${st.daysLeft} יום`;
-        menuPlanBadge.className = 'shrink-0 bg-amber-500 text-slate-950 text-[10px] px-1.5 py-0.5 rounded-full';
+      } else if (st.isFree) {
+        menuPlanBadge.textContent = en ? 'Free • Upgrade' : 'חינם • שדרג';
+        menuPlanBadge.className = 'shrink-0 bg-amber-400 text-slate-950 text-[10px] px-1.5 py-0.5 rounded-full';
       } else {
-        menuPlanBadge.textContent = (st.planId === 'enterprise' && isSingleIndustry()) ? (en ? 'Enterprise' : 'ארגון') : (en ? st.plan.badge_en : st.plan.badge_he);
+        menuPlanBadge.textContent = en ? st.plan.badge_en : st.plan.badge_he;
         menuPlanBadge.className = 'shrink-0 bg-emerald-600 text-white text-[10px] px-1.5 py-0.5 rounded-full';
       }
     }
@@ -1625,7 +1616,7 @@ window.BillingEngine = (function () {
 
   function isSoloPlan() {
     const st = getStatus();
-    return st.planId === 'starter';
+    return st.planId === 'free' || st.planId === 'starter';
   }
 
   function hasFeature(featureKey) {
@@ -1647,8 +1638,8 @@ window.BillingEngine = (function () {
 
     const st = getStatus();
     const org = getActiveOrgSafe();
-    const isEnt = st.isPaid && st.planId === 'enterprise' && Boolean(org);
-    wrap.classList.toggle('hidden', !isEnt);
+    const isEnt = false;
+    wrap.classList.toggle('hidden', true);
     if (!isEnt) return;
 
     const en = isEn();
@@ -1672,7 +1663,7 @@ window.BillingEngine = (function () {
   function applyPlanUiAdaptation() {
     syncAppVersionLabels();
     const st = getStatus();
-    const solo = st.planId === 'starter';
+    const solo = (st.planId === 'free' || st.planId === 'starter');
     const en = isEn();
     const allowRoute = hasFeature('daily_route');
     const allowSched = hasFeature('upcoming_schedule');
@@ -1697,9 +1688,9 @@ window.BillingEngine = (function () {
       if (solo) {
         const hint = document.getElementById('gateRoleHint');
         if (hint) {
-          hint.textContent = en
-            ? 'Solo Owner Plan — enter your PIN to access your workspace'
-            : 'מנוי עצמאי (בסיס) — הזן קוד כניסה לניהול המשימות והאתרים שלך';
+          hint.textContent = st.isFree
+            ? (en ? 'Free Plan — enter your PIN to access your workspace' : 'חבילה חינמית — הזן קוד כניסה לניהול הקריאות והאתרים שלך')
+            : (en ? 'Basic Solo Plan — enter your PIN to access your workspace' : 'חבילת בסיס (עצמאי) — הזן קוד כניסה לניהול הקריאות והאתרים שלך');
         }
       }
     }
@@ -1745,15 +1736,42 @@ window.BillingEngine = (function () {
     document.getElementById('bottomRouteBtn')?.classList.toggle('hidden', !allowRoute);
     document.getElementById('bottomSoloNewTaskBtn')?.classList.toggle('hidden', allowRoute);
 
-    // 7. App Menu: cleanly show ONLY tools relevant to the active tier
+    // 7. App Menu: keep solo controls clean, and display subtle PRO badges on upgradeable tools so Free/Basic users clearly see paid value
     document.getElementById('menuSwitchRoleBtn')?.classList.toggle('hidden', solo);
     if (!isTeacher) {
       document.getElementById('menuHomeRegionWrapper')?.classList.toggle('hidden', solo);
-      document.getElementById('menuDailyRouteBtn')?.classList.toggle('hidden', !allowRoute);
+      const routeBtn = document.getElementById('menuDailyRouteBtn');
+      const routeBadge = document.getElementById('menuDailyRouteBadge');
+      if (routeBtn) routeBtn.classList.remove('hidden');
+      if (routeBadge && !allowRoute) {
+        routeBadge.textContent = '👑 PRO';
+        routeBadge.className = 'shrink-0 bg-amber-400 text-slate-950 text-[9px] px-1.5 py-0.5 rounded-full';
+      }
     }
     document.getElementById('menuUpcomingScheduleBtn')?.classList.toggle('hidden', !allowSched);
-    document.getElementById('menuScannerBtn')?.classList.toggle('hidden', !allowScanner);
-    document.getElementById('menuBrandingBtn')?.classList.toggle('hidden', !allowBranding);
+
+    const scanBtn = document.getElementById('menuScannerBtn');
+    const scanBadge = document.getElementById('menuScannerProBadge');
+    if (scanBtn) scanBtn.classList.remove('hidden');
+    if (scanBadge) {
+      scanBadge.textContent = allowScanner ? (en ? '▶' : '◀') : '👑 PRO';
+      scanBadge.className = allowScanner
+        ? 'shrink-0 text-sky-500 text-[10px]'
+        : 'shrink-0 bg-amber-400 text-slate-950 text-[9px] px-1.5 py-0.5 rounded-full';
+    }
+
+    const brandBtn = document.getElementById('menuBrandingBtn');
+    const brandBadge = document.getElementById('menuBrandingInviteBadge');
+    if (brandBtn) brandBtn.classList.remove('hidden');
+    if (brandBadge) {
+      if (!allowBranding) {
+        brandBadge.textContent = '👑 PRO';
+        brandBadge.className = 'shrink-0 bg-amber-400 text-slate-950 text-[9px] px-1.5 py-0.5 rounded-full';
+      } else {
+        brandBadge.textContent = (window.TenantEngine && window.TenantEngine.getInviteCode && window.TenantEngine.getInviteCode()) || 'MO';
+        brandBadge.className = 'shrink-0 bg-teal-700 text-white text-[9px] px-1.5 py-0.5 rounded-full';
+      }
+    }
 
     const sitesLblForDir = (window.TenantEngine && window.TenantEngine.label) ? window.TenantEngine.label('sites', en ? 'Sites' : 'יעדים') : (en ? 'Sites' : 'יעדים');
     const menuDirText = solo
@@ -1912,6 +1930,10 @@ window.BillingEngine = (function () {
     switchGateAuthTab,
     submitGateAuthForm,
     signInWithGoogle,
-    dismissCheckoutSuccessBanner
+    dismissCheckoutSuccessBanner,
+    getScheduleDaysLimit,
+    getMaxScheduleIsoDate,
+    canScheduleDate,
+    formatScheduleLimitLabel
   };
 })();

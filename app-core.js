@@ -9340,7 +9340,16 @@ function saveDailyRouteState() {
 function updateDailyRouteBadges() {
   const count = (dailyRoute && Array.isArray(dailyRoute.gardenIds)) ? dailyRoute.gardenIds.length : 0;
   const menuBadge = document.getElementById('menuDailyRouteBadge');
-  if (menuBadge) menuBadge.textContent = String(count);
+  if (menuBadge) {
+    const routeAllowed = !(window.BillingEngine && window.BillingEngine.hasFeature && !window.BillingEngine.hasFeature('daily_route'));
+    if (routeAllowed) {
+      menuBadge.textContent = String(count);
+      menuBadge.className = 'shrink-0 bg-teal-700 text-white text-[10px] px-1.5 py-0.5 rounded-full';
+    } else {
+      menuBadge.textContent = '👑 PRO';
+      menuBadge.className = 'shrink-0 bg-amber-400 text-slate-950 text-[9px] px-1.5 py-0.5 rounded-full';
+    }
+  }
   const bottomBadge = document.getElementById('bottomRouteBadge');
   if (bottomBadge) {
     bottomBadge.textContent = String(count);
@@ -10935,9 +10944,61 @@ function populateUsListRegionFilter() {
   sel.value = (prev === 'ALL' || regions.includes(prev)) ? prev : 'ALL';
 }
 
-function setUsQuickDateOffset(daysOffset) {
+function syncUsPlanDateLimitsUi() {
+  const maxDays = (window.BillingEngine && window.BillingEngine.getScheduleDaysLimit)
+    ? window.BillingEngine.getScheduleDaysLimit()
+    : Infinity;
+  const maxIso = (window.BillingEngine && window.BillingEngine.getMaxScheduleIsoDate)
+    ? window.BillingEngine.getMaxScheduleIsoDate()
+    : '';
   const inp = document.getElementById('usDateInput');
-  if (inp) inp.value = getIsoDateWithOffset(daysOffset);
+  if (inp) {
+    if (maxIso) inp.max = maxIso;
+    else inp.removeAttribute('max');
+    if (maxIso && inp.value && inp.value > maxIso) {
+      inp.value = getIsoDateWithOffset(0);
+    }
+  }
+
+  document.querySelectorAll('.us-qdate-btn').forEach(btn => {
+    const m = (btn.getAttribute('onclick') || '').match(/setUsQuickDateOffset\((\d+)\)/);
+    if (!m) return;
+    const offset = parseInt(m[1], 10);
+    const locked = isFinite(maxDays) && offset >= maxDays;
+    if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent.trim();
+    btn.textContent = locked ? `🔒 ${btn.dataset.origLabel}` : btn.dataset.origLabel;
+    btn.className = locked
+      ? 'us-qdate-btn bg-slate-100 hover:bg-amber-50 border border-slate-300 text-slate-500 text-[11px] font-bold px-2.5 py-1 rounded-lg transition'
+      : 'us-qdate-btn bg-white hover:bg-indigo-100 border border-indigo-200 text-indigo-950 text-[11px] font-extrabold px-2.5 py-1 rounded-lg transition';
+  });
+
+  const bar = document.getElementById('usSchedulePlanLimitBar');
+  if (bar) {
+    const en = isEnUi();
+    if (!isFinite(maxDays)) {
+      bar.classList.add('hidden');
+    } else {
+      const limitText = (window.BillingEngine && window.BillingEngine.formatScheduleLimitLabel)
+        ? window.BillingEngine.formatScheduleLimitLabel(maxDays, en)
+        : (en ? `${maxDays} day(s)` : `${maxDays} ימים`);
+      bar.classList.remove('hidden');
+      bar.innerHTML = `
+        <div class="bg-amber-50/90 border border-amber-300 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <span class="font-bold text-amber-950">📅 ${en ? `Plan schedule window: <b>${escapeHtml(limitText)}</b>` : `טווח תכנון לו״ז בחבילה שלך: <b>${escapeHtml(limitText)}</b>`}</span>
+          ${isManagerMode() ? `<button type="button" onclick="BillingEngine.openBillingModal()" class="shrink-0 bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-2.5 py-1 rounded-lg transition">👑 ${en ? 'Expand Window' : 'הרחב טווח ימים'}</button>` : ''}
+        </div>
+      `;
+    }
+  }
+}
+
+function setUsQuickDateOffset(daysOffset) {
+  const targetIso = getIsoDateWithOffset(daysOffset);
+  if (window.BillingEngine && window.BillingEngine.canScheduleDate && !window.BillingEngine.canScheduleDate(targetIso, true)) {
+    return;
+  }
+  const inp = document.getElementById('usDateInput');
+  if (inp) inp.value = targetIso;
 }
 
 function initUpcomingScheduleFormDefaults() {
@@ -10976,6 +11037,7 @@ function initUpcomingScheduleFormDefaults() {
   populateUsFormAssignees();
   renderUsFormTicketsPicker();
   syncUsAutoTicketBoxUi();
+  syncUsPlanDateLimitsUi();
 }
 
 function resetUpcomingScheduleForm() {
@@ -11307,6 +11369,9 @@ async function submitUpcomingScheduleItem(e) {
 
   if (!dateVal || !regionVal) {
     alert('נא לבחור תאריך ואזור.');
+    return;
+  }
+  if (window.BillingEngine && window.BillingEngine.canScheduleDate && !window.BillingEngine.canScheduleDate(dateVal, true)) {
     return;
   }
 

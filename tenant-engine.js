@@ -1563,9 +1563,9 @@ window.TenantEngine = (function () {
       lang: o.lang || 'he',
       owner_user_id: o.owner_user_id || null,
       owner_email: o.owner_email || '',
-      plan: o.plan || 'trial',
+      plan: o.plan || 'free',
       billing_cycle: o.billing_cycle || 'monthly',
-      subscription_status: o.subscription_status || 'trialing',
+      subscription_status: o.subscription_status || 'active',
       trial_ends_at: o.trial_ends_at || null,
       current_period_end: o.current_period_end || null,
       billing_provider: o.billing_provider || '',
@@ -2120,9 +2120,9 @@ window.TenantEngine = (function () {
           custom_categories: data.custom_categories || [],
           owner_user_id: data.owner_user_id || activeOrg.owner_user_id || null,
           owner_email: data.owner_email || activeOrg.owner_email || '',
-          plan: data.plan || activeOrg.plan || 'trial',
+          plan: data.plan || activeOrg.plan || 'free',
           billing_cycle: data.billing_cycle || activeOrg.billing_cycle || 'monthly',
-          subscription_status: data.subscription_status || activeOrg.subscription_status || 'trialing',
+          subscription_status: data.subscription_status || activeOrg.subscription_status || 'active',
           trial_ends_at: data.trial_ends_at || activeOrg.trial_ends_at || null,
           current_period_end: data.current_period_end || activeOrg.current_period_end || null,
           billing_provider: data.billing_provider || activeOrg.billing_provider || '',
@@ -2978,9 +2978,9 @@ window.TenantEngine = (function () {
       custom_categories: [],
       owner_user_id: authUser.id,
       owner_email: authUser.email || '',
-      plan: entRoot ? 'enterprise' : 'trial',
-      billing_cycle: entRoot ? (entRoot.billing_cycle || 'monthly') : 'monthly',
-      subscription_status: entRoot ? 'active' : 'trialing',
+      plan: 'free',
+      billing_cycle: 'monthly',
+      subscription_status: 'active',
       trial_ends_at: entRoot ? (entRoot.trial_ends_at || trialEndIso) : trialEndIso,
       current_period_end: entRoot ? (entRoot.current_period_end || null) : null,
       parent_org_id: entRoot ? (entRoot.parent_org_id || entRoot.id) : '',
@@ -3106,6 +3106,9 @@ window.TenantEngine = (function () {
   function openBrandingModal() {
     if (!activeOrg) {
       openSetupScreen('create');
+      return;
+    }
+    if (window.BillingEngine && !window.BillingEngine.canUseFeature('branding', true)) {
       return;
     }
     editDraftTemplate = LOCKED_INDUSTRY || activeOrg.template_id || 'maintenance';
