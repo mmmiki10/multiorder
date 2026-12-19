@@ -191,11 +191,11 @@ const STORAGE_KEY_DELETED_TICKETS_TRASH = 'mo_deleted_tickets_trash_v1';
 const STORAGE_KEY_UPCOMING_SCHEDULE = 'mo_upcoming_schedule_v1';
 const STORAGE_KEY_MY_TECH_NAME = 'mo_my_tech_name_v1';
 const SESSION_SCHEDULE_EDIT_KEY = 'mo_schedule_edit_v1';
-function getActiveScheduleEditPin() { return currentManagerPin || DEFAULT_MANAGER_PIN; }
 
 const STORAGE_KEY_MANAGER_PIN = 'mo_manager_pin_v1';
 const STORAGE_KEY_TEACHER_PIN = 'mo_teacher_pin_v1';
 const STORAGE_KEY_TECH_PIN = 'mo_tech_pin_v1';
+const STORAGE_KEY_SCHEDULE_PIN = 'mo_schedule_pin_v1';
 const SESSION_EDIT_MODE_KEY = 'mo_edit_mode_v1';
 const SESSION_AUTH_KEY = 'mo_authenticated_v1';
 const STORAGE_KEY_PERSISTENT_AUTH = 'mo_persistent_auth_v1';
@@ -206,10 +206,14 @@ const SESSION_DAILY_ROUTE_TAB_KEY = 'mo_daily_route_tab_v1';
 const DEFAULT_MANAGER_PIN = '1234';
 const DEFAULT_TEACHER_PIN = '1234';
 const DEFAULT_TECH_PIN = '1234';
+const DEFAULT_SCHEDULE_PIN = '1234';
 
 let currentManagerPin = DEFAULT_MANAGER_PIN;
 let currentTeacherPin = DEFAULT_TEACHER_PIN;
 let currentTechPin = DEFAULT_TECH_PIN;
+let currentSchedulePin = DEFAULT_SCHEDULE_PIN;
+
+function getActiveScheduleEditPin() { return currentSchedulePin || DEFAULT_SCHEDULE_PIN; }
 let isAuthenticatedSession = false;
 let selectedGateRole = 'tech';
 // 'view' | 'teacher' | 'manager'
@@ -2213,6 +2217,12 @@ function readPersistentAuth() {
 function validatePersistentAuthAgainstActivePins() {
   pruneInvalidUnlockedRoles();
   if (!isAuthenticatedSession) return;
+  if (!isManagerMode() && scheduleEditUnlocked) {
+    const savedSched = orgSessionGet(SESSION_SCHEDULE_EDIT_KEY);
+    if (savedSched && savedSched !== '1' && savedSched !== getActiveScheduleEditPin()) {
+      lockScheduleEditMode();
+    }
+  }
   const saved = readPersistentAuth();
   if (!saved || saved.mode !== editMode) return;
   const expectedPin = getExpectedPinForEditMode(editMode);
@@ -2275,6 +2285,10 @@ function initEditModeState() {
     if (savedTechPin && String(savedTechPin).trim().length >= 4) {
       currentTechPin = String(savedTechPin).trim();
     }
+    const savedSchedPin = orgStorageGet(STORAGE_KEY_SCHEDULE_PIN);
+    if (savedSchedPin && String(savedSchedPin).trim().length >= 4) {
+      currentSchedulePin = String(savedSchedPin).trim();
+    }
 
     pruneInvalidUnlockedRoles();
 
@@ -2285,7 +2299,8 @@ function initEditModeState() {
     if (savedAuth && (savedMode === 'manager' || savedMode === 'teacher' || savedMode === 'view')) {
       isAuthenticatedSession = true;
       editMode = savedMode;
-      scheduleEditUnlocked = orgSessionGet(SESSION_SCHEDULE_EDIT_KEY) === '1';
+      const savedSchedSess = orgSessionGet(SESSION_SCHEDULE_EDIT_KEY);
+      scheduleEditUnlocked = Boolean(savedSchedSess && (savedSchedSess === '1' || savedSchedSess === getActiveScheduleEditPin()));
       if (persisted && persisted.mode === editMode && persisted.pin === getExpectedPinForEditMode(editMode)) {
         rememberUnlockedRole(editMode, persisted.pin);
       } else if (!isRoleDirectlyRemembered(editMode)) {
@@ -2813,35 +2828,46 @@ function selectChangePinTarget(target) {
   const techBtn = document.getElementById('cpTarget-tech');
   const tchBtn = document.getElementById('cpTarget-teacher');
   const mgrBtn = document.getElementById('cpTarget-manager');
+  const schedBtn = document.getElementById('cpTarget-schedule');
   const roleLabel = document.getElementById('cpCurrentRoleLabel');
   const curDisplay = document.getElementById('cpCurrentPinDisplay');
   const msg = document.getElementById('cpFeedbackMsg');
   if (msg) msg.classList.add('hidden');
 
+  const inactiveCls = 'py-2 px-1.5 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1 text-slate-600 hover:bg-white/70';
+
   if (techBtn) {
     techBtn.className = (target === 'tech')
       ? 'py-2 px-1.5 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1 bg-teal-700 text-white shadow-sm'
-      : 'py-2 px-1.5 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1 text-slate-600 hover:bg-white/70';
+      : inactiveCls;
   }
   if (tchBtn) {
     tchBtn.className = (target === 'teacher')
       ? 'py-2 px-1.5 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1 bg-sky-700 text-white shadow-sm'
-      : 'py-2 px-1.5 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1 text-slate-600 hover:bg-white/70';
+      : inactiveCls;
   }
   if (mgrBtn) {
     mgrBtn.className = (target === 'manager')
       ? 'py-2 px-1.5 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1 bg-amber-500 text-slate-950 shadow-sm'
-      : 'py-2 px-1.5 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1 text-slate-600 hover:bg-white/70';
+      : inactiveCls;
+  }
+  if (schedBtn) {
+    schedBtn.className = (target === 'schedule')
+      ? 'py-2 px-1.5 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1 bg-indigo-700 text-white shadow-sm'
+      : inactiveCls;
   }
 
   if (target === 'tech') {
-    roleLabel.textContent = `קוד ${moLbl('worker', 'איש צוות')} פעיל כרגע:`;
+    roleLabel.textContent = isEnUi() ? `Current ${moLbl('worker', 'Crew')} PIN:` : `קוד ${moLbl('worker', 'איש צוות')} פעיל כרגע:`;
     curDisplay.textContent = currentTechPin;
   } else if (target === 'teacher') {
-    roleLabel.textContent = `קוד ${moLbl('requester', 'מזמין עבודה')} פעיל כרגע:`;
+    roleLabel.textContent = isEnUi() ? `Current ${moLbl('requester', 'Requester')} PIN:` : `קוד ${moLbl('requester', 'מזמין עבודה')} פעיל כרגע:`;
     curDisplay.textContent = currentTeacherPin;
+  } else if (target === 'schedule') {
+    roleLabel.textContent = isEnUi() ? 'Current Schedule Editor PIN:' : 'קוד עריכת לו״ז פעיל כרגע:';
+    curDisplay.textContent = currentSchedulePin;
   } else {
-    roleLabel.textContent = `קוד ${moLbl('manager', 'מנהל')} פעיל כרגע:`;
+    roleLabel.textContent = isEnUi() ? `Current ${moLbl('manager', 'Manager')} PIN:` : `קוד ${moLbl('manager', 'מנהל')} פעיל כרגע:`;
     curDisplay.textContent = currentManagerPin;
   }
 }
@@ -2910,6 +2936,15 @@ async function submitChangePin(e) {
       payload: [{ key: 'teacher_pin_code', value: currentTeacherPin, updated_at: nowIso }]
     });
     msg.textContent = `✅ קוד ${moLbl('requester', 'מזמין עבודה')} עודכן וסונכרן בהצלחה!`;
+  } else if (changePinTarget === 'schedule') {
+    currentSchedulePin = next;
+    try { orgStorageSet(STORAGE_KEY_SCHEDULE_PIN, currentSchedulePin); } catch (err) {}
+    enqueueOfflineOp({
+      type: 'upsert_directory',
+      key: 'schedule_pin_code',
+      payload: [{ key: 'schedule_pin_code', value: currentSchedulePin, updated_at: nowIso }]
+    });
+    msg.textContent = isEnUi() ? '✅ Schedule Editor PIN updated & synced!' : '✅ קוד עריכת לו״ז עודכן וסונכרן בהצלחה!';
   } else {
     currentManagerPin = next;
     try { orgStorageSet(STORAGE_KEY_MANAGER_PIN, currentManagerPin); } catch (err) {}
@@ -4247,6 +4282,7 @@ function saveLocalCache() {
   safeSet(STORAGE_KEY_MANAGER_PIN, currentManagerPin);
   safeSet(STORAGE_KEY_TEACHER_PIN, currentTeacherPin);
   safeSet(STORAGE_KEY_TECH_PIN, currentTechPin);
+  safeSet(STORAGE_KEY_SCHEDULE_PIN, currentSchedulePin);
   try {
     orgStorageSet(STORAGE_KEY_TICKETS, JSON.stringify(tickets));
   } catch (e) {
@@ -4639,7 +4675,7 @@ function computeLightStateFingerprint() {
   const shSig = shoppingItems.map(s => `${s.id}|${s.name}|${s.qty}|${s.category}|${s.gardenId || ''}|${s.ticketId || ''}|${s.status}`).join('~');
   const trSig = deletedTicketsTrash.map(x => `${x.id}|${x.deleted_at || ''}`).join('~');
   const usSig = upcomingSchedule.map(x => `${x.id}|${x.date}|${x.region}|${x.gardenId}|${x.assignedTo}|${(x.ticketIds || []).join(',')}|${x.autoCreatedTicketId || ''}|${x.done ? 1 : 0}|${x.timeSlot || ''}|${x.notes || ''}`).join('~');
-  const pSig = `${currentManagerPin}|${currentTeacherPin}|${currentTechPin}|${archiveClosedCount}`;
+  const pSig = `${currentManagerPin}|${currentTeacherPin}|${currentTechPin}|${currentSchedulePin}|${archiveClosedCount}`;
   return `${tickets.length}#${tSig}##${gardensList.length}#${gSig}##${rSig}##${mSig}##${sSig}##${tmSig}##${mdSig}##${shSig}##${trSig}##${usSig}##${pSig}`;
 }
 
@@ -4808,6 +4844,7 @@ async function syncFromCloud(seedIfEmpty = false) {
     const mgrPinRow = rows.find(r => r.key === 'manager_pin_code');
     const tchPinRow = rows.find(r => r.key === 'teacher_pin_code');
     const techPinRow = rows.find(r => r.key === 'tech_pin_code');
+    const schedPinRow = rows.find(r => r.key === 'schedule_pin_code');
 
     const upserts = [];
 
@@ -4924,6 +4961,12 @@ async function syncFromCloud(seedIfEmpty = false) {
       currentTechPin = String(techPinRow.value).trim();
     } else if (seedIfEmpty) {
       upserts.push({ key: 'tech_pin_code', value: currentTechPin, updated_at: new Date().toISOString() });
+    }
+
+    if (schedPinRow && schedPinRow.value !== null && schedPinRow.value !== undefined && String(schedPinRow.value).trim().length >= 4) {
+      currentSchedulePin = String(schedPinRow.value).trim();
+    } else if (seedIfEmpty) {
+      upserts.push({ key: 'schedule_pin_code', value: currentSchedulePin, updated_at: new Date().toISOString() });
     }
 
     validatePersistentAuthAgainstActivePins();
@@ -10722,7 +10765,7 @@ function closeSchedulePinModal() {
 
 function completeSchedulePinUnlock() {
   scheduleEditUnlocked = true;
-  try { orgSessionSet(SESSION_SCHEDULE_EDIT_KEY, '1'); } catch (e) {}
+  try { orgSessionSet(SESSION_SCHEDULE_EDIT_KEY, getActiveScheduleEditPin()); } catch (e) {}
   const fn = pendingSchedulePinAction;
   pendingSchedulePinAction = null;
   document.getElementById('schedulePinModal')?.classList.add('hidden');
