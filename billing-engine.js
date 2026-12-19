@@ -157,6 +157,7 @@ window.BillingEngine = (function () {
   let gateAuthModeUi = 'signin'; // 'signin' | 'signup'
   let lastBlockedReason = '';
   let dgServiceCache = null;
+  let checkoutSuccessBannerMsg = '';
 
   function isEn() {
     return Boolean(window.I18n && window.I18n.isEn && window.I18n.isEn());
@@ -1097,14 +1098,25 @@ window.BillingEngine = (function () {
       }
     }
 
-    // 2. Web / Desktop Checkout URL (Lemon Squeezy / Paddle / PayPlus / Morning)
+    // 2. Web / Desktop Checkout URL (Lemon Squeezy / Paddle / Merchant of Record)
     const baseCheckoutUrl = (cfg.WEB_CHECKOUT_URLS && cfg.WEB_CHECKOUT_URLS[key]) || '';
     if (baseCheckoutUrl && /^https?:\/\//i.test(baseCheckoutUrl)) {
       const sep = baseCheckoutUrl.includes('?') ? '&' : '?';
       const params = new URLSearchParams();
-      if (org && org.id) params.set('checkout[custom][org_id]', org.id);
-      if (org && org.id) params.set('org_id', org.id);
-      if (currentAuthUser && currentAuthUser.email) params.set('checkout[email]', currentAuthUser.email);
+      const baseAppUrl = (window.location.origin + window.location.pathname).replace(/\/index\.html$/i, '/');
+      if (org && org.id) {
+        params.set('checkout[custom][org_id]', org.id);
+        params.set('org_id', org.id);
+      }
+      params.set('checkout[custom][plan]', planId);
+      params.set('checkout[custom][cycle]', billingCycleUi);
+      params.set('plan', planId);
+      params.set('cycle', billingCycleUi);
+      params.set('return_url', `${baseAppUrl}?checkout=success&plan=${encodeURIComponent(planId)}`);
+      if (currentAuthUser && currentAuthUser.email) {
+        params.set('checkout[email]', currentAuthUser.email);
+        params.set('email', currentAuthUser.email);
+      }
       window.open(`${baseCheckoutUrl}${sep}${params.toString()}`, '_blank', 'noopener,noreferrer');
       return;
     }
@@ -1469,6 +1481,11 @@ window.BillingEngine = (function () {
     }
   }
 
+  function dismissCheckoutSuccessBanner() {
+    checkoutSuccessBannerMsg = '';
+    renderTopBanner();
+  }
+
   function renderTopBanner() {
     const el = document.getElementById('billingStatusBanner');
     if (!el) return;
@@ -1480,6 +1497,17 @@ window.BillingEngine = (function () {
     const st = getStatus();
     const en = isEn();
     const mgr = isManagerRoleActive();
+
+    if (checkoutSuccessBannerMsg) {
+      el.classList.remove('hidden');
+      el.innerHTML = `
+        <div class="bg-emerald-700 text-white rounded-2xl p-3 flex items-center justify-between gap-2.5 shadow-md border border-emerald-400/50">
+          <div class="text-xs font-extrabold leading-snug">🎉 ${escHtml(checkoutSuccessBannerMsg)}</div>
+          <button type="button" onclick="BillingEngine.dismissCheckoutSuccessBanner()" class="shrink-0 bg-white/20 hover:bg-white/30 text-white text-xs font-extrabold px-2.5 py-1 rounded-xl transition">✕</button>
+        </div>
+      `;
+      return;
+    }
 
     if (st.isExpired) {
       el.classList.remove('hidden');
@@ -1759,6 +1787,45 @@ window.BillingEngine = (function () {
     applyPlanUiAdaptation();
   }
 
+  async function checkPostCheckoutReturn() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const statusParam = (params.get('checkout') || params.get('payment') || '').toLowerCase();
+      if (statusParam !== 'success') return;
+
+      const en = isEn();
+      try {
+        const cleanUrl = (window.location.origin + window.location.pathname).replace(/\/index\.html$/i, '/');
+        window.history.replaceState({}, document.title, cleanUrl);
+      } catch (e) {}
+
+      checkoutSuccessBannerMsg = en
+        ? 'Thank you for subscribing! Syncing your updated plan...'
+        : 'תודה על הרכישה! מסנכרן את המנוי המעודכן מהענן...';
+      renderTopBanner();
+
+      const refreshPlanFromCloud = async () => {
+        if (window.TenantEngine && window.TenantEngine.pullActiveOrgFromCloud && sbClient) {
+          await window.TenantEngine.pullActiveOrgFromCloud(sbClient);
+        }
+        await loadChildDepartments();
+        const st = getStatus();
+        if (st.isPaid) {
+          checkoutSuccessBannerMsg = en
+            ? `Subscription active! Welcome to ${st.plan.name_en}.`
+            : `המנוי פעיל! ברוך הבא לחבילת ${st.plan.name_he}.`;
+        }
+        refreshUi();
+      };
+
+      await refreshPlanFromCloud();
+      if (!getStatus().isPaid) {
+        setTimeout(refreshPlanFromCloud, 3000);
+        setTimeout(refreshPlanFromCloud, 7500);
+      }
+    } catch (e) {}
+  }
+
   async function init(client) {
     sbClient = client || (typeof sb !== 'undefined' ? sb : null);
     if (sbClient) {
@@ -1775,6 +1842,7 @@ window.BillingEngine = (function () {
       }
     }
     refreshUi();
+    await checkPostCheckoutReturn();
   }
 
   return {
@@ -1817,6 +1885,7 @@ window.BillingEngine = (function () {
     hideAccountAuthGate,
     switchGateAuthTab,
     submitGateAuthForm,
-    signInWithGoogle
+    signInWithGoogle,
+    dismissCheckoutSuccessBanner
   };
 })();

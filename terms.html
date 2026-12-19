@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Terms of Service • תנאי שימוש – MultiOrder</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --brand: #0f766e;
+      --brand-dark: #115e59;
+      --brand-darker: #134e4a;
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Heebo', 'Inter', system-ui, -apple-system, sans-serif;
+      line-height: 1.7;
+    }
+    html[dir="ltr"] body {
+      font-family: 'Inter', 'Heebo', system-ui, -apple-system, sans-serif;
+    }
+    a { color: var(--brand); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      background: linear-gradient(270deg, #115e59 0%, #0f766e 55%, #047857 100%);
+      color: #fff;
+      box-shadow: 0 2px 12px rgba(15, 23, 42, 0.12);
+    }
+    .topbar-inner {
+      max-width: 980px; margin: 0 auto; padding: 12px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .brand-link {
+      display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-weight: 800; font-size: 17px;
+    }
+    .brand-link:hover { text-decoration: none; opacity: 0.95; }
+    .brand-logo {
+      width: 36px; height: 36px; border-radius: 10px; background: #fff; padding: 3px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .brand-logo img { width: 100%; height: 100%; object-fit: contain; }
+    .nav-links { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .nav-btn {
+      color: rgba(255,255,255,0.92); font-size: 13px; font-weight: 700;
+      padding: 6px 11px; border-radius: 10px; transition: background 0.15s;
+    }
+    .nav-btn:hover { background: rgba(255,255,255,0.16); text-decoration: none; }
+    .nav-btn.active { background: rgba(255,255,255,0.22); color: #fff; }
+    .nav-cta {
+      background: #fff; color: var(--brand-darker); font-size: 13px; font-weight: 800;
+      padding: 7px 14px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    }
+    .nav-cta:hover { background: #f0fdfa; text-decoration: none; }
+    .lang-btn {
+      background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.28);
+      font-size: 12px; font-weight: 800; padding: 6px 10px; border-radius: 10px; cursor: pointer;
+    }
+    .lang-btn:hover { background: rgba(255,255,255,0.25); }
+    .container { max-width: 860px; margin: 28px auto 48px; padding: 0 16px; }
+    .doc-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+      padding: 28px 26px; box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+    }
+    .badge {
+      display: inline-block; background: #f0fdfa; color: var(--brand-dark);
+      border: 1px solid #99f6e4; font-size: 12px; font-weight: 800;
+      padding: 3px 10px; border-radius: 999px; margin-bottom: 8px;
+    }
+    h1 { margin: 4px 0 6px; font-size: 26px; font-weight: 800; color: var(--text); line-height: 1.25; }
+    .updated { font-size: 13px; color: var(--muted); font-weight: 600; margin: 0 0 20px; }
+    h2 {
+      margin: 24px 0 8px; font-size: 17px; font-weight: 800; color: var(--brand-darker);
+      padding-top: 14px; border-top: 1px solid #f1f5f9;
+    }
+    h2:first-of-type { border-top: none; padding-top: 0; }
+    p { margin: 0 0 10px; font-size: 14.5px; color: #334155; }
+    ul { margin: 6px 0 12px; padding-inline-start: 22px; color: #334155; font-size: 14.5px; }
+    li { margin-bottom: 6px; }
+    .callout {
+      background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 14px;
+      padding: 14px 16px; margin: 14px 0; font-size: 14px; color: #134e4a; font-weight: 600;
+    }
+    .callout-amber {
+      background: #fffbeb; border: 1px solid #fde68a; border-radius: 14px;
+      padding: 14px 16px; margin: 14px 0; font-size: 14px; color: #78350f; font-weight: 600;
+    }
+    .footer {
+      max-width: 980px; margin: 0 auto 36px; padding: 18px 16px 0;
+      border-top: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      font-size: 12.5px; color: var(--muted); font-weight: 600;
+    }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 14px; }
+    .lang-block.hidden-lang { display: none; }
+    @media (max-width: 640px) {
+      .doc-card { padding: 20px 16px; border-radius: 16px; }
+      h1 { font-size: 22px; }
+    }
+  </style>
+
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand-link" href="./pricing.html">
+        <span class="brand-logo"><img src="./icon.svg" alt="MultiOrder" /></span>
+        <span>MultiOrder</span>
+      </a>
+      <nav class="nav-links">
+        <a class="nav-btn" href="./pricing.html" data-i18n-he="תמחור ופרטים" data-i18n-en="Pricing">תמחור ופרטים</a>
+        <a class="nav-btn active" href="./terms.html" data-i18n-he="תנאי שימוש" data-i18n-en="Terms">תנאי שימוש</a>
+        <a class="nav-btn" href="./privacy.html" data-i18n-he="פרטיות" data-i18n-en="Privacy">פרטיות</a>
+        <a class="nav-btn" href="./refund.html" data-i18n-he="החזרים" data-i18n-en="Refunds">החזרים</a>
+        <button type="button" id="pageLangToggleBtn" class="lang-btn" onclick="togglePageLang()">🇺🇸 English</button>
+        <a class="nav-cta" href="./index.html" data-i18n-he="כניסה לאפליקציה" data-i18n-en="Open App">כניסה לאפליקציה</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- HEBREW -->
+    <article class="doc-card lang-block" data-lang-block="he">
+      <span class="badge">מסמך משפטי</span>
+      <h1>תנאי שימוש – MultiOrder</h1>
+      <p class="updated">עודכן לאחרונה: דצמבר 2026</p>
+
+      <p>ברוכים הבאים ל-<strong>MultiOrder</strong> (זמינה בכתובת <a href="https://mmmiki10.github.io/multiorder/">mmmiki10.github.io/multiorder</a> וכאפליקציית Web / Android). שימוש באפליקציה, יצירת חשבון או הקמת סביבת עבודה מהווים הסכמה מלאה לתנאי שימוש אלה.</p>
+
+      <h2>1. תיאור השירות</h2>
+      <p>MultiOrder היא מערכת ענן (SaaS) רב-תחומית לניהול צוותי שטח, משימות, אתרים/יעדים, מסלול יומי, רשימות ציוד וקניות, כרטיסי סגירה ממותגים לוואטסאפ, סריקת רשימות ודוחות, לו״ז קרוב וגיבוי נתונים. השירות מיועד לשימוש עסקי ומקצועי.</p>
+
+      <h2>2. חשבון משתמש, סביבת עבודה ואבטחה</h2>
+      <ul>
+        <li>הגישה למערכת דורשת הרשמה והתחברות באמצעות כתובת אימייל וסיסמה או חשבון Google.</li>
+        <li>בעל סביבת העבודה (המנהל) אחראי לשמירת סודיות פרטי ההתחברות, קודי הגישה (PIN) וקוד ההזמנה של הצוות, וכן לכל פעילות המתבצעת תחת סביבת העבודה שלו.</li>
+        <li>בעל העסק רשאי לשנות קודי PIN ולנהל את הגישה של אנשי הצוות מתוך המערכת בכל עת.</li>
+      </ul>
+
+      <h2>3. תקופת ניסיון חינם (30 יום)</h2>
+      <p>כל סביבת עבודה חדשה מקבלת <strong>30 ימי ניסיון חינם</strong> עם יכולות מלאות ברמת חבילת עסקים, ללא צורך בהזנת כרטיס אשראי וללא חיוב אוטומטי בסיום הניסיון. בתום 30 הימים, אם לא הופעל מנוי בתשלום, סביבת העבודה עוברת אוטומטית ל<strong>מצב צפייה בלבד (Read-Only)</strong> — כל הנתונים שלך נשארים שמורים וזמינים לייצוא ולגיבוי.</p>
+
+      <h2>4. חבילות, מנויים וסליקה</h2>
+      <ul>
+        <li>החבילות והמחירים העדכניים מפורטים ב<a href="./pricing.html">דף התמחור</a> ובתוך מסך "מנוי וחבילות" באפליקציה.</li>
+        <li><strong>רכישה באינטרנט (Web):</strong> התשלומים, הפקת החשבוניות והטיפול במסים ובמע״מ בינלאומיים מתבצעים באמצעות ספק סליקה חיצוני במודל <em>Merchant of Record</em> (כגון Lemon Squeezy או Paddle). פרטי כרטיס האשראי אינם נשמרים בשרתי MultiOrder.</li>
+        <li><strong>רכישה באנדרואיד (Google Play):</strong> מנויים שנרכשים דרך אפליקציית Google Play מנוהלים ומחויבים באמצעות Google Play Billing וכפופים גם לתנאי Google Play.</li>
+        <li>מנויים מתחדשים אוטומטית בסוף כל תקופת חיוב (חודשית או שנתית) אלא אם בוטלו לפני מועד החידוש. ניתן לבטל בכל עת ללא קנסות.</li>
+        <li>חריגה ממכסות החבילה (כגון כמות אתרים, אנשי צוות, אזורים או מחלקות) עשויה להעביר את החשבון למצב צפייה בלבד עד לשדרוג החבילה או התאמת השימוש למכסה.</li>
+      </ul>
+
+      <h2>5. ביטולים והחזרים</h2>
+      <p>מדיניות הביטולים וההחזרים המלאה שלנו, כולל זכות החזר כספי תוך 14 יום, מפורטת ב<a href="./refund.html">מדיניות הביטולים וההחזרים</a>.</p>
+
+      <h2>6. בעלות על נתונים ושימוש הוגן</h2>
+      <ul>
+        <li>כל הנתונים, התמונות, הלקוחות והרשומות שאתה וצוותך מזינים ל-MultiOrder שייכים לך במלואם.</li>
+        <li>איננו מוכרים את הנתונים שלך ואיננו עושים בהם שימוש מסחרי שאינו קשור להפעלת השירות עבורך.</li>
+        <li>חל איסור להשתמש בשירות לכל מטרה בלתי חוקית, להעלות תוכן פוגעני או מפר זכויות יוצרים, או לנסות לשבש, לפרוץ או לעקוף את מגבלות המערכת והמנויים.</li>
+      </ul>
+
+      <h2>7. זמינות, גיבויים והגבלת אחריות</h2>
+      <p>אנו פועלים לספק שירות יציב, מהיר וזמין, לרבות תמיכה בעבודה אופליין וכלי גיבוי וייצוא מלא (JSON / CSV) הזמינים למנהל הארגון בכל עת. השירות מסופק כמות שהוא ("As-Is"). במידה המרבית המותרת על פי דין, מפעיל MultiOrder לא יישא באחריות לנזקים עקיפים, אובדן רווחים או הפסקות שירות של ספקי ענן חיצוניים, ובכל מקרה אחריותנו הכוללת לא תעלה על סכום התשלומים ששילמת בפועל ב-3 החודשים שקדמו לאירוע.</p>
+
+      <h2>8. קניין רוחני</h2>
+      <p>הקוד, העיצוב, הלוגו, הממשק והתבניות המובנות של MultiOrder הם קניינו הרוחני של מפעיל MultiOrder. מוענק לך רישיון שימוש מוגבל, לא בלעדי ולא ניתן להעברה לשימוש במערכת בכפוף לתנאים אלה.</p>
+
+      <h2>9. שינויים בתנאים ודין חל</h2>
+      <p>אנו רשאים לעדכן תנאים אלה מעת לעת; שינוי מהותי יפורסם בעמוד זה עם תאריך עדכון חדש. על תנאי שימוש אלה יחולו דיני מדינת ישראל, מבלי לגרוע מזכויות צרכן קוגנטיות החלות במדינת מושבו של הלקוח.</p>
+
+      <h2>10. יצירת קשר</h2>
+      <p>לכל שאלה, תמיכה, בקשת התאמה אישית או פנייה בנושא מנויים: <a href="mailto:mmmiki10@gmail.com"><strong>mmmiki10@gmail.com</strong></a>.</p>
+    </article>
+
+    <!-- ENGLISH -->
+    <article class="doc-card lang-block hidden-lang" data-lang-block="en">
+      <span class="badge">Legal Document</span>
+      <h1>Terms of Service – MultiOrder</h1>
+      <p class="updated">Last updated: December 2026</p>
+
+      <p>Welcome to <strong>MultiOrder</strong> (available at <a href="https://mmmiki10.github.io/multiorder/">mmmiki10.github.io/multiorder</a> and as a Web PWA / Android app). By creating an account, launching a workspace, or using the service, you agree to these Terms of Service.</p>
+
+      <h2>1. Description of Service</h2>
+      <p>MultiOrder is a cloud-based multi-industry SaaS platform for managing field teams, jobs, destinations/sites, daily routes, supply &amp; shopping checklists, branded WhatsApp completion cards, document/list scanning, upcoming schedules, and backups. The service is intended for business and professional operational use.</p>
+
+      <h2>2. Accounts, Workspaces &amp; Access Security</h2>
+      <ul>
+        <li>Access requires creating an account via Email &amp; Password or Google Sign-In.</li>
+        <li>The workspace owner (Manager) is responsible for maintaining the confidentiality of login credentials, role PIN codes, and team invite codes, as well as all actions taken within their workspace.</li>
+        <li>Managers may update access PINs and manage crew access directly inside the app at any time.</li>
+      </ul>
+
+      <h2>3. 30-Day Free Trial</h2>
+      <p>Every new workspace includes a <strong>30-day free trial</strong> with full Business-tier features, with no credit card required and no automatic charge when the trial ends. If you choose not to subscribe after 30 days, your workspace automatically transitions to <strong>Read-Only mode</strong> so your records remain safe and exportable.</p>
+
+      <h2>4. Plans, Billing &amp; Merchant of Record</h2>
+      <ul>
+        <li>Current plans, quotas, and prices are published on our <a href="./pricing.html">Pricing Page</a> and inside the in-app Subscription screen.</li>
+        <li><strong>Web Purchases:</strong> Web checkout, invoicing, and international sales tax / VAT compliance are processed by our authorized third-party <em>Merchant of Record</em> (such as Lemon Squeezy or Paddle). MultiOrder never stores your credit card details.</li>
+        <li><strong>Android Purchases (Google Play):</strong> Subscriptions purchased through the Android app are billed and managed by Google Play Billing and are additionally subject to Google Play terms.</li>
+        <li>Paid subscriptions renew automatically at the end of each billing cycle (monthly or yearly) unless canceled prior to renewal. You may cancel anytime with no penalty.</li>
+        <li>Exceeding active plan limits (sites, team members, regions, or departments) may place the workspace into Read-Only mode until you upgrade or bring usage within plan limits.</li>
+      </ul>
+
+      <h2>5. Cancellations &amp; Refunds</h2>
+      <p>Our full cancellation terms and 14-day refund guarantee are detailed in our <a href="./refund.html">Refund &amp; Cancellation Policy</a>.</p>
+
+      <h2>6. Your Data &amp; Acceptable Use</h2>
+      <ul>
+        <li>You retain full ownership of all operational data, photos, customer details, and schedules you enter into MultiOrder.</li>
+        <li>We never sell your data or use it for third-party advertising.</li>
+        <li>You agree not to use MultiOrder for unlawful purposes, upload infringing or harmful material, or attempt to bypass security, authentication, or subscription controls.</li>
+      </ul>
+
+      <h2>7. Availability, Backups &amp; Limitation of Liability</h2>
+      <p>We strive to maintain high reliability, offline resilience, and built-in full JSON/CSV data export tools. The service is provided on an "AS-IS" and "AS-AVAILABLE" basis. To the maximum extent permitted by law, MultiOrder and its operator shall not be liable for indirect, incidental, or consequential damages, and aggregate liability shall not exceed the fees actually paid by you during the three (3) months preceding the claim.</p>
+
+      <h2>8. Intellectual Property</h2>
+      <p>All software code, UI design, branding, logos, and built-in industry templates of MultiOrder remain the intellectual property of the MultiOrder operator. You are granted a limited, non-exclusive, non-transferable license to use the service in accordance with these Terms.</p>
+
+      <h2>9. Changes &amp; Governing Law</h2>
+      <p>We may update these Terms from time to time by posting the revised version with an updated effective date. These Terms are governed by the laws of the State of Israel, without prejudice to mandatory consumer protection laws applicable in your jurisdiction.</p>
+
+      <h2>10. Contact</h2>
+      <p>Questions, support, custom industry requests, or billing inquiries: <a href="mailto:mmmiki10@gmail.com"><strong>mmmiki10@gmail.com</strong></a>.</p>
+    </article>
+  </main>
+
+  <footer class="footer">
+    <div>© 2026 MultiOrder • <a href="mailto:mmmiki10@gmail.com">mmmiki10@gmail.com</a></div>
+    <div class="footer-links">
+      <a href="./pricing.html" data-i18n-he="תמחור" data-i18n-en="Pricing">תמחור</a>
+      <a href="./terms.html" data-i18n-he="תנאי שימוש" data-i18n-en="Terms of Service">תנאי שימוש</a>
+      <a href="./privacy.html" data-i18n-he="מדיניות פרטיות" data-i18n-en="Privacy Policy">מדיניות פרטיות</a>
+      <a href="./refund.html" data-i18n-he="מדיניות החזרים" data-i18n-en="Refund Policy">מדיניות החזרים</a>
+      <a href="./index.html" data-i18n-he="כניסה למערכת" data-i18n-en="Sign In">כניסה למערכת</a>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var KEY = 'multiorder_ui_lang_v1';
+      function detectLang() {
+        try {
+          var p = new URLSearchParams(window.location.search).get('lang');
+          if (p === 'en' || p === 'he') return p;
+        } catch (e) {}
+        try {
+          var s = localStorage.getItem(KEY);
+          if (s === 'en' || s === 'he') return s;
+        } catch (e) {}
+        var nav = (navigator.language || '').toLowerCase();
+        if (nav.indexOf('he') === 0 || nav.indexOf('iw') === 0) return 'he';
+        if (nav.indexOf('en') === 0) return 'en';
+        return 'he';
+      }
+      function applyLang(lang) {
+        var isEn = lang === 'en';
+        document.documentElement.lang = isEn ? 'en' : 'he';
+        document.documentElement.dir = isEn ? 'ltr' : 'rtl';
+        document.querySelectorAll('[data-lang-block]').forEach(function (el) {
+          var match = el.getAttribute('data-lang-block') === lang;
+          el.classList.toggle('hidden-lang', !match);
+        });
+        document.querySelectorAll('[data-i18n-he]').forEach(function (el) {
+          el.textContent = isEn ? (el.getAttribute('data-i18n-en') || '') : (el.getAttribute('data-i18n-he') || '');
+        });
+        var btn = document.getElementById('pageLangToggleBtn');
+        if (btn) btn.textContent = isEn ? '🇮🇱 עברית' : '🇺🇸 English';
+        window.__moPageLang = lang;
+        if (typeof window.onPageLangChanged === 'function') {
+          window.onPageLangChanged(lang);
+        }
+      }
+      window.togglePageLang = function () {
+        var next = window.__moPageLang === 'en' ? 'he' : 'en';
+        try { localStorage.setItem(KEY, next); } catch (e) {}
+        applyLang(next);
+      };
+      applyLang(detectLang());
+    })();
+  </script>
+
+</body>
+</html>

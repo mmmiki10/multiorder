@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MultiOrder • Pricing &amp; Plans | תמחור וחבילות</title>
+  <meta name="description" content="MultiOrder – All-in-One Field Operations SaaS for Delivery, Cleaning, Maintenance, Gardening & Pest Control teams. 30-day free trial." />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --brand: #0f766e;
+      --brand-dark: #115e59;
+      --brand-darker: #134e4a;
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Heebo', 'Inter', system-ui, -apple-system, sans-serif;
+      line-height: 1.7;
+    }
+    html[dir="ltr"] body {
+      font-family: 'Inter', 'Heebo', system-ui, -apple-system, sans-serif;
+    }
+    a { color: var(--brand); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      background: linear-gradient(270deg, #115e59 0%, #0f766e 55%, #047857 100%);
+      color: #fff;
+      box-shadow: 0 2px 12px rgba(15, 23, 42, 0.12);
+    }
+    .topbar-inner {
+      max-width: 980px; margin: 0 auto; padding: 12px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .brand-link {
+      display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-weight: 800; font-size: 17px;
+    }
+    .brand-link:hover { text-decoration: none; opacity: 0.95; }
+    .brand-logo {
+      width: 36px; height: 36px; border-radius: 10px; background: #fff; padding: 3px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .brand-logo img { width: 100%; height: 100%; object-fit: contain; }
+    .nav-links { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .nav-btn {
+      color: rgba(255,255,255,0.92); font-size: 13px; font-weight: 700;
+      padding: 6px 11px; border-radius: 10px; transition: background 0.15s;
+    }
+    .nav-btn:hover { background: rgba(255,255,255,0.16); text-decoration: none; }
+    .nav-btn.active { background: rgba(255,255,255,0.22); color: #fff; }
+    .nav-cta {
+      background: #fff; color: var(--brand-darker); font-size: 13px; font-weight: 800;
+      padding: 7px 14px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    }
+    .nav-cta:hover { background: #f0fdfa; text-decoration: none; }
+    .lang-btn {
+      background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.28);
+      font-size: 12px; font-weight: 800; padding: 6px 10px; border-radius: 10px; cursor: pointer;
+    }
+    .lang-btn:hover { background: rgba(255,255,255,0.25); }
+    .container { max-width: 860px; margin: 28px auto 48px; padding: 0 16px; }
+    .doc-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+      padding: 28px 26px; box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+    }
+    .badge {
+      display: inline-block; background: #f0fdfa; color: var(--brand-dark);
+      border: 1px solid #99f6e4; font-size: 12px; font-weight: 800;
+      padding: 3px 10px; border-radius: 999px; margin-bottom: 8px;
+    }
+    h1 { margin: 4px 0 6px; font-size: 26px; font-weight: 800; color: var(--text); line-height: 1.25; }
+    .updated { font-size: 13px; color: var(--muted); font-weight: 600; margin: 0 0 20px; }
+    h2 {
+      margin: 24px 0 8px; font-size: 17px; font-weight: 800; color: var(--brand-darker);
+      padding-top: 14px; border-top: 1px solid #f1f5f9;
+    }
+    h2:first-of-type { border-top: none; padding-top: 0; }
+    p { margin: 0 0 10px; font-size: 14.5px; color: #334155; }
+    ul { margin: 6px 0 12px; padding-inline-start: 22px; color: #334155; font-size: 14.5px; }
+    li { margin-bottom: 6px; }
+    .callout {
+      background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 14px;
+      padding: 14px 16px; margin: 14px 0; font-size: 14px; color: #134e4a; font-weight: 600;
+    }
+    .callout-amber {
+      background: #fffbeb; border: 1px solid #fde68a; border-radius: 14px;
+      padding: 14px 16px; margin: 14px 0; font-size: 14px; color: #78350f; font-weight: 600;
+    }
+    .footer {
+      max-width: 980px; margin: 0 auto 36px; padding: 18px 16px 0;
+      border-top: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      font-size: 12.5px; color: var(--muted); font-weight: 600;
+    }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 14px; }
+    .lang-block.hidden-lang { display: none; }
+    @media (max-width: 640px) {
+      .doc-card { padding: 20px 16px; border-radius: 16px; }
+      h1 { font-size: 22px; }
+    }
+  </style>
+
+  <style>
+    .pricing-container { max-width: 1020px; margin: 28px auto 52px; padding: 0 16px; }
+    .hero {
+      background: linear-gradient(135deg, #134e4a 0%, #0f766e 55%, #047857 100%);
+      color: #fff; border-radius: 26px; padding: 36px 28px; text-align: center;
+      box-shadow: 0 12px 32px rgba(15, 118, 110, 0.22); margin-bottom: 24px;
+    }
+    .hero-pill {
+      display: inline-block; background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28);
+      padding: 5px 14px; border-radius: 999px; font-size: 12px; font-weight: 800; margin-bottom: 12px;
+    }
+    .hero h1 { color: #fff; font-size: 32px; margin: 0 0 10px; }
+    .hero p { color: rgba(255,255,255,0.92); max-width: 680px; margin: 0 auto 22px; font-size: 15.5px; }
+    .hero-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .btn-primary {
+      background: #fbbf24; color: #0f172a; font-weight: 800; font-size: 14.5px;
+      padding: 12px 24px; border-radius: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.16);
+      display: inline-flex; align-items: center; gap: 8px;
+    }
+    .btn-primary:hover { background: #fcd34d; text-decoration: none; }
+    .btn-ghost {
+      background: rgba(255,255,255,0.14); color: #fff; border: 1px solid rgba(255,255,255,0.32);
+      font-weight: 800; font-size: 14px; padding: 12px 20px; border-radius: 14px;
+    }
+    .btn-ghost:hover { background: rgba(255,255,255,0.24); text-decoration: none; }
+
+    .promo-strip {
+      background: linear-gradient(270deg, #e11d48 0%, #f97316 55%, #f59e0b 100%);
+      color: #fff; border-radius: 18px; padding: 12px 18px; margin-bottom: 18px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      font-size: 13.5px; font-weight: 800; box-shadow: 0 4px 14px rgba(225, 29, 72, 0.18);
+    }
+    .promo-tag { background: rgba(0,0,0,0.22); padding: 4px 12px; border-radius: 999px; font-size: 12px; }
+
+    .cycle-wrap { display: flex; justify-content: center; margin: 18px 0 22px; }
+    .cycle-toggle {
+      display: inline-flex; background: #e2e8f0; padding: 4px; border-radius: 14px; gap: 4px;
+    }
+    .cycle-btn {
+      border: none; background: transparent; color: #475569; font-weight: 800; font-size: 13px;
+      padding: 8px 18px; border-radius: 11px; cursor: pointer; font-family: inherit;
+    }
+    .cycle-btn.active { background: #0f766e; color: #fff; box-shadow: 0 2px 6px rgba(15, 118, 110, 0.25); }
+
+    .plans-grid {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 30px;
+    }
+    .plan-card {
+      background: #fff; border: 2px solid #e2e8f0; border-radius: 22px; padding: 24px 20px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 18px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
+    .plan-card.popular {
+      border-color: #0f766e; background: linear-gradient(180deg, #f0fdfa 0%, #ffffff 32%);
+      box-shadow: 0 10px 26px rgba(15, 118, 110, 0.14);
+    }
+    .plan-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .plan-name { font-size: 17px; font-weight: 800; color: #0f172a; }
+    .plan-badge { font-size: 11px; font-weight: 800; color: #fff; padding: 3px 10px; border-radius: 999px; }
+    .price-old-row { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+    .price-old { font-size: 15px; font-weight: 800; color: #94a3b8; text-decoration: line-through; text-decoration-color: #e11d48; text-decoration-thickness: 2px; }
+    .discount-chip { background: #ffe4e6; color: #9f1239; border: 1px solid #fecdd3; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; }
+    .price-now { font-size: 34px; font-weight: 800; color: #0f172a; line-height: 1.15; }
+    .price-unit { font-size: 13px; font-weight: 700; color: #64748b; }
+    .price-note { font-size: 12px; font-weight: 600; color: #64748b; margin-top: 4px; }
+    .plan-list { list-style: none; padding: 0; margin: 14px 0 0; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; font-weight: 600; color: #334155; }
+    .plan-cta {
+      display: block; text-align: center; padding: 12px 16px; border-radius: 13px;
+      font-size: 14px; font-weight: 800; background: #0f172a; color: #fff; transition: opacity 0.15s;
+    }
+    .plan-cta:hover { opacity: 0.92; text-decoration: none; }
+    .plan-card.popular .plan-cta { background: #0f766e; }
+
+    .section-card {
+      background: #fff; border: 1px solid #e2e8f0; border-radius: 22px; padding: 24px;
+      margin-bottom: 22px; box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
+    }
+    .section-title { font-size: 20px; font-weight: 800; margin: 0 0 14px; color: #0f172a; }
+    .industries-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .ind-item {
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 16px; padding: 14px;
+      font-size: 13.5px; font-weight: 700; color: #0f172a;
+    }
+    .ind-item.custom { background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 100%); border: 1.5px dashed #6366f1; color: #312e81; }
+    .ind-sub { display: block; font-size: 12px; font-weight: 500; color: #475569; margin-top: 4px; }
+
+    .features-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .feat-item { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px; font-size: 13.5px; color: #334155; }
+    .feat-item strong { display: block; color: #0f172a; margin-bottom: 3px; font-size: 14.5px; }
+
+    .faq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .faq-item { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px; }
+    .faq-item strong { display: block; font-size: 14px; color: #0f172a; margin-bottom: 4px; }
+    .faq-item p { margin: 0; font-size: 13px; color: #475569; }
+
+    @media (max-width: 860px) {
+      .plans-grid, .industries-grid { grid-template-columns: 1fr; }
+      .features-grid, .faq-grid { grid-template-columns: 1fr; }
+      .hero h1 { font-size: 25px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand-link" href="./pricing.html">
+        <span class="brand-logo"><img src="./icon.svg" alt="MultiOrder" /></span>
+        <span>MultiOrder</span>
+      </a>
+      <nav class="nav-links">
+        <a class="nav-btn active" href="./pricing.html" data-i18n-he="תמחור ופרטים" data-i18n-en="Pricing">תמחור ופרטים</a>
+        <a class="nav-btn" href="./terms.html" data-i18n-he="תנאי שימוש" data-i18n-en="Terms">תנאי שימוש</a>
+        <a class="nav-btn" href="./privacy.html" data-i18n-he="פרטיות" data-i18n-en="Privacy">פרטיות</a>
+        <a class="nav-btn" href="./refund.html" data-i18n-he="החזרים" data-i18n-en="Refunds">החזרים</a>
+        <button type="button" id="pageLangToggleBtn" class="lang-btn" onclick="togglePageLang()">🇺🇸 English</button>
+        <a class="nav-cta" href="./index.html" data-i18n-he="כניסה לאפליקציה" data-i18n-en="Open App">כניסה לאפליקציה</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="pricing-container">
+    <!-- HERO -->
+    <section class="hero">
+      <span class="hero-pill" data-i18n-he="✨ 30 ימי ניסיון מלאים חינם • ללא כרטיס אשראי" data-i18n-en="✨ 30-Day Full Free Trial • No Credit Card Required">✨ 30 ימי ניסיון מלאים חינם • ללא כרטיס אשראי</span>
+      <h1 data-i18n-he="MultiOrder — סדר וארגון חכם לצוותי שטח ועסקים" data-i18n-en="MultiOrder — All-in-One Field Operations SaaS">MultiOrder — סדר וארגון חכם לצוותי שטח ועסקים</h1>
+      <p data-i18n-he="ניהול משימות, מסלול יומי, רשימות ציוד והעמסה לרכב, כרטיסי סגירה ממותגים לוואטסאפ, סריקת רשימות ודוחות, לו״ז שבועי וסנכרון ענן בזמן אמת — במחשב ובנייד." data-i18n-en="Manage field teams, jobs, daily routes, vehicle load checklists, branded WhatsApp completion cards, document scanning, schedules, and live cloud sync — on Desktop &amp; Mobile.">ניהול משימות, מסלול יומי, רשימות ציוד והעמסה לרכב, כרטיסי סגירה ממותגים לוואטסאפ, סריקת רשימות ודוחות, לו״ז שבועי וסנכרון ענן בזמן אמת — במחשב ובנייד.</p>
+      <div class="hero-actions">
+        <a class="btn-primary" href="./index.html" data-i18n-he="🚀 התחל 30 יום ניסיון חינם" data-i18n-en="🚀 Start 30-Day Free Trial">🚀 התחל 30 יום ניסיון חינם</a>
+        <a class="btn-ghost" href="#plans" data-i18n-he="צפה בחבילות ומחירים" data-i18n-en="View Plans &amp; Pricing">צפה בחבילות ומחירים</a>
+      </div>
+    </section>
+
+    <!-- PROMO BANNER -->
+    <div id="plans" class="promo-strip">
+      <span data-i18n-he="🔥 מבצע השקה • 50% הנחה על כל החבילות!" data-i18n-en="🔥 Launch Offer • 50% OFF All Plans!">🔥 מבצע השקה • 50% הנחה על כל החבילות!</span>
+      <span class="promo-tag" data-i18n-he="ביטול בכל עת • 14 ימי החזר כספי מלא" data-i18n-en="Cancel anytime • 14-day money-back guarantee">ביטול בכל עת • 14 ימי החזר כספי מלא</span>
+    </div>
+
+    <!-- BILLING CYCLE TOGGLE -->
+    <div class="cycle-wrap">
+      <div class="cycle-toggle">
+        <button type="button" id="cycleMonthlyBtn" class="cycle-btn active" onclick="setPricingCycle('monthly')" data-i18n-he="חיוב חודשי" data-i18n-en="Monthly">חיוב חודשי</button>
+        <button type="button" id="cycleYearlyBtn" class="cycle-btn" onclick="setPricingCycle('yearly')" data-i18n-he="חיוב שנתי (חודשיים חינם)" data-i18n-en="Yearly (2 Months Free)">חיוב שנתי (חודשיים חינם)</button>
+      </div>
+    </div>
+
+    <!-- 3 PRICING CARDS -->
+    <section id="pricingGrid" class="plans-grid"></section>
+
+    <!-- 5 INDUSTRIES + CUSTOM -->
+    <section class="section-card">
+      <h2 class="section-title" style="border:none;padding:0;" data-i18n-he="מתאים לשפה המקצועית של העסק שלך" data-i18n-en="Tailored to Your Industry's Exact Workflow">מתאים לשפה המקצועית של העסק שלך</h2>
+      <div class="industries-grid">
+        <div class="ind-item">📦 <span data-i18n-he="שליחויות והפצה" data-i18n-en="Delivery &amp; Couriers">שליחויות והפצה</span><span class="ind-sub" data-i18n-he="משלוחים, נקודות מסירה, העמסה לרכב והוכחת מסירה" data-i18n-en="Deliveries, drop-offs, van loading &amp; proof of delivery">משלוחים, נקודות מסירה, העמסה לרכב והוכחת מסירה</span></div>
+        <div class="ind-item">🧹 <span data-i18n-he="ניקיון ואחזקה" data-i18n-en="Cleaning &amp; Janitorial">ניקיון ואחזקה</span><span class="ind-sub" data-i18n-he="נכסים, צוותי ניקיון, חומרי ניקוי וכרטיסי לפני/אחרי" data-i18n-en="Properties, cleaning crews, supplies &amp; before/after cards">נכסים, צוותי ניקיון, חומרי ניקוי וכרטיסי לפני/אחרי</span></div>
+        <div class="ind-item">🛠️ <span data-i18n-he="תחזוקה ותפעול מבנים" data-i18n-en="Facility Maintenance">תחזוקה ותפעול מבנים</span><span class="ind-sub" data-i18n-he="קריאות שירות, חלקי חילוף, סורק דוחות ומפת שליטה" data-i18n-en="Work orders, spare parts, inspection scanner &amp; live map">קריאות שירות, חלקי חילוף, סורק דוחות ומפת שליטה</span></div>
+        <div class="ind-item">🌿 <span data-i18n-he="גינון ופיתוח נוף" data-i18n-en="Landscaping &amp; Gardening">גינון ופיתוח נוף</span><span class="ind-sub" data-i18n-he="סבבי אחזקת גינות, ציוד השקיה ותיעוד מצולם" data-i18n-en="Recurring garden routes, irrigation parts &amp; photo logs">סבבי אחזקת גינות, ציוד השקיה ותיעוד מצולם</span></div>
+        <div class="ind-item">🪲 <span data-i18n-he="הדברה ותברואה" data-i18n-en="Pest Control">הדברה ותברואה</span><span class="ind-sub" data-i18n-he="קריאות טיפול, ניטור חומרים ואישורי ביצוע ללקוח" data-i18n-en="Treatments, supplies tracking &amp; client completion cards">קריאות טיפול, ניטור חומרים ואישורי ביצוע ללקוח</span></div>
+        <div class="ind-item custom">✨ <span data-i18n-he="תחום אחר? בהתאמה אישית" data-i18n-en="Another Industry? Custom Setup">תחום אחר? בהתאמה אישית</span><span class="ind-sub" data-i18n-he="30 יום ניסיון חינם — צור קשר עם המפתח לבדיקת התאמת תבנית ייעודית" data-i18n-en="30-day free trial — contact the developer to check a tailored template">30 יום ניסיון חינם — צור קשר עם המפתח לבדיקת התאמת תבנית ייעודית</span></div>
+      </div>
+    </section>
+
+    <!-- KEY CAPABILITIES -->
+    <section class="section-card">
+      <h2 class="section-title" style="border:none;padding:0;" data-i18n-he="הכל במקום אחד — בלי טפסים מנייר ובלי הודעות שהולכות לאיבוד" data-i18n-en="Everything in One Workspace — Zero Paperwork">הכל במקום אחד — בלי טפסים מנייר ובלי הודעות שהולכות לאיבוד</h2>
+      <div class="features-grid">
+        <div class="feat-item">
+          <strong data-i18n-he="🚐 מסלול יומי + צ׳ק-ליסט העמסה חכם" data-i18n-en="🚐 Daily Route &amp; Smart Loadout Checklist">🚐 מסלול יומי + צ׳ק-ליסט העמסה חכם</strong>
+          <span data-i18n-he="סידור תחנות היום, ניווט ישיר ב-Waze / Google Maps ורשימת ציוד שמחושבת אוטומטית מהמשימות." data-i18n-en="Order daily stops, launch Waze / Google Maps, and auto-generate vehicle gear checklists.">סידור תחנות היום, ניווט ישיר ב-Waze / Google Maps ורשימת ציוד שמחושבת אוטומטית מהמשימות.</span>
+        </div>
+        <div class="feat-item">
+          <strong data-i18n-he="🖼️ כרטיסי סגירה ממותגים לוואטסאפ" data-i18n-en="🖼️ Branded WhatsApp Completion Cards">🖼️ כרטיסי סגירה ממותגים לוואטסאפ</strong>
+          <span data-i18n-he="הפקת תמונת אישור מעוצבת עם הלוגו שלך, צילומי לפני/אחרי וסיכום עבודה לשליחה בלחיצה." data-i18n-en="Generate crisp PNG service certificates with your logo, before/after photos, and summary in one tap.">הפקת תמונת אישור מעוצבת עם הלוגו שלך, צילומי לפני/אחרי וסיכום עבודה לשליחה בלחיצה.</span>
+        </div>
+        <div class="feat-item">
+          <strong data-i18n-he="📡 עובד גם אופליין + מכונת זמן לגיבוי" data-i18n-en="📡 Offline-Ready + Cloud Time Machine">📡 עובד גם אופליין + מכונת זמן לגיבוי</strong>
+          <span data-i18n-he="שמירה מקומית במקלטים/חניונים וסנכרון אוטומטי בענן, כולל סל מחזור וייצוא JSON/CSV בכל עת." data-i18n-en="Works offline in basements and syncs automatically, with deleted-items trash and full JSON/CSV export.">שמירה מקומית במקלטים/חניונים וסנכרון אוטומטי בענן, כולל סל מחזור וייצוא JSON/CSV בכל עת.</span>
+        </div>
+        <div class="feat-item">
+          <strong data-i18n-he="🔐 3 רמות הרשאה (צוות / מזמין / מנהל)" data-i18n-en="🔐 3 Role Levels (Crew / Client / Manager)">🔐 3 רמות הרשאה (צוות / מזמין / מנהל)</strong>
+          <span data-i18n-he="ממשק מותאם לכל תפקיד עם פורטל לקוחות/מזמינים לפתיחת קריאות ומעקב שקוף בזמן אמת." data-i18n-en="Dedicated views per role including a Client/Requester portal for live status tracking.">ממשק מותאם לכל תפקיד עם פורטל לקוחות/מזמינים לפתיחת קריאות ומעקב שקוף בזמן אמת.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section-card">
+      <h2 class="section-title" style="border:none;padding:0;" data-i18n-he="שאלות נפוצות על מנויים ותשלומים" data-i18n-en="Billing &amp; Subscription FAQ">שאלות נפוצות על מנויים ותשלומים</h2>
+      <div class="faq-grid">
+        <div class="faq-item">
+          <strong data-i18n-he="האם צריך כרטיס אשראי ל-30 ימי הניסיון?" data-i18n-en="Do I need a credit card for the 30-day free trial?">האם צריך כרטיס אשראי ל-30 ימי הניסיון?</strong>
+          <p data-i18n-he="לא. נרשמים, פותחים סביבת עבודה ומתחילים לעבוד מיד למשך 30 יום. אם לא בוחרים חבילה בסיום, אין שום חיוב אוטומטי." data-i18n-en="No. Sign up and use all Business-tier features free for 30 days. You are never charged automatically when the trial ends.">לא. נרשמים, פותחים סביבת עבודה ומתחילים לעבוד מיד למשך 30 יום. אם לא בוחרים חבילה בסיום, אין שום חיוב אוטומטי.</p>
+        </div>
+        <div class="faq-item">
+          <strong data-i18n-he="איך מתבצעת הסליקה והאם מקבלים חשבונית?" data-i18n-en="How are payments processed and invoiced?">איך מתבצעת הסליקה והאם מקבלים חשבונית?</strong>
+          <p data-i18n-he="תשלומי ווב מעובדים במאובטח דרך Merchant of Record בינלאומי (Lemon Squeezy / Paddle) המפיק חשבונית מסודרת אוטומטית ומטפל במסים. באנדרואיד התשלום מתבצע דרך Google Play Billing." data-i18n-en="Web payments are securely processed by our Merchant of Record (Lemon Squeezy / Paddle) with automatic compliant invoicing &amp; tax handling. Android subscriptions use Google Play Billing.">תשלומי ווב מעובדים במאובטח דרך Merchant of Record בינלאומי (Lemon Squeezy / Paddle) המפיק חשבונית מסודרת אוטומטית ומטפל במסים. באנדרואיד התשלום מתבצע דרך Google Play Billing.</p>
+        </div>
+        <div class="faq-item">
+          <strong data-i18n-he="מה קורה אם מבטלים מנוי?" data-i18n-en="What happens if I cancel?">מה קורה אם מבטלים מנוי?</strong>
+          <p data-i18n-he="ניתן לבטל בכל עת ללא קנסות. הגישה נמשכת עד סוף התקופה ששולמה, ויש גם החזר כספי מלא תוך 14 יום כמפורט במדיניות ההחזרים." data-i18n-en="Cancel anytime with zero fees. Access continues through the end of your billing period, backed by our 14-day money-back guarantee.">ניתן לבטל בכל עת ללא קנסות. הגישה נמשכת עד סוף התקופה ששולמה, ויש גם החזר כספי מלא תוך 14 יום כמפורט במדיניות ההחזרים.</p>
+        </div>
+        <div class="faq-item">
+          <strong data-i18n-he="איך יוצרים קשר לתמיכה או התאמה אישית?" data-i18n-en="How do I contact support or request a custom setup?">איך יוצרים קשר לתמיכה או התאמה אישית?</strong>
+          <p><span data-i18n-he="שלחו מייל ישיר ל-" data-i18n-en="Email us anytime at ">שלחו מייל ישיר ל-</span><a href="mailto:mmmiki10@gmail.com"><strong>mmmiki10@gmail.com</strong></a><span data-i18n-he=" או פתחו בקשת תחום מותאם ישירות מתוך האפליקציה." data-i18n-en=" or submit a custom industry request directly inside the app."> או פתחו בקשת תחום מותאם ישירות מתוך האפליקציה.</span></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div>© 2026 MultiOrder • <a href="mailto:mmmiki10@gmail.com">mmmiki10@gmail.com</a></div>
+    <div class="footer-links">
+      <a href="./pricing.html" data-i18n-he="תמחור" data-i18n-en="Pricing">תמחור</a>
+      <a href="./terms.html" data-i18n-he="תנאי שימוש" data-i18n-en="Terms of Service">תנאי שימוש</a>
+      <a href="./privacy.html" data-i18n-he="מדיניות פרטיות" data-i18n-en="Privacy Policy">מדיניות פרטיות</a>
+      <a href="./refund.html" data-i18n-he="מדיניות החזרים" data-i18n-en="Refund Policy">מדיניות החזרים</a>
+      <a href="./index.html" data-i18n-he="כניסה למערכת" data-i18n-en="Sign In">כניסה למערכת</a>
+    </div>
+  </footer>
+
+  <script>
+    var currentCycle = 'monthly';
+    var PLANS_DATA = [
+      {
+        id: 'starter',
+        popular: false,
+        color: '#059669',
+        name_he: 'בסיס (עצמאי)',
+        name_en: 'Starter (Solo)',
+        badge_he: 'עצמאי',
+        badge_en: 'Solo',
+        reg_ils_mo: 49, reg_ils_yr: 490, ils_mo: 25, ils_yr: 250,
+        reg_usd_mo: 12, reg_usd_yr: 120, usd_mo: 6, usd_yr: 60,
+        bullets_he: [
+          '👤 משתמש אחד (בעל העסק)',
+          '📍 עד 15 אתרים / יעדים • אזור 1',
+          '🛠️ ניהול משימות, תמונות וניווט',
+          '☁️ סנכרון ענן וגיבוי מלא'
+        ],
+        bullets_en: [
+          '👤 1 Owner User (Solo)',
+          '📍 Up to 15 Sites • 1 Region',
+          '🛠️ Task tracking, photos & GPS navigation',
+          '☁️ Cloud sync & full backup'
+        ]
+      },
+      {
+        id: 'business',
+        popular: true,
+        color: '#0284c7',
+        name_he: 'עסקים וצוותים',
+        name_en: 'Business & Teams',
+        badge_he: 'הכי פופולרי',
+        badge_en: 'Most Popular',
+        reg_ils_mo: 149, reg_ils_yr: 1490, ils_mo: 75, ils_yr: 750,
+        reg_usd_mo: 39, reg_usd_yr: 390, usd_mo: 19, usd_yr: 190,
+        bullets_he: [
+          '👥 עד 8 אנשי צוות + פורטל מזמיני עבודה',
+          '📍 עד 60 אתרים • עד 5 אזורים • תחום 1',
+          '🎨 מיתוג אישי (לוגו + צבעים) וכרטיסי וואטסאפ',
+          '🚐 מסלול יומי, צ׳ק-ליסט העמסה, לו״ז, סורק דוחות ו-CSV'
+        ],
+        bullets_en: [
+          '👥 Up to 8 Team Members + Client Portal',
+          '📍 Up to 60 Sites • 5 Regions • 1 Industry',
+          '🎨 Custom Logo/Colors & WhatsApp Cards',
+          '🚐 Daily Route, Load Checklist, Schedule, Scanner & CSV'
+        ]
+      },
+      {
+        id: 'enterprise',
+        popular: false,
+        color: '#7c3aed',
+        name_he: 'ארגון ורשתות',
+        name_en: 'Enterprise',
+        badge_he: 'ללא הגבלה + 3 תחומים',
+        badge_en: 'Unlimited + 3 Fields',
+        reg_ils_mo: 390, reg_ils_yr: 3900, ils_mo: 195, ils_yr: 1950,
+        reg_usd_mo: 99, reg_usd_yr: 990, usd_mo: 49, usd_yr: 490,
+        bullets_he: [
+          '♾️ ללא הגבלת אתרים, עובדים ואזורים',
+          '🏢 עד 3 תחומים / מחלקות תחת אותו מנוי',
+          '🗺️ מפת שליטה ארצית מלאה ומנהלי אזורים',
+          '⚡ מעבר מהיר בין מחלקות בלחיצה'
+        ],
+        bullets_en: [
+          '♾️ Unlimited Sites, Crew & Regions',
+          '🏢 Up to 3 Industries / Departments on 1 Plan',
+          '🗺️ Full Multi-Region Command Map & Area Managers',
+          '⚡ 1-Tap Department Switching'
+        ]
+      }
+    ];
+
+    function fmtNum(n) { return Number(n || 0).toLocaleString('en-US'); }
+
+    function renderPricingCards() {
+      var grid = document.getElementById('pricingGrid');
+      if (!grid) return;
+      var en = window.__moPageLang === 'en';
+      var yr = currentCycle === 'yearly';
+      var sym = en ? '$' : '₪';
+
+      grid.innerHTML = PLANS_DATA.map(function (p) {
+        var curMo = en ? p.usd_mo : p.ils_mo;
+        var regMo = en ? p.reg_usd_mo : p.reg_ils_mo;
+        var curYr = en ? p.usd_yr : p.ils_yr;
+        var regYr = en ? p.reg_usd_yr : p.reg_ils_yr;
+        var dispCur = yr ? Math.round(curYr / 12) : curMo;
+        var dispReg = yr ? Math.round(regYr / 12) : regMo;
+        var note = yr
+          ? (en
+              ? 'Billed ' + sym + fmtNum(curYr) + '/yr (regular ' + sym + fmtNum(regYr) + ') • 2 months free'
+              : 'בחיוב שנתי ' + sym + fmtNum(curYr) + ' (במקום ' + sym + fmtNum(regYr) + ') • חודשיים חינם')
+          : (en ? 'Billed monthly • Cancel anytime' : 'חיוב חודשי • ביטול בכל עת');
+        var bullets = en ? p.bullets_en : p.bullets_he;
+
+        return (
+          '<div class="plan-card' + (p.popular ? ' popular' : '') + '">' +
+            '<div>' +
+              '<div class="plan-head">' +
+                '<span class="plan-name">' + (en ? p.name_en : p.name_he) + '</span>' +
+                '<span class="plan-badge" style="background:' + p.color + ';">' + (en ? p.badge_en : p.badge_he) + '</span>' +
+              '</div>' +
+              '<div class="price-old-row">' +
+                '<span class="price-old">' + sym + fmtNum(dispReg) + '</span>' +
+                '<span class="discount-chip">-50% ' + (en ? 'Launch' : 'השקה') + '</span>' +
+              '</div>' +
+              '<div>' +
+                '<span class="price-now">' + sym + fmtNum(dispCur) + '</span> ' +
+                '<span class="price-unit">' + (en ? '/ month' : 'לחודש') + '</span>' +
+              '</div>' +
+              '<div class="price-note">' + note + '</div>' +
+              '<ul class="plan-list">' + bullets.map(function (b) { return '<li>' + b + '</li>'; }).join('') + '</ul>' +
+            '</div>' +
+            '<a class="plan-cta" href="./index.html">' +
+              (en ? 'Start 30-Day Free Trial →' : 'התחל 30 יום ניסיון חינם ◀') +
+            '</a>' +
+          '</div>'
+        );
+      }).join('');
+    }
+
+    window.setPricingCycle = function (c) {
+      currentCycle = c === 'yearly' ? 'yearly' : 'monthly';
+      document.getElementById('cycleMonthlyBtn').classList.toggle('active', currentCycle === 'monthly');
+      document.getElementById('cycleYearlyBtn').classList.toggle('active', currentCycle === 'yearly');
+      renderPricingCards();
+    };
+
+    window.onPageLangChanged = function () {
+      renderPricingCards();
+    };
+  </script>
+
+  <script>
+    (function () {
+      var KEY = 'multiorder_ui_lang_v1';
+      function detectLang() {
+        try {
+          var p = new URLSearchParams(window.location.search).get('lang');
+          if (p === 'en' || p === 'he') return p;
+        } catch (e) {}
+        try {
+          var s = localStorage.getItem(KEY);
+          if (s === 'en' || s === 'he') return s;
+        } catch (e) {}
+        var nav = (navigator.language || '').toLowerCase();
+        if (nav.indexOf('he') === 0 || nav.indexOf('iw') === 0) return 'he';
+        if (nav.indexOf('en') === 0) return 'en';
+        return 'he';
+      }
+      function applyLang(lang) {
+        var isEn = lang === 'en';
+        document.documentElement.lang = isEn ? 'en' : 'he';
+        document.documentElement.dir = isEn ? 'ltr' : 'rtl';
+        document.querySelectorAll('[data-lang-block]').forEach(function (el) {
+          var match = el.getAttribute('data-lang-block') === lang;
+          el.classList.toggle('hidden-lang', !match);
+        });
+        document.querySelectorAll('[data-i18n-he]').forEach(function (el) {
+          el.textContent = isEn ? (el.getAttribute('data-i18n-en') || '') : (el.getAttribute('data-i18n-he') || '');
+        });
+        var btn = document.getElementById('pageLangToggleBtn');
+        if (btn) btn.textContent = isEn ? '🇮🇱 עברית' : '🇺🇸 English';
+        window.__moPageLang = lang;
+        if (typeof window.onPageLangChanged === 'function') {
+          window.onPageLangChanged(lang);
+        }
+      }
+      window.togglePageLang = function () {
+        var next = window.__moPageLang === 'en' ? 'he' : 'en';
+        try { localStorage.setItem(KEY, next); } catch (e) {}
+        applyLang(next);
+      };
+      applyLang(detectLang());
+    })();
+  </script>
+
+</body>
+</html>

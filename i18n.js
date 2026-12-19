@@ -826,7 +826,14 @@ window.I18n = (function () {
     '🔗 שנה קריאה': '🔗 Change Job',
     '🔗 שייך לקריאה': '🔗 Link to Job',
     'שמור שינויים': 'Save Changes',
-    'שמור פרטי': 'Save Details'
+    'שמור פרטי': 'Save Details',
+    'צפה בפרטי המוצר, חבילות ומחירים': 'View Product Overview, Plans & Pricing',
+    'תמחור': 'Pricing',
+    'דף תמחור מלא': 'Full Pricing Page',
+    'תנאי שימוש': 'Terms of Service',
+    'מדיניות פרטיות': 'Privacy Policy',
+    'מדיניות החזרים': 'Refund Policy',
+    'ביטול בכל עת ללא קנסות • החזר כספי מלא תוך 14 יום • תשלום מאובטח': 'Cancel anytime with zero fees • 14-day money-back guarantee • Secure checkout'
   };
 
   // ==================== PLACEHOLDER / TITLE EXACT MAP ====================
