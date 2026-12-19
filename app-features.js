@@ -5164,6 +5164,23 @@ let adminMapLeafletPromise = null;
 let adminMapGeocodeCancelled = false;
 let adminMapGeocodeRunning = false;
 let _adminMapRenderTimer = null;
+let adminMapMarkersByKey = new Map();
+
+function getAdminMapPointKey(pt) {
+  if (!pt || !pt.g) return '';
+  return String(pt.g.id || pt.g._rawKindergarten || pt.g.name || '');
+}
+
+function switchAdminMapPopupToSite(pointKey) {
+  const rec = adminMapMarkersByKey.get(String(pointKey || ''));
+  if (!rec || !rec.marker) return;
+  rec.marker.openPopup();
+}
+
+function zoomToAdminMapCluster(lat, lng) {
+  if (!adminMapInstance || !isFinite(lat) || !isFinite(lng)) return;
+  adminMapInstance.flyTo([lat, lng], 17, { duration: 0.65 });
+}
 
 function isAdminMapFullscreen() {
   return Boolean(adminMapFullscreen);
@@ -5295,24 +5312,8 @@ function computeConvexHull2D(pts) {
   return lower.concat(upper);
 }
 
-function chaikinSmoothClosedPolygon(ring, iterations = 2) {
-  let pts = ring.slice();
-  for (let it = 0; it < iterations; it++) {
-    const next = [];
-    const n = pts.length;
-    for (let i = 0; i < n; i++) {
-      const p0 = pts[i];
-      const p1 = pts[(i + 1) % n];
-      next.push([p0[0] * 0.75 + p1[0] * 0.25, p0[1] * 0.75 + p1[1] * 0.25]);
-      next.push([p0[0] * 0.25 + p1[0] * 0.75, p0[1] * 0.25 + p1[1] * 0.75]);
-    }
-    pts = next;
-  }
-  return pts;
-}
-
 function buildOrganicTerritoryPolygon(latLngPoints) {
-  if (!latLngPoints || latLngPoints.length < 2) return null;
+  if (!latLngPoints || latLngPoints.length === 0) return null;
 
   // Deduplicate very close points for hull stability
   const uniquePts = [];
@@ -5322,47 +5323,31 @@ function buildOrganicTerritoryPolygon(latLngPoints) {
     }
   });
 
-  if (uniquePts.length === 1) return null;
+  if (!uniquePts.length) return null;
 
-  if (uniquePts.length === 2) {
-    const [a, b] = uniquePts;
-    const midLat = (a[0] + b[0]) / 2;
-    const midLng = (a[1] + b[1]) / 2;
-    const dLat = b[0] - a[0];
-    const dLng = b[1] - a[1];
-    const dist = Math.hypot(dLat, dLng) || 0.01;
-    const ux = dLat / dist;
-    const uy = dLng / dist;
-    const px = -uy;
-    const py = ux;
-    const pad = Math.max(0.014, Math.min(0.032, dist * 0.35));
-    const ring = [];
-    const steps = 16;
-    for (let i = 0; i < steps; i++) {
-      const ang = (i / steps) * Math.PI * 2;
-      const major = (dist / 2 + pad) * Math.cos(ang);
-      const minor = pad * Math.sin(ang);
-      ring.push([midLat + ux * major + px * minor, midLng + uy * major + py * minor]);
+  // Minkowski sum of Convex Hull with a geographic circle (rounded buffer):
+  // Mathematically guarantees EVERY site (including sharp outermost tips like Shavei Shomron)
+  // sits strictly INSIDE the shaded region with smooth rounded corners and ZERO inward corner-cutting!
+  const baseHull = uniquePts.length >= 3 ? computeConvexHull2D(uniquePts) : uniquePts;
+  const padKm = uniquePts.length === 1 ? 2.6 : 2.3;
+  const circleSteps = 16;
+  const bufferedPts = [];
+
+  for (let i = 0; i < baseHull.length; i++) {
+    const lat = baseHull[i][0];
+    const lng = baseHull[i][1];
+    const padLat = padKm / 111.0;
+    const padLng = padKm / (111.0 * Math.max(0.25, Math.cos((lat * Math.PI) / 180)));
+    for (let k = 0; k < circleSteps; k++) {
+      const ang = (k / circleSteps) * Math.PI * 2;
+      bufferedPts.push([
+        lat + padLat * Math.sin(ang),
+        lng + padLng * Math.cos(ang)
+      ]);
     }
-    return ring;
   }
 
-  const hull = computeConvexHull2D(uniquePts);
-  if (hull.length < 3) return null;
-
-  const cLat = hull.reduce((s, p) => s + p[0], 0) / hull.length;
-  const cLng = hull.reduce((s, p) => s + p[1], 0) / hull.length;
-  const avgDist = hull.reduce((s, p) => s + Math.hypot(p[0] - cLat, p[1] - cLng), 0) / hull.length;
-  const padDeg = Math.max(0.014, Math.min(0.034, avgDist * 0.22 + 0.01));
-
-  const expanded = hull.map(p => {
-    const dx = p[0] - cLat;
-    const dy = p[1] - cLng;
-    const d = Math.hypot(dx, dy) || 0.001;
-    return [p[0] + (dx / d) * padDeg, p[1] + (dy / d) * padDeg];
-  });
-
-  return chaikinSmoothClosedPolygon(expanded, 2);
+  return computeConvexHull2D(bufferedPts);
 }
 
 function scheduleAdminNationalMapRender(shouldFitBounds = false) {
@@ -5631,8 +5616,35 @@ function buildAdminMapPopupHtml(pt) {
     `
     : `<div class="bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl px-2.5 py-2 text-[11px] font-extrabold text-center">✅ אין ${escapeHtml(moLbl('tasks', 'משימות'))} פתוחות ב${escapeHtml(moLbl('siteShort', 'יעד'))} זה</div>`;
 
+  const coList = Array.isArray(pt.coLocatedPoints) && pt.coLocatedPoints.length > 1 ? pt.coLocatedPoints : [];
+  const curKey = getAdminMapPointKey(pt);
+  const coLocatedSwitcherHtml = coList.length > 1
+    ? `
+      <div class="px-3 py-2 bg-slate-900 text-white border-b border-slate-700 space-y-1.5">
+        <div class="flex items-center justify-between gap-2 pl-6">
+          <span class="text-[10.5px] font-extrabold text-amber-300">🏢 ${coList.length} מבנים באותה כתובת</span>
+          <button type="button" onclick="zoomToAdminMapCluster(${pt.baseLat.toFixed(6)}, ${pt.baseLng.toFixed(6)})" class="text-[10px] font-extrabold bg-white/15 hover:bg-white/25 text-white px-2 py-0.5 rounded-md transition">🔎 התמקד</button>
+        </div>
+        <div class="flex flex-wrap gap-1">
+          ${coList.map(cp => {
+            const cpKey = getAdminMapPointKey(cp);
+            const isCur = cpKey === curKey;
+            const cpTitle = gardenDisplayTitle(cp.g);
+            const dotColor = cp.urgentCount > 0 ? '#ef4444' : (cp.openCount > 0 ? '#14b8a6' : '#94a3b8');
+            return `<button type="button" onclick="switchAdminMapPopupToSite('${escapeAttr(cpKey)}')" class="text-[10.5px] font-extrabold px-2 py-1 rounded-lg border transition flex items-center gap-1 ${isCur ? 'bg-white text-slate-950 border-white shadow-xs' : 'bg-white/10 hover:bg-white/20 text-white border-white/20'}">
+              <span class="w-2 h-2 rounded-full shrink-0" style="background:${dotColor};"></span>
+              <span class="truncate max-w-[130px]">${escapeHtml(cpTitle)}</span>
+              <span class="px-1 rounded text-[9.5px] ${isCur ? 'bg-slate-200 text-slate-900' : 'bg-black/30 text-white'}">${cp.openCount}</span>
+            </button>`;
+          }).join('')}
+        </div>
+      </div>
+    `
+    : '';
+
   return `
     <div style="font-family:'Heebo',sans-serif; direction:rtl;">
+      ${coLocatedSwitcherHtml}
       <div class="px-3.5 py-2.5 border-b" style="background:${theme.badgeBg}; border-color:${theme.badgeBorder};">
         <div class="flex items-center gap-1.5 flex-wrap pl-5">
           <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full" style="background:${theme.stroke}; color:#ffffff;">👔 ${escapeHtml(pt.managerName)} • ${escapeHtml(g.region || 'כללי')}</span>
@@ -5905,7 +5917,77 @@ async function initOrUpdateAdminNationalMap(shouldFitBounds = false) {
       });
     }
 
-    // 2. Draw Institution Markers (ordered so quiet pins sit underneath active & urgent pins)
+    // 2. Detect Co-Located Buildings (exact same address / within ~35m) & Micro-Spread Them Cleanly
+    adminMapMarkersByKey = new Map();
+    visiblePoints.forEach(p => {
+      p.coLocatedPoints = [p];
+      if (p.precision === 'gps') {
+        p.lat = p.baseLat;
+        p.lng = p.baseLng;
+      }
+    });
+
+    const gpsClusterVisited = new Set();
+    const SAME_ADDR_DIST_DEG = 0.00032; // ~35 meters
+    for (let i = 0; i < visiblePoints.length; i++) {
+      if (gpsClusterVisited.has(i)) continue;
+      const seed = visiblePoints[i];
+      if (seed.precision !== 'gps') continue;
+      const clusterIndices = [i];
+      gpsClusterVisited.add(i);
+
+      for (let j = i + 1; j < visiblePoints.length; j++) {
+        if (gpsClusterVisited.has(j)) continue;
+        const cand = visiblePoints[j];
+        if (cand.precision !== 'gps') continue;
+        if (Math.abs(cand.baseLat - seed.baseLat) <= SAME_ADDR_DIST_DEG &&
+            Math.abs(cand.baseLng - seed.baseLng) <= SAME_ADDR_DIST_DEG * 1.2) {
+          clusterIndices.push(j);
+          gpsClusterVisited.add(j);
+        }
+      }
+
+      if (clusterIndices.length > 1) {
+        const clusterPts = clusterIndices.map(idx => visiblePoints[idx]);
+        clusterPts.sort((a, b) => {
+          if (b.urgentCount !== a.urgentCount) return b.urgentCount - a.urgentCount;
+          if (b.openCount !== a.openCount) return b.openCount - a.openCount;
+          return gardenDisplayTitle(a.g).localeCompare(gardenDisplayTitle(b.g), 'he');
+        });
+        const cLat = clusterPts.reduce((s, p) => s + p.baseLat, 0) / clusterPts.length;
+        const cLng = clusterPts.reduce((s, p) => s + p.baseLng, 0) / clusterPts.length;
+        const n = clusterPts.length;
+        const rLat = n === 2 ? 0.00024 : (n <= 4 ? 0.00028 : 0.00034);
+        const rLng = rLat / Math.max(0.25, Math.cos((cLat * Math.PI) / 180));
+
+        // Draw subtle dashed ring at the shared lot center so co-located pins visually connect when zoomed in
+        L.circleMarker([cLat, cLng], {
+          radius: 4,
+          color: '#334155',
+          weight: 1.5,
+          fillColor: '#ffffff',
+          fillOpacity: 0.9,
+          interactive: false
+        }).addTo(adminMapMarkersLayer);
+
+        clusterPts.forEach((p, idx) => {
+          p.coLocatedPoints = clusterPts;
+          const angle = (n === 2) ? (idx === 0 ? 0 : Math.PI) : ((idx / n) * Math.PI * 2 - Math.PI / 2);
+          p.lat = cLat + rLat * Math.sin(angle);
+          p.lng = cLng + rLng * Math.cos(angle);
+
+          L.polyline([[cLat, cLng], [p.lat, p.lng]], {
+            color: '#475569',
+            weight: 1.5,
+            dashArray: '3, 3',
+            opacity: 0.65,
+            interactive: false
+          }).addTo(adminMapMarkersLayer);
+        });
+      }
+    }
+
+    // 3. Draw Institution Markers (ordered so quiet pins sit underneath active & urgent pins)
     const orderedMarkers = visiblePoints.slice().sort((a, b) => {
       if (a.urgentCount !== b.urgentCount) return a.urgentCount - b.urgentCount;
       return a.openCount - b.openCount;
@@ -5915,6 +5997,11 @@ async function initOrUpdateAdminNationalMap(shouldFitBounds = false) {
       const hasOpen = pt.openCount > 0;
       const hasUrgent = pt.urgentCount > 0;
       const theme = pt.theme;
+      const coCount = Array.isArray(pt.coLocatedPoints) ? pt.coLocatedPoints.length : 1;
+      const stackBadgeHtml = coCount > 1
+        ? `<span style="position:absolute; bottom:-5px; left:-6px; min-width:16px; height:15px; padding:0 3.5px; border-radius:9999px; background:#0f172a; color:#fde68a; border:1.5px solid #ffffff; font-family:'Heebo',sans-serif; font-size:9px; font-weight:800; line-height:12px; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 4px rgba(15,23,42,0.45);">×${coCount}</span>`
+        : '';
+
       let iconHtml = '';
       let size = 18;
       let zOffset = 100;
@@ -5929,21 +6016,25 @@ async function initOrUpdateAdminNationalMap(shouldFitBounds = false) {
               ${pt.openCount}
             </div>
             <span style="position:absolute; top:-2px; right:-2px; width:11px; height:11px; border-radius:9999px; background:${theme.stroke}; border:2px solid #ffffff;"></span>
+            ${stackBadgeHtml}
           </div>
         `;
       } else if (hasOpen) {
         size = 28;
         zOffset = 500;
         iconHtml = `
-          <div style="width:28px; height:28px; border-radius:9999px; background:${theme.stroke}; border:2.5px solid #ffffff; box-shadow:0 3px 8px rgba(15,23,42,0.32); color:#ffffff; font-family:'Heebo',sans-serif; font-size:11px; font-weight:800; display:flex; align-items:center; justify-content:center;">
+          <div style="position:relative; width:28px; height:28px; border-radius:9999px; background:${theme.stroke}; border:2.5px solid #ffffff; box-shadow:0 3px 8px rgba(15,23,42,0.32); color:#ffffff; font-family:'Heebo',sans-serif; font-size:11px; font-weight:800; display:flex; align-items:center; justify-content:center;">
             ${pt.openCount}
+            ${stackBadgeHtml}
           </div>
         `;
       } else {
-        size = 16;
-        zOffset = 100;
+        size = coCount > 1 ? 20 : 16;
+        zOffset = coCount > 1 ? 200 : 100;
         iconHtml = `
-          <div style="width:16px; height:16px; border-radius:9999px; background:${theme.fill}; border:2px solid ${theme.stroke}; box-shadow:0 1px 4px rgba(15,23,42,0.22); opacity:0.92;"></div>
+          <div style="position:relative; width:${size}px; height:${size}px; border-radius:9999px; background:${theme.fill}; border:2px solid ${theme.stroke}; box-shadow:0 1px 4px rgba(15,23,42,0.22); opacity:0.95;">
+            ${stackBadgeHtml}
+          </div>
         `;
       }
 
@@ -5958,7 +6049,9 @@ async function initOrUpdateAdminNationalMap(shouldFitBounds = false) {
         })
       }).addTo(adminMapMarkersLayer);
 
-      marker.bindPopup(() => buildAdminMapPopupHtml(pt), { maxWidth: 310, minWidth: 245 });
+      marker.bindPopup(() => buildAdminMapPopupHtml(pt), { maxWidth: 320, minWidth: 250 });
+      const ptKey = getAdminMapPointKey(pt);
+      if (ptKey) adminMapMarkersByKey.set(ptKey, { marker, pt });
     });
 
     setTimeout(() => {
