@@ -34,12 +34,12 @@ window.MULTIORDER_CONFIG = {
 
     // מזהי מוצר ב-Google Play Console (עבור TWA Digital Goods API באנדרואיד)
     GOOGLE_PLAY_SKUS: {
-      starter_monthly: 'mo_starter_monthly',
-      starter_yearly: 'mo_starter_yearly',
-      business_monthly: 'mo_business_monthly',
-      business_yearly: 'mo_business_yearly',
-      enterprise_monthly: 'mo_enterprise_monthly',
-      enterprise_yearly: 'mo_enterprise_yearly'
+      starter_monthly: 'multiorder_starter_monthly',
+      starter_yearly: 'multiorder_starter_yearly',
+      business_monthly: 'multiorder_business_monthly',
+      business_yearly: 'multiorder_business_yearly',
+      enterprise_monthly: 'multiorder_enterprise_monthly',
+      enterprise_yearly: 'multiorder_enterprise_yearly'
     },
 
     // קישור Edge Function לאימות רכישת Google Play (יוגדר בשלב חיבור החנות)
