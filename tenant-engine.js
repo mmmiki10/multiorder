@@ -2475,15 +2475,18 @@ window.TenantEngine = (function () {
   function renderTemplateCards(containerId, selectedId, onPickFnName) {
     const box = document.getElementById(containerId);
     if (!box) return;
-    const order = ['delivery', 'cleaning', 'maintenance', 'gardening', 'pest', 'custom'];
-    const list = Object.values(templatesMap).sort((a, b) => {
-      const ia = order.indexOf(a.id);
-      const ib = order.indexOf(b.id);
-      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-    });
-    box.innerHTML = list.map(t => {
+    const en = getLang() === 'en';
+    const order = ['delivery', 'cleaning', 'maintenance', 'gardening', 'pest'];
+    const list = Object.values(templatesMap)
+      .filter(t => t && t.id && t.id !== 'custom')
+      .sort((a, b) => {
+        const ia = order.indexOf(a.id);
+        const ib = order.indexOf(b.id);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      });
+
+    const cardsHtml = list.map(t => {
       const active = t.id === selectedId;
-      const en = getLang() === 'en';
       const primary = en ? t.name_en : t.name_he;
       const secondary = en ? (EN_TEMPLATE_PROFILES[t.id]?.labels?.tasks || '') : t.name_en;
       return `
@@ -2496,6 +2499,210 @@ window.TenantEngine = (function () {
         </button>
       `;
     }).join('');
+
+    const customCtaCard = `
+      <button type="button" onclick="TenantEngine.openCustomIndustryModal('${containerId}')" class="p-2.5 rounded-xl border-2 border-dashed border-indigo-400 bg-gradient-to-l from-indigo-50 via-purple-50 to-sky-50 hover:border-indigo-600 hover:shadow-xs ${en ? 'text-left' : 'text-right'} transition flex items-center gap-2">
+        <span class="text-xl shrink-0">✨</span>
+        <div class="min-w-0">
+          <div class="text-xs font-extrabold text-indigo-950 truncate">${en ? 'Other Industry? Custom' : 'תחום אחר? בהתאמה אישית'}</div>
+          <div class="text-[10px] font-bold text-indigo-700 truncate">${en ? '30 days free • Contact dev' : '30 יום חינם • צור קשר עם המפתח'}</div>
+        </div>
+      </button>
+    `;
+
+    box.innerHTML = cardsHtml + customCtaCard;
+  }
+
+  function getDeveloperContactConfig() {
+    const cfg = getConfig();
+    const billing = (cfg && cfg.BILLING) || {};
+    let waRaw = String(billing.SALES_WHATSAPP_PHONE || '').replace(/[^0-9]/g, '');
+    if (waRaw.startsWith('05') && waRaw.length === 10) {
+      waRaw = '972' + waRaw.slice(1);
+    }
+    const email = String(billing.SUPPORT_EMAIL || 'mmmiki10@gmail.com').trim();
+    return { waPhone: waRaw, email };
+  }
+
+  function openCustomIndustryModal(sourceCtx = '') {
+    const modal = document.getElementById('customIndustryModal');
+    if (!modal) return;
+
+    const nameInp = document.getElementById('ciNameInput');
+    const indInp = document.getElementById('ciIndustryInput');
+    const contactInp = document.getElementById('ciContactInput');
+    const detailsInp = document.getElementById('ciDetailsInput');
+    const feedbackEl = document.getElementById('ciFeedbackMsg');
+
+    if (feedbackEl) feedbackEl.classList.add('hidden');
+
+    if (nameInp && !nameInp.value.trim()) {
+      const setupName = (document.getElementById('setupCompanyNameInput')?.value || '').trim();
+      const brandName = (document.getElementById('brandEditNameInput')?.value || '').trim();
+      const orgName = (activeOrg && activeOrg.company_name) ? activeOrg.company_name : '';
+      nameInp.value = setupName || brandName || orgName || '';
+    }
+
+    if (contactInp && !contactInp.value.trim()) {
+      const authUser = (window.BillingEngine && window.BillingEngine.getCurrentAuthUser)
+        ? window.BillingEngine.getCurrentAuthUser()
+        : null;
+      if (authUser && authUser.email) contactInp.value = authUser.email;
+    }
+
+    if (indInp) indInp.value = indInp.value || '';
+    if (detailsInp) detailsInp.value = detailsInp.value || '';
+
+    modal.classList.remove('hidden');
+    if (window.I18n && window.I18n.isEn && window.I18n.isEn()) {
+      window.I18n.translateSubtree(modal);
+    }
+    setTimeout(() => {
+      if (nameInp && !nameInp.value.trim()) nameInp.focus();
+      else if (indInp) indInp.focus();
+    }, 60);
+  }
+
+  function closeCustomIndustryModal() {
+    document.getElementById('customIndustryModal')?.classList.add('hidden');
+  }
+
+  function collectCustomIndustryPayload() {
+    const en = getLang() === 'en';
+    const name = (document.getElementById('ciNameInput')?.value || '').trim();
+    const industry = (document.getElementById('ciIndustryInput')?.value || '').trim();
+    const contact = (document.getElementById('ciContactInput')?.value || '').trim();
+    const details = (document.getElementById('ciDetailsInput')?.value || '').trim();
+    const feedbackEl = document.getElementById('ciFeedbackMsg');
+
+    if (!name || !industry) {
+      if (feedbackEl) {
+        feedbackEl.textContent = en
+          ? '⚠️ Please fill in your name/business and your industry first.'
+          : '⚠️ נא למלא שם / שם עסק ואת תחום הפעילות לפני השליחה.';
+        feedbackEl.className = 'text-xs font-extrabold text-rose-600 text-center';
+        feedbackEl.classList.remove('hidden');
+      }
+      if (!name) document.getElementById('ciNameInput')?.focus();
+      else document.getElementById('ciIndustryInput')?.focus();
+      return null;
+    }
+
+    if (feedbackEl) feedbackEl.classList.add('hidden');
+    const authUser = (window.BillingEngine && window.BillingEngine.getCurrentAuthUser)
+      ? window.BillingEngine.getCurrentAuthUser()
+      : null;
+    const accountEmail = (authUser && authUser.email) ? authUser.email : '';
+
+    const subject = en
+      ? `MultiOrder Custom Industry Request: ${industry} (${name})`
+      : `בקשת התאמת תחום ב-MultiOrder: ${industry} (${name})`;
+
+    const lines = en
+      ? [
+          '✨ *MultiOrder • Custom Industry Setup Request (30-Day Free Trial)*',
+          `🏢 *Name / Business:* ${name}`,
+          `🎯 *Industry:* ${industry}`,
+          contact ? `📞 *Contact:* ${contact}` : '',
+          (accountEmail && accountEmail !== contact) ? `☁️ *Account Email:* ${accountEmail}` : '',
+          details ? `📝 *What we manage:* ${details}` : '',
+          '',
+          'Looking forward to setting up a tailored workspace with the 30-day free trial!'
+        ]
+      : [
+          '✨ *בקשה להתאמת תחום אישי ב-MultiOrder (30 יום ניסיון חינם)*',
+          `🏢 *שם / עסק:* ${name}`,
+          `🎯 *תחום פעילות:* ${industry}`,
+          contact ? `📞 *פרטי יצירת קשר:* ${contact}` : '',
+          (accountEmail && accountEmail !== contact) ? `☁️ *אימייל חשבון:* ${accountEmail}` : '',
+          details ? `📝 *מה נרצה לנהל:* ${details}` : '',
+          '',
+          'נשמח להתאמת תבנית מיוחדת לעסק שלנו במתכונת 30 ימי הניסיון חינם!'
+        ];
+
+    return {
+      name,
+      industry,
+      contact,
+      details,
+      subject,
+      text: lines.filter((l, idx) => l !== '' || idx === lines.length - 2).join('
+').trim()
+    };
+  }
+
+  function sendCustomIndustryViaWhatsApp() {
+    const payload = collectCustomIndustryPayload();
+    if (!payload) return;
+    const en = getLang() === 'en';
+    const { waPhone } = getDeveloperContactConfig();
+    const feedbackEl = document.getElementById('ciFeedbackMsg');
+
+    if (waPhone) {
+      if (typeof openWhatsAppUrlSafe === 'function') {
+        openWhatsAppUrlSafe(payload.text, waPhone);
+      } else {
+        window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(payload.text)}`, '_blank');
+      }
+      if (feedbackEl) {
+        feedbackEl.textContent = en ? '✅ Opening WhatsApp with your request...' : '✅ נפתח וואטסאפ עם פרטי הבקשה שלך...';
+        feedbackEl.className = 'text-xs font-extrabold text-emerald-700 text-center';
+        feedbackEl.classList.remove('hidden');
+      }
+      return;
+    }
+
+    // Fallback if developer WhatsApp number wasn't configured yet in app-config.js
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(payload.text).catch(() => {});
+    }
+    if (feedbackEl) {
+      feedbackEl.textContent = en
+        ? 'ℹ️ Direct WhatsApp number is not set yet — message copied! Tap Email below to send right away.'
+        : 'ℹ️ מספר הוואטסאפ של המפתח טרם הוגדר — ההודעה הועתקה, ניתן לשלוח מיד בכפתור המייל ליד.';
+      feedbackEl.className = 'text-xs font-extrabold text-amber-800 text-center';
+      feedbackEl.classList.remove('hidden');
+    }
+  }
+
+  function sendCustomIndustryViaEmail() {
+    const payload = collectCustomIndustryPayload();
+    if (!payload) return;
+    const en = getLang() === 'en';
+    const { email } = getDeveloperContactConfig();
+    const feedbackEl = document.getElementById('ciFeedbackMsg');
+    const plainBody = payload.text.replace(/\*/g, '');
+    const mailtoUrl = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(payload.subject)}&body=${encodeURIComponent(plainBody)}`;
+    window.location.href = mailtoUrl;
+    if (feedbackEl) {
+      feedbackEl.textContent = en ? `✅ Opening your email app to ${email}...` : `✅ נפתחת אפליקציית המייל לשליחה אל ${email}...`;
+      feedbackEl.className = 'text-xs font-extrabold text-indigo-800 text-center';
+      feedbackEl.classList.remove('hidden');
+    }
+  }
+
+  function copyCustomIndustryMessage() {
+    const payload = collectCustomIndustryPayload();
+    if (!payload) return;
+    const en = getLang() === 'en';
+    const feedbackEl = document.getElementById('ciFeedbackMsg');
+    const done = () => {
+      if (feedbackEl) {
+        feedbackEl.textContent = en ? '✅ Request copied to clipboard!' : '✅ פרטי הבקשה הועתקו ללוח!';
+        feedbackEl.className = 'text-xs font-extrabold text-emerald-700 text-center';
+        feedbackEl.classList.remove('hidden');
+      }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(payload.text).then(done).catch(() => {});
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = payload.text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
   }
 
   function renderColorSwatches(containerId, selectedHex, onPickFnName) {
@@ -2563,7 +2770,7 @@ window.TenantEngine = (function () {
       return;
     }
 
-    setupDraftTemplate = (activeOrg && activeOrg.template_id) || 'delivery';
+    setupDraftTemplate = (activeOrg && activeOrg.template_id && activeOrg.template_id !== 'custom') ? activeOrg.template_id : 'delivery';
     setupDraftColor = (activeOrg && activeOrg.brand_color) || (templatesMap[setupDraftTemplate] && templatesMap[setupDraftTemplate].default_color) || '#0f766e';
     setupDraftLogo = '';
 
@@ -3104,6 +3311,11 @@ window.TenantEngine = (function () {
     removeOrgFromDevice,
     removeActiveOrgFromDevice,
     removeAllOrgsFromDevice,
-    refreshVisibleSetupOrBranding
+    refreshVisibleSetupOrBranding,
+    openCustomIndustryModal,
+    closeCustomIndustryModal,
+    sendCustomIndustryViaWhatsApp,
+    sendCustomIndustryViaEmail,
+    copyCustomIndustryMessage
   };
 })();

@@ -17,9 +17,9 @@ window.MULTIORDER_CONFIG = {
   BILLING: {
     TRIAL_DAYS: 30,
     // טלפון וואטסאפ להזמנת מנוי ישיר / קוד הפעלה / העברה בנקאית (בפורמט בינלאומי ללא +, למשל 972501234567)
-    SALES_WHATSAPP_PHONE: '972506534403',
+    SALES_WHATSAPP_PHONE: '',
     // אימייל לתמיכה / פניות ארגונים
-    SUPPORT_EMAIL: 'mmmiki10@gmail.com',
+    SUPPORT_EMAIL: '',
 
     // קישורי סליקה לאתר במחשב (Lemon Squeezy / Paddle / PayPlus / Morning) — ממלאים כשמוכנים לסליקה אוטומטית
     // המערכת תוסיף אוטומטית ?checkout[custom][org_id]=... או &org_id=... כדי לשייך את התשלום לעסק

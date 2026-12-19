@@ -2807,7 +2807,7 @@ function lockEditMode() {
   } catch (e) {}
   clearPersistentAuth();
   clearUnlockedRoles();
-  ['workModal', 'directoryModal', 'addressModal', 'changePinModal', 'newTicketModal', 'shoppingModal', 'shoppingRouteModal', 'shopNoTicketPromptModal', 'shoppingLinkTicketModal', 'sqlModal', 'whatsappHubModal', 'reportScannerModal', 'installHelpModal', 'transferTicketModal', 'waMultiReportModal', 'appMenuModal', 'dailyRouteModal', 'myInstitutionsModal', 'teacherTicketUpdateModal', 'completionCardModal', 'backupRestoreModal', 'upcomingScheduleModal', 'schedulePinModal'].forEach(id => {
+  ['workModal', 'directoryModal', 'addressModal', 'changePinModal', 'newTicketModal', 'shoppingModal', 'shoppingRouteModal', 'shopNoTicketPromptModal', 'shoppingLinkTicketModal', 'sqlModal', 'whatsappHubModal', 'reportScannerModal', 'installHelpModal', 'transferTicketModal', 'waMultiReportModal', 'appMenuModal', 'dailyRouteModal', 'myInstitutionsModal', 'teacherTicketUpdateModal', 'completionCardModal', 'backupRestoreModal', 'upcomingScheduleModal', 'schedulePinModal', 'customIndustryModal'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.classList.add('hidden');
   });
@@ -3699,7 +3699,7 @@ function buildNavigationInfo(gardenObj, fallbackLabel, fallbackTown) {
 }
 
 function isAnyModalOpen() {
-  const modalIds = ['newTicketModal', 'workModal', 'directoryModal', 'sqlModal', 'addressModal', 'shoppingModal', 'shoppingRouteModal', 'shopNoTicketPromptModal', 'shoppingLinkTicketModal', 'pinUnlockModal', 'changePinModal', 'whatsappHubModal', 'reportScannerModal', 'installHelpModal', 'transferTicketModal', 'waMultiReportModal', 'appMenuModal', 'dailyRouteModal', 'myInstitutionsModal', 'teacherTicketUpdateModal', 'completionCardModal', 'backupRestoreModal', 'upcomingScheduleModal', 'schedulePinModal'];
+  const modalIds = ['newTicketModal', 'workModal', 'directoryModal', 'sqlModal', 'addressModal', 'shoppingModal', 'shoppingRouteModal', 'shopNoTicketPromptModal', 'shoppingLinkTicketModal', 'pinUnlockModal', 'changePinModal', 'whatsappHubModal', 'reportScannerModal', 'installHelpModal', 'transferTicketModal', 'waMultiReportModal', 'appMenuModal', 'dailyRouteModal', 'myInstitutionsModal', 'teacherTicketUpdateModal', 'completionCardModal', 'backupRestoreModal', 'upcomingScheduleModal', 'schedulePinModal', 'customIndustryModal'];
   return modalIds.some(id => {
     const el = document.getElementById(id);
     return el && !el.classList.contains('hidden');
@@ -10410,6 +10410,7 @@ function closeTopmostSubModalIfOpen() {
   // Ordered from highest z-index / innermost sub-modal down to main modals
   const subModalClosers = [
     { id: 'imageModal', close: () => document.getElementById('imageModal')?.classList.add('hidden') },
+    { id: 'customIndustryModal', close: () => { if (window.TenantEngine && window.TenantEngine.closeCustomIndustryModal) window.TenantEngine.closeCustomIndustryModal(); } },
     { id: 'schedulePinModal', close: () => { if (typeof closeSchedulePinModal === 'function') closeSchedulePinModal(); } },
     { id: 'completionCardModal', close: () => { if (typeof closeCompletionCardModal === 'function') closeCompletionCardModal(); } },
     { id: 'teacherTicketUpdateModal', close: () => { if (typeof closeTeacherTicketUpdateModal === 'function') closeTeacherTicketUpdateModal(); } },
