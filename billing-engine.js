@@ -30,6 +30,7 @@ window.BillingEngine = (function () {
       maxScheduleDays: 1,
       maxDepartments: 1,
       features: {
+        cloud_sync: false,
         requester_portal: false,
         branding: false,
         completion_cards: false,
@@ -62,6 +63,7 @@ window.BillingEngine = (function () {
       maxScheduleDays: 3,
       maxDepartments: 1,
       features: {
+        cloud_sync: true,
         requester_portal: false,
         branding: false,
         completion_cards: false,
@@ -94,6 +96,7 @@ window.BillingEngine = (function () {
       maxScheduleDays: 7,
       maxDepartments: 1,
       features: {
+        cloud_sync: true,
         requester_portal: true,
         branding: true,
         completion_cards: true,
@@ -126,6 +129,7 @@ window.BillingEngine = (function () {
       maxScheduleDays: Infinity,
       maxDepartments: 1,
       features: {
+        cloud_sync: true,
         requester_portal: true,
         branding: true,
         completion_cards: true,
@@ -140,6 +144,7 @@ window.BillingEngine = (function () {
   };
 
   const FEATURE_NAMES = {
+    cloud_sync: { he: 'סנכרון ענן וגיבוי אוטומטי בין מכשירים', en: 'Cloud Sync & Multi-Device Backup', minPlan: 'starter' },
     requester_portal: { he: 'פורטל אחראי אתרים ולקוחות', en: 'Site Contact / Client Portal', minPlan: 'business' },
     branding: { he: 'מיתוג אישי (לוגו וצבעי מותג) וחיבור צוות', en: 'Custom Branding (Logo & Colors) & Team Invite', minPlan: 'business' },
     completion_cards: { he: 'כרטיסי סגירה ממותגים לוואטסאפ', en: 'Branded WhatsApp Completion Cards', minPlan: 'business' },
@@ -1677,8 +1682,8 @@ window.BillingEngine = (function () {
                 : `<b>חינמי ללא הרשמה</b> (שמור במכשיר זה בלבד) • ${st.usage.sitesCount}/10 אתרים • לו״ז ליום 1`}</span>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" onclick="BillingEngine.openOwnerAuthModal('signup', false)" class="bg-white hover:bg-sky-50 border border-sky-300 text-sky-900 text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl transition">
-                ☁️ ${en ? 'Cloud Backup' : 'גבה בענן'}
+              <button type="button" onclick="BillingEngine.openBillingModal(I18n.isEn() ? 'Cloud Sync & automatic multi-device backup start from the Basic plan ($6/mo).' : 'סנכרון ענן וגיבוי אוטומטי בין מכשירים נפתחים החל מחבילת בסיס (25 ₪ לחודש).')" class="bg-white hover:bg-sky-50 border border-sky-300 text-sky-900 text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl transition">
+                ☁️ ${en ? 'Cloud Sync (Paid)' : 'סנכרון ענן (מנוי)'}
               </button>
               <button type="button" onclick="BillingEngine.openBillingModal()" class="bg-gradient-to-l from-amber-400 to-amber-300 hover:brightness-95 active:scale-95 text-slate-950 text-[11px] font-extrabold px-3 py-1.5 rounded-xl shadow-xs transition">
                 👑 ${en ? 'Upgrade (50% OFF)' : 'שדרג (50% הנחה)'}
@@ -1690,10 +1695,10 @@ window.BillingEngine = (function () {
         el.innerHTML = `
           <div class="bg-gradient-to-l ${nearLimit ? 'from-amber-50 via-orange-50 to-amber-50 border-amber-300' : 'from-teal-50/90 via-white to-amber-50/80 border-teal-200'} border rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
             <div class="text-[11px] sm:text-xs font-bold text-slate-800 flex items-center gap-1.5 min-w-0">
-              <span class="shrink-0">✨</span>
+              <span class="shrink-0">💾</span>
               <span class="truncate">${en
-                ? `<b>Free Plan</b> • ${st.usage.sitesCount}/10 sites • 1-day schedule — unlock team, WhatsApp cards &amp; more`
-                : `<b>גרסה חינמית</b> • ${st.usage.sitesCount}/10 אתרים • לו״ז ליום 1 — רוצה צוות, עוד אתרים וכרטיסי וואטסאפ?`}</span>
+                ? `<b>Free Plan</b> (saved on device) • ${st.usage.sitesCount}/10 sites • 1-day schedule — upgrade for Cloud Sync &amp; teams`
+                : `<b>גרסה חינמית</b> (שמור במכשיר בלבד) • ${st.usage.sitesCount}/10 אתרים • לו״ז ליום 1 — שדרג לסנכרון ענן וצוות`}</span>
             </div>
             <button type="button" onclick="BillingEngine.openBillingModal()" class="shrink-0 bg-gradient-to-l from-amber-400 to-amber-300 hover:brightness-95 active:scale-95 text-slate-950 text-[11px] font-extrabold px-3 py-1.5 rounded-xl shadow-xs transition">
               👑 ${en ? 'Upgrade (50% OFF)' : 'שדרג חבילה (50% הנחה)'}
@@ -1736,7 +1741,7 @@ window.BillingEngine = (function () {
         menuAccBadge.className = 'shrink-0 bg-emerald-600 text-white text-[10px] px-2 py-0.5 rounded-full';
       } else {
         menuAccLbl.textContent = isGuestActive()
-          ? (en ? 'Sign In & Enable Cloud Backup' : 'התחבר וגבה נתונים בענן')
+          ? (en ? 'Sign In to Existing Account' : 'התחבר לחשבון קיים / שדרג לענן')
           : (en ? 'Cloud Account' : 'חשבון ענן');
         menuAccBadge.textContent = en ? 'Sign In' : 'התחבר';
         menuAccBadge.className = 'shrink-0 bg-slate-800 text-white text-[10px] px-2 py-0.5 rounded-full';
@@ -1974,6 +1979,96 @@ window.BillingEngine = (function () {
 
     // 12. Enterprise Quick Department Switcher in Menu
     renderEnterpriseMenuQuickSwitcher();
+
+    // 12b. Cloud Sync & Multi-Region Plan Clarity Across Modals (Free vs Paid)
+    const allowCloud = hasFeature('cloud_sync') && !isGuestActive();
+    const allowMultiRegions = !solo;
+
+    // Menu -> Cloud Status badge
+    const menuCloudBadge = document.getElementById('menuCloudStatusBadge');
+    if (menuCloudBadge) {
+      if (!allowCloud) {
+        menuCloudBadge.textContent = en ? '👑 Paid' : '👑 מנוי';
+        menuCloudBadge.className = 'shrink-0 bg-amber-400 text-slate-950 text-[9px] px-1.5 py-0.5 rounded-full';
+      } else {
+        menuCloudBadge.textContent = en ? '▶' : '◀';
+        menuCloudBadge.className = 'shrink-0 text-slate-400 text-[10px]';
+      }
+    }
+
+    // Directory Modal (Sites) -> Subtitle, Multi-Region Pro Hint & Bottom Cloud Sync Clarity
+    const dirSub = document.getElementById('dirModalSubtitle');
+    if (dirSub) {
+      dirSub.textContent = allowCloud
+        ? (en ? 'All changes save and sync live to the cloud' : 'כל שינוי נשמר ומסתנכרן אונליין לענן')
+        : (en ? '💾 Saved locally on this device • Cloud sync requires a paid plan' : '💾 נשמר מקומית במכשיר זה • ☁️ סנכרון לענן זמין למנויים');
+    }
+    const dirDoneBtn = document.getElementById('dirModalDoneBtn');
+    if (dirDoneBtn) {
+      dirDoneBtn.textContent = allowCloud
+        ? (en ? 'Done & Sync to Cloud' : 'סיום וסנכרון לענן')
+        : (en ? 'Done & Save on Device' : 'סיום ושמירה במכשיר');
+    }
+    document.getElementById('dirModalCloudUpgradeBtn')?.classList.toggle('hidden', allowCloud);
+    document.getElementById('dirRegionProHint')?.classList.toggle('hidden', allowMultiRegions);
+    document.getElementById('bulkRegionProHint')?.classList.toggle('hidden', allowMultiRegions);
+    document.getElementById('amRegionProHint')?.classList.toggle('hidden', allowMultiRegions);
+
+    // WhatsApp Hub -> Direct Save button & warning
+    const waDirectBtn = document.getElementById('waDirectSaveBtn');
+    if (waDirectBtn) {
+      waDirectBtn.textContent = allowCloud
+        ? (en ? '⚡ Quick Save to Cloud' : '⚡ שמור ישירות לענן')
+        : (en ? '⚡ Quick Save on Device' : '⚡ שמור ישירות במכשיר');
+    }
+    const waDirectWarn = document.getElementById('waDirectSaveWarn');
+    if (waDirectWarn) {
+      waDirectWarn.textContent = allowCloud
+        ? (en ? '⚠️ Please review detected fields above before saving directly to cloud.' : '⚠️ לפני שמירה ישירה לענן, ודא בכרטיס הזיהוי למעלה שכל הפרטים תקינים (מומלץ להשתמש ב״עריכה ואישור״).')
+        : (en ? '⚠️ Please review detected fields above before quick-saving.' : '⚠️ לפני שמירה מהירה, ודא בכרטיס הזיהוי למעלה שכל הפרטים תקינים (מומלץ להשתמש ב״עריכה ואישור״).');
+    }
+
+    // Upcoming Schedule Modal -> Subtitle & Submit button
+    const usSub = document.getElementById('usHeaderSub');
+    if (usSub) {
+      usSub.textContent = allowCloud
+        ? (en ? 'Upcoming jobs & stops • Live cloud sync' : 'תכנון לימים הקרובים • מסתנכרן בזמן אמת לענן')
+        : (en ? 'Saved on this device • Cloud sync unlocks on paid plans 👑' : 'שמור במכשיר זה • ☁️ סנכרון ענן נפתח למנויים');
+    }
+    const usSubmit = document.getElementById('usSubmitBtn');
+    if (usSubmit && (typeof editingScheduleItemId === 'undefined' || !editingScheduleItemId)) {
+      if (usSubmit.textContent.includes('סנכרן') || usSubmit.textContent.includes('במכשיר') || usSubmit.textContent.includes('Schedule')) {
+        usSubmit.textContent = allowCloud
+          ? (en ? '✅ Save to Schedule & Sync' : '✅ שמור בלו״ז וסנכרן לענן')
+          : (en ? '✅ Save to Schedule (On Device)' : '✅ שמור בלו״ז (במכשיר)');
+      }
+    }
+
+    // Backup & Restore Modal -> Cloud vs Device wording
+    const brSub = document.getElementById('brModalSubtitle');
+    if (brSub) {
+      brSub.textContent = allowCloud
+        ? (en ? 'Full JSON export/import • Deleted items trash • Cloud Time Machine' : 'גיבוי ושחזור מלא JSON • סל מחזור למחיקות • מכונת זמן בענן')
+        : (en ? 'Full JSON export/import • Local Trash & Time Machine (Cloud backup on paid plans 👑)' : 'גיבוי ושחזור מלא JSON • סל מחזור ומכונת זמן במכשיר (גיבוי ענן למנויים 👑)');
+    }
+    const brTrashDesc = document.getElementById('brTrashDesc');
+    if (brTrashDesc) {
+      brTrashDesc.textContent = allowCloud
+        ? (en ? 'Deleted items are kept safely here (last 50 in cloud & device) and can be restored in one tap.' : 'כל משימה שנמחקת נשמרת כאן אוטומטית (עד 50 אחרונות בענן ובמכשיר) וניתנת לשחזור מלא בלחיצת כפתור — גם אחרי שעברו 5 שניות.')
+        : (en ? 'Deleted items are kept locally on this device (last 50) and can be restored anytime. Upgrade for cloud backup.' : 'כל משימה שנמחקת נשמרת כאן אוטומטית במכשיר (עד 50 אחרונות) וניתנת לשחזור בלחיצת כפתור. לגיבוי אוטומטי בענן נדרש מנוי.');
+    }
+    const brCpTitle = document.getElementById('brCheckpointTitle');
+    if (brCpTitle) {
+      brCpTitle.textContent = allowCloud
+        ? (en ? '📸 Create a Pinned Restore Point Now (Cloud-Saved):' : '📸 יצירת נקודת שחזור נעוצה עכשיו (נשמרת גם בענן):')
+        : (en ? '📸 Create a Pinned Restore Point Now (Saved on Device):' : '📸 יצירת נקודת שחזור נעוצה עכשיו (נשמרת במכשיר):');
+    }
+    const brTimeDesc = document.getElementById('brTimelineDesc');
+    if (brTimeDesc) {
+      brTimeDesc.textContent = allowCloud
+        ? (en ? 'Every list edit saves an automatic rollback point (up to 20 versions in cloud & device). Your highest-count snapshot is always protected.' : 'כל שינוי ברשימת היעדים שומר אוטומטית נקודת חזרה לאחור (עד 20 גרסאות בענן ובמכשיר). הנקודה עם המספר הגבוה ביותר נשמרת מוגנת תמיד.')
+        : (en ? 'Every list edit saves an automatic rollback point on this device (up to 20 versions). Upgrade for cloud sync & backup.' : 'כל שינוי ברשימת האתרים שומר אוטומטית נקודת חזרה לאחור במכשיר (עד 20 גרסאות). לגיבוי ענן אוטומטי נדרש מנוי.');
+    }
 
     // 13. Guest Free Mode Menu Polish (clear Sign-In / Cloud Backup CTA, hide PINs)
     const guest = isGuestActive();

@@ -8,7 +8,19 @@ const sb = (window.supabase && SUPABASE_URL && SUPABASE_ANON_KEY)
 
 function hasCloudBackend() {
   const org = window.TenantEngine && window.TenantEngine.getActiveOrg();
-  return Boolean(sb && org && !org.is_guest);
+  if (!sb || !org || org.is_guest) return false;
+  if (window.BillingEngine && window.BillingEngine.hasFeature && !window.BillingEngine.hasFeature('cloud_sync')) {
+    return false;
+  }
+  return true;
+}
+
+function setIdleSyncState() {
+  if (hasCloudBackend()) {
+    setSyncState('online');
+  } else {
+    setSyncState('local');
+  }
 }
 
 function getCurrentOrgId() {
@@ -459,11 +471,17 @@ async function flushPreviousUndoIfPending() {
 }
 
 async function commitOutboxNow() {
+  if (!hasCloudBackend()) {
+    offlineOutbox = [];
+    updateOfflineQueueBanner();
+    setSyncState('local');
+    return;
+  }
   if (!offlineOutbox.length) return;
   setSyncState('syncing');
   const ok = await flushOfflineOutbox();
   if (ok) {
-    setSyncState('online');
+    setIdleSyncState();
   } else {
     setSyncState('offline', 'שמור במכשיר — יסתנכרן כשתחזור הקליטה');
   }
@@ -486,11 +504,19 @@ function startUndoWindow(snapshot, actionLabel) {
   if (progBar) progBar.style.width = '100%';
   if (bar) bar.classList.remove('hidden');
 
-  // Show pending status in sync badge while waiting 5 seconds before cloud push
-  const dot = document.getElementById('syncDot');
-  const txt = document.getElementById('syncText');
-  if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-300 animate-pulse';
-  if (txt) txt.textContent = 'ממתין 5 שנ׳...';
+  const undoPrefixEl = document.getElementById('undoToastSubPrefix');
+  if (undoPrefixEl) {
+    undoPrefixEl.textContent = hasCloudBackend()
+      ? (isEnUi() ? 'Cloud sync paused for ' : 'הסנכרון לענן מושהה ל-')
+      : (isEnUi() ? 'Saved on device • Undo available for ' : 'נשמר במכשיר • ניתן לבטל תוך ');
+  }
+  // Show pending status in sync badge only when cloud sync is active
+  if (hasCloudBackend()) {
+    const dot = document.getElementById('syncDot');
+    const txt = document.getElementById('syncText');
+    if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-300 animate-pulse';
+    if (txt) txt.textContent = isEnUi() ? 'Syncing in 5s...' : 'ממתין 5 שנ׳...';
+  }
 
   undoDeadlineMs = Date.now() + UNDO_WINDOW_MS;
 
@@ -556,10 +582,10 @@ async function triggerUndoAction() {
     renderUpcomingScheduleModalList();
   }
 
-  if (offlineOutbox.length > 0) {
+  if (hasCloudBackend() && offlineOutbox.length > 0) {
     await commitOutboxNow();
   } else {
-    setSyncState('online');
+    setIdleSyncState();
   }
 }
 
@@ -2344,13 +2370,7 @@ function initEditModeState() {
 }
 
 function handleSyncBadgeClick() {
-  if (window.TenantEngine && window.TenantEngine.isGuestMode && window.TenantEngine.isGuestMode()) {
-    if (window.BillingEngine && window.BillingEngine.openOwnerAuthModal) {
-      window.BillingEngine.openOwnerAuthModal('signup', false);
-    }
-    return;
-  }
-  if (isManagerMode()) {
+  if (!hasCloudBackend() || isManagerMode()) {
     openSqlModal();
   } else {
     manualRefresh();
@@ -3744,6 +3764,11 @@ function flushPendingSyncIfIdle() {
 
 // ==================== OFFLINE SYNC QUEUE (OUTBOX) ====================
 function enqueueOfflineOp(op) {
+  if (!hasCloudBackend()) {
+    saveLocalCache();
+    updateOfflineQueueBanner();
+    return;
+  }
   offlineOutbox = offlineOutbox.filter(item => {
     if (item.type === op.type && item.key === op.key) return false;
     if (op.type === 'upsert_ticket' && item.type === 'delete_ticket' && item.key === op.key) return false;
@@ -3759,7 +3784,7 @@ function updateOfflineQueueBanner() {
   const banner = document.getElementById('offlineQueueBanner');
   const countEl = document.getElementById('offlineQueueCount');
   if (!banner || !countEl) return;
-  if (offlineOutbox.length > 0) {
+  if (hasCloudBackend() && offlineOutbox.length > 0) {
     countEl.textContent = String(offlineOutbox.length);
     banner.classList.remove('hidden');
   } else {
@@ -3992,9 +4017,8 @@ function setSyncState(state, detailMsg = '') {
   }
 
   if (state === 'local') {
-    const isGuest = Boolean(window.TenantEngine && window.TenantEngine.isGuestMode && window.TenantEngine.isGuestMode());
     if (dot) dot.className = 'w-2 h-2 rounded-full bg-sky-300';
-    if (txt) txt.textContent = isGuest ? (isEnUi() ? 'Saved on Device' : 'שמור במכשיר') : (isEnUi() ? 'Local Mode' : 'מצב מקומי');
+    if (txt) txt.textContent = isEnUi() ? 'Saved on Device' : 'שמור במכשיר';
     if (banner) banner.classList.add('hidden');
     if (modalStatus) modalStatus.textContent = '💾 ' + (detailMsg || (isEnUi() ? 'Local mode active — data saved on this device' : 'מצב מקומי פעיל — הנתונים שמורים במכשיר זה'));
   } else if (state === 'online') {
@@ -4284,6 +4308,7 @@ function loadLocalCache() {
   loadMaterialsDictionaryState();
   loadCustomMaterialsLocal();
   loadShoppingItemsState();
+  if (!hasCloudBackend()) archiveLoaded = true;
   invalidatePerfCaches();
 }
 
@@ -4745,8 +4770,19 @@ async function ensureArchiveLoaded(showFeedback = false) {
 
 async function syncFromCloud(seedIfEmpty = false) {
   if (!hasCloudBackend()) {
-    setSyncState('local', isEnUi() ? 'Local mode — data saved on this device' : 'מצב מקומי — הנתונים נשמרים במכשיר');
-    return;
+    const _org = window.TenantEngine && window.TenantEngine.getActiveOrg();
+    if (sb && _org && !_org.is_guest) {
+      try {
+        await window.TenantEngine.pullActiveOrgFromCloud(sb);
+        if (window.BillingEngine && window.BillingEngine.refreshUi) window.BillingEngine.refreshUi();
+      } catch (e) {}
+    }
+    if (!hasCloudBackend()) {
+      archiveLoaded = true;
+      updateArchiveMenuUi();
+      setSyncState('local', isEnUi() ? 'Free Plan — data saved locally on this device. Cloud sync unlocks on paid plans.' : 'גרסה חינמית — הנתונים נשמרים במכשיר זה בלבד. סנכרון ענן נפתח למנויים.');
+      return;
+    }
   }
   if (isSyncingNow) return;
   isSyncingNow = true;
@@ -7751,14 +7787,45 @@ async function closeDirectoryModal() {
   flushPendingSyncIfIdle();
 }
 
+
+function buildRegionSelectOptionsHtml(regionsListArr, includeAllOption = false) {
+  const en = isEnUi();
+  const fallbackReg = getDefaultRegionName();
+  const list = (Array.isArray(regionsListArr) && regionsListArr.length) ? regionsListArr : [fallbackReg];
+  const isSolo = Boolean(window.BillingEngine && window.BillingEngine.isSoloPlan && window.BillingEngine.isSoloPlan());
+  let html = list.map(r => {
+    const label = isSolo
+      ? (en ? `${r} (1 region included)` : `${r} (אזור 1 בחבילה)`)
+      : r;
+    return `<option value="${escapeAttr(r)}">${escapeHtml(label)}</option>`;
+  }).join('');
+  if (includeAllOption) {
+    html += `<option value="ALL">${en ? 'All Regions' : 'ארצי (כל האזורים)'}</option>`;
+  }
+  if (isSolo) {
+    html += `<option value="__UPGRADE_REGIONS__">${en ? '👑 + Unlock multiple regions (Business Plan)' : '👑 + הוסף אזורי פעילות נוספים (מנוי עסקים)'}</option>`;
+  }
+  return html;
+}
+
+function handleRegionSelectUpgradeGuard(selectEl, fallbackVal = '') {
+  if (!selectEl || selectEl.value !== '__UPGRADE_REGIONS__') return false;
+  const fallback = fallbackVal || regionsList[0] || getDefaultRegionName();
+  selectEl.value = fallback;
+  if (window.BillingEngine && window.BillingEngine.openBillingModal) {
+    const en = isEnUi();
+    window.BillingEngine.openBillingModal(en
+      ? 'Managing multiple operating regions & regional managers is included in Business & Teams (up to 5 regions) and Premium (unlimited).'
+      : 'ניהול מספר אזורי פעילות ומנהלי אזורים נפתח החל מחבילת "עסקים וצוותים" (עד 5 אזורים) ובחבילת פרימיום (ללא הגבלה).');
+  }
+  return true;
+}
+
 function renderDirectoryLists() {
   updateRestoreBackupButtonUi();
   const regions = getAllRegions();
 
-  const fallbackReg = getDefaultRegionName();
-  const regionOpts = regions.length
-    ? regions.map(r => `<option value="${escapeAttr(r)}">${escapeHtml(r)}</option>`).join('')
-    : `<option value="${escapeAttr(fallbackReg)}">${escapeHtml(fallbackReg)}</option>`;
+  const regionOpts = buildRegionSelectOptionsHtml(regions, false);
   const newGardenReg = document.getElementById('newGardenRegionSelect');
   if (newGardenReg) newGardenReg.innerHTML = regionOpts;
   const bulkReg = document.getElementById('bulkRegionSelect');
@@ -8166,7 +8233,8 @@ function toggleBulkPaste() {
 async function applyBulkGardens(replaceAll) {
   if (!isManagerMode()) return;
   const raw = document.getElementById('bulkGardensTextarea').value;
-  const selectedRegion = document.getElementById('bulkRegionSelect').value || regionsList[0] || getDefaultRegionName();
+  const _rawBulkReg = document.getElementById('bulkRegionSelect').value;
+  const selectedRegion = (_rawBulkReg && _rawBulkReg !== '__UPGRADE_REGIONS__') ? _rawBulkReg : (regionsList[0] || getDefaultRegionName());
   const lines = raw.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   if (!lines.length) return;
   const baseCount = replaceAll ? 0 : gardensList.length;
@@ -8251,7 +8319,7 @@ async function addGardenItem() {
   const address = addrInp.value.trim();
   const town = townInp.value.trim() || extractTownFromGardenLabel(rawName, address) || 'כללי';
   const cleanName = stripTownSuffix(rawName, town) || rawName;
-  const region = regSel.value || inferRegionFromTown(town);
+  const region = (regSel.value && regSel.value !== '__UPGRADE_REGIONS__') ? regSel.value : inferRegionFromTown(town);
 
   gardensList.unshift({
     id: makeId('g'),
@@ -8315,7 +8383,7 @@ function openAddressModal(gardenId, fallbackKindergarten = '', fallbackTown = ''
   const regions = getAllRegions();
   const regChoices = regions.length ? regions : [getDefaultRegionName()];
   const regSel = document.getElementById('amRegionSelect');
-  regSel.innerHTML = regChoices.map(r => `<option value="${escapeAttr(r)}">${escapeHtml(r)}</option>`).join('');
+  regSel.innerHTML = buildRegionSelectOptionsHtml(regChoices, false);
   regSel.value = (g.region && regChoices.includes(g.region)) ? g.region : regChoices[0];
 
   document.getElementById('amGardenName').textContent = gardenNameWithAddressText(g);
@@ -8420,7 +8488,8 @@ async function saveAddressModal() {
   const newTown = document.getElementById('amTownInput').value.trim() || oldGarden.town;
   const rawNewNameInput = document.getElementById('amNameInput').value.trim() || oldGarden.name;
   const rawNewName = stripTownSuffix(rawNewNameInput, newTown) || rawNewNameInput;
-  const newRegion = document.getElementById('amRegionSelect').value;
+  const _rawAmReg = document.getElementById('amRegionSelect').value;
+  const newRegion = (_rawAmReg && _rawAmReg !== '__UPGRADE_REGIONS__') ? _rawAmReg : oldGarden.region;
   const newAddress = document.getElementById('amAddressInput').value.trim();
   const newContactName = (document.getElementById('amContactNameInput')?.value || '').trim();
   const newContactPhone = (document.getElementById('amContactPhoneInput')?.value || '').trim();
@@ -8567,7 +8636,53 @@ function renderCloudStatusModal() {
   const connEl = document.getElementById('cloudStatusConnBadge');
   const queueEl = document.getElementById('cloudStatusQueueVal');
   const lastEl = document.getElementById('cloudStatusLastSyncVal');
+  const storageEl = document.getElementById('cloudStatusStorageVal');
+  const descEl = document.getElementById('cloudStatusDescBox');
+  const syncNowBtn = document.getElementById('cloudStatusSyncBtn');
+  const upgradeBtn = document.getElementById('cloudStatusUpgradeBtn');
   const en = isEnUi();
+  const cloudEnabled = hasCloudBackend();
+
+  if (!cloudEnabled) {
+    if (connEl) {
+      connEl.textContent = en ? '💾 Local Device Only' : '💾 שמור במכשיר בלבד';
+      connEl.className = 'text-xs sm:text-sm font-extrabold text-sky-800 mt-1';
+    }
+    if (queueEl) {
+      queueEl.textContent = en ? 'Local Mode' : 'ללא סנכרון ענן';
+      queueEl.className = 'text-xs sm:text-sm font-extrabold text-slate-600 mt-1';
+    }
+    if (lastEl) {
+      lastEl.textContent = en ? 'Paid plans only' : 'זמין למנויים';
+      lastEl.className = 'text-xs sm:text-sm font-extrabold text-amber-800 mt-1';
+    }
+    if (storageEl) {
+      storageEl.textContent = en ? '🔒 Paid Feature' : '🔒 ענן למנויים 👑';
+      storageEl.className = 'text-xs sm:text-sm font-extrabold text-amber-800 mt-1';
+    }
+    if (descEl) {
+      descEl.className = 'text-xs text-amber-950 bg-amber-50 border border-amber-300 rounded-xl p-3 leading-relaxed font-semibold';
+      descEl.textContent = en
+        ? 'On the Free plan, all sites and work orders are saved locally on this device only. Upgrade to Basic ($6/mo) or above to enable automatic Cloud Sync, photo backup, and access from PC & phone.'
+        : 'בגרסה החינמית כל האתרים והקריאות נשמרים מקומית במכשיר זה בלבד. כדי להפעיל סנכרון אוטומטי לענן, גיבוי תמונות וגישה מהמחשב ומהנייד — יש לשדרג לחבילת בסיס (25 ₪ לחודש) ומעלה.';
+    }
+    if (syncNowBtn) syncNowBtn.classList.add('hidden');
+    if (upgradeBtn) upgradeBtn.classList.remove('hidden');
+    return;
+  }
+
+  if (syncNowBtn) syncNowBtn.classList.remove('hidden');
+  if (upgradeBtn) upgradeBtn.classList.add('hidden');
+  if (storageEl) {
+    storageEl.textContent = en ? '☁️ Auto-Backup' : '☁️ גיבוי אוטומטי';
+    storageEl.className = 'text-xs sm:text-sm font-extrabold text-teal-800 mt-1';
+  }
+  if (descEl) {
+    descEl.className = 'text-xs text-slate-600 bg-teal-50/70 border border-teal-200/80 rounded-xl p-3 leading-relaxed';
+    descEl.textContent = en
+      ? 'All your workspace data and photos sync automatically across devices. If you go offline, changes are stored safely on your device and synced once reconnected.'
+      : 'כל הנתונים והתמונות של העסק שלך מסתנכרנים אוטומטית בין כל המכשירים. במקרה של ניתוק אינטרנט, הפעולות נשמרות זמנית במכשיר ונשלחות אוטומטית כשהקליטה חוזרת.';
+  }
 
   if (connEl) {
     if (currentCloudSyncState === 'online' && offlineOutbox.length === 0) {
@@ -8576,9 +8691,6 @@ function renderCloudStatusModal() {
     } else if (currentCloudSyncState === 'syncing') {
       connEl.textContent = en ? '🔄 Syncing...' : '🔄 מסנכרן...';
       connEl.className = 'text-xs sm:text-sm font-extrabold text-amber-700 mt-1';
-    } else if (currentCloudSyncState === 'local') {
-      connEl.textContent = en ? '💾 Local Only' : '💾 מצב מקומי';
-      connEl.className = 'text-xs sm:text-sm font-extrabold text-sky-700 mt-1';
     } else {
       connEl.textContent = en ? '📡 Offline' : '📡 מנותק זמנית';
       connEl.className = 'text-xs sm:text-sm font-extrabold text-rose-700 mt-1';
@@ -8596,6 +8708,7 @@ function renderCloudStatusModal() {
   }
 
   if (lastEl) {
+    lastEl.className = 'text-xs sm:text-sm font-extrabold text-slate-900 mt-1';
     if (lastCloudSyncTimeIso) {
       const d = new Date(lastCloudSyncTimeIso);
       lastEl.textContent = d.toLocaleTimeString(en ? 'en-US' : 'he-IL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -9247,7 +9360,7 @@ function persistMaterialsDictionaryState() {
   // Fire-and-forget cloud sync if idle
   if (!undoCommitTimeout && navigator.onLine !== false) {
     flushOfflineOutbox().then(ok => {
-      if (ok) setSyncState('online');
+      if (ok) setIdleSyncState();
     }).catch(() => {});
   }
 }
@@ -9312,7 +9425,7 @@ function ensureMaterialInCatalog(rawName) {
     saveLocalCache();
     if (!undoCommitTimeout && navigator.onLine !== false) {
       flushOfflineOutbox().then(ok => {
-        if (ok) setSyncState('online');
+        if (ok) setIdleSyncState();
       }).catch(() => {});
     }
   }
@@ -11033,7 +11146,11 @@ function initUpcomingScheduleFormDefaults() {
   const submitBtn = document.getElementById('usSubmitBtn');
   const cancelBtn = document.getElementById('usCancelEditBtn');
   if (titleEl) titleEl.textContent = '➕ הוספת עבודה ללו״ז לימים הקרובים';
-  if (submitBtn) submitBtn.textContent = '✅ שמור בלו״ז וסנכרן לענן';
+  if (submitBtn) {
+    submitBtn.textContent = hasCloudBackend()
+      ? (isEnUi() ? '✅ Save to Schedule & Sync' : '✅ שמור בלו״ז וסנכרן לענן')
+      : (isEnUi() ? '✅ Save to Schedule (On Device)' : '✅ שמור בלו״ז (במכשיר)');
+  }
   if (cancelBtn) cancelBtn.classList.add('hidden');
 
   const dateInp = document.getElementById('usDateInput');
@@ -11043,7 +11160,7 @@ function initUpcomingScheduleFormDefaults() {
   const regSel = document.getElementById('usRegionSelect');
   if (regSel) {
     const defaultReg = (homeRegion && regions.includes(homeRegion)) ? homeRegion : (regions[0] || (regionsList[0] || getDefaultRegionName()));
-    regSel.innerHTML = regions.map(r => `<option value="${escapeAttr(r)}">${escapeHtml(r)}</option>`).join('');
+    regSel.innerHTML = buildRegionSelectOptionsHtml(regions, false);
     regSel.value = defaultReg;
   }
 
@@ -11067,6 +11184,8 @@ function resetUpcomingScheduleForm() {
 }
 
 function onUsFormRegionChange() {
+  const regSel = document.getElementById('usRegionSelect');
+  if (handleRegionSelectUpgradeGuard(regSel, homeRegion || regionsList[0] || getDefaultRegionName())) return;
   const searchInp = document.getElementById('usGardenSearch');
   if (searchInp) searchInp.value = '';
   usDraftTicketIds = new Set();
