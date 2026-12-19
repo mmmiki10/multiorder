@@ -65,10 +65,17 @@
     <h1>מחיקת חשבון ונתונים — MultiOrder</h1>
     <p>
       עמוד זה מיועד למשתמשי האפליקציה <strong>MultiOrder</strong> (מפתח: <strong>Michael Ram</strong>)
-      ומפרט כיצד לבקש מחיקה של חשבון המשתמש והנתונים המשויכים אליו.
+      ומפרט כיצד לבקש מחיקה מלאה של חשבון המשתמש, או מחיקה חלקית של נתונים/רשומות ספציפיות מבלי למחוק את החשבון כולו.
     </p>
 
-    <h2>שלבים לבקשת מחיקת חשבון</h2>
+    <h2>אפשרות א': מחיקת נתונים או רשומות בלבד (ללא מחיקת החשבון)</h2>
+    <ol>
+      <li>אם יש לך הרשאת ניהול בארגון, ניתן להסיר או לעדכן רשומות, הזמנות, קריאות או קבצים רלוונטיים ישירות מתוך האפליקציה.</li>
+      <li>לחלופין, שלח אימייל לכתובת <a href="mailto:mmmiki10@gmail.com?subject=MultiOrder%20Partial%20Data%20Deletion%20Request">mmmiki10@gmail.com</a> עם הנושא <code>MultiOrder Partial Data Deletion Request</code> וציין אילו נתונים בדיוק תרצה למחוק.</li>
+      <li>לאחר אימות זהות/הרשאה, הבקשה תטופל בתוך עד 30 ימי עסקים.</li>
+    </ol>
+
+    <h2>אפשרות ב': מחיקה מלאה של החשבון וכל הנתונים המשויכים</h2>
     <ol>
       <li>שלח אימייל לכתובת <a href="mailto:mmmiki10@gmail.com?subject=MultiOrder%20Account%20Deletion%20Request">mmmiki10@gmail.com</a> עם הנושא <code>MultiOrder Account Deletion Request</code>.</li>
       <li>ציין בהודעה את כתובת האימייל המשויכת לחשבון ב-MultiOrder (ואם קיים — מזהה הארגון/החברה).</li>
@@ -78,12 +85,14 @@
     <div class="box">
       <strong>פנייה מהירה:</strong>
       <br />
-      <a class="btn" href="mailto:mmmiki10@gmail.com?subject=MultiOrder%20Account%20Deletion%20Request">שליחת בקשת מחיקה במייל</a>
+      <a class="btn" href="mailto:mmmiki10@gmail.com?subject=MultiOrder%20Account%20Deletion%20Request">בקשת מחיקת חשבון במייל</a>
+      <a class="btn" style="margin-right: 8px;" href="mailto:mmmiki10@gmail.com?subject=MultiOrder%20Partial%20Data%20Deletion%20Request">בקשת מחיקת נתונים בלבד</a>
     </div>
 
     <h2>אילו נתונים נמחקים ואילו נשמרים</h2>
     <ul>
-      <li><strong>נתונים שיימחקו:</strong> פרטי המשתמש במערכת האימות (Supabase Auth), פרופיל המשתמש, ונתוני העבודה/הזמנות/הקריאות המשויכים לחשבון (בכפוף להרשאות מנהל הארגון).</li>
+      <li><strong>במחיקת נתונים בלבד:</strong> הרשומות או הקבצים המבוקשים יוסרו (בכפוף להרשאות הארגון), והחשבון יישאר פעיל.</li>
+      <li><strong>במחיקת חשבון מלאה:</strong> פרטי המשתמש במערכת האימות (Supabase Auth), פרופיל המשתמש, ונתוני העבודה/הזמנות/הקריאות המשויכים לחשבון יימחקו (בכפוף להרשאות מנהל הארגון).</li>
       <li><strong>נתונים שעשויים להישמר זמנית:</strong> רשומות חיוב, קבלות או יומני ביקורת נדרשים לצורכי חשבונאות, מניעת הונאות או עמידה בחובות חוקיות — לתקופה הנדרשת לפי דין.</li>
     </ul>
 
@@ -93,10 +102,17 @@
       <h1>Account &amp; Data Deletion — MultiOrder</h1>
       <p>
         This page explains how users of <strong>MultiOrder</strong> (Developer: <strong>Michael Ram</strong>)
-        can request deletion of their account and associated data.
+        can request either partial deletion of specific data without deleting their account, or full deletion of their account and associated data.
       </p>
 
-      <h2>How to Request Deletion</h2>
+      <h2>Option A: Delete Specific Data Only (Keep Account)</h2>
+      <ol>
+        <li>If authorized within your organization, remove or update specific records, orders, tickets, or attachments in the app.</li>
+        <li>Alternatively, email <a href="mailto:mmmiki10@gmail.com?subject=MultiOrder%20Partial%20Data%20Deletion%20Request">mmmiki10@gmail.com</a> with the subject <code>MultiOrder Partial Data Deletion Request</code> and list the exact data to remove.</li>
+        <li>Once verified, requests are processed within up to 30 business days.</li>
+      </ol>
+
+      <h2>Option B: Full Account &amp; Data Deletion</h2>
       <ol>
         <li>Email <a href="mailto:mmmiki10@gmail.com?subject=MultiOrder%20Account%20Deletion%20Request">mmmiki10@gmail.com</a> with the subject <code>MultiOrder Account Deletion Request</code>.</li>
         <li>Include the email address associated with your MultiOrder account (and organization identifier if applicable).</li>
@@ -105,7 +121,8 @@
 
       <h2>Data Deleted vs. Retained</h2>
       <ul>
-        <li><strong>Deleted:</strong> Authentication account records, user profile, and associated operational records (subject to organization admin controls).</li>
+        <li><strong>Partial data deletion:</strong> Requested records or attachments are removed (subject to organization controls) while the account remains active.</li>
+        <li><strong>Full account deletion:</strong> Authentication account records, user profile, and associated operational records are deleted (subject to organization admin controls).</li>
         <li><strong>Retained as required:</strong> Billing records, tax/audit logs, or security records required by applicable law or fraud prevention.</li>
       </ul>
 
