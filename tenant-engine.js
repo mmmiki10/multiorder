@@ -2626,8 +2626,7 @@ window.TenantEngine = (function () {
       contact,
       details,
       subject,
-      text: lines.filter((l, idx) => l !== '' || idx === lines.length - 2).join('
-').trim()
+      text: lines.filter((l, idx) => l !== '' || idx === lines.length - 2).join('\n').trim()
     };
   }
 
