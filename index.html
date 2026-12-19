@@ -2218,42 +2218,43 @@
 
   <!-- ==================== MODAL: SAFETY & HEALTH REPORT SCANNER ==================== -->
   <div id="reportScannerModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white w-full max-w-2xl rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl max-h-[93vh] overflow-y-auto">
+    <div class="bg-white w-full max-w-2xl rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl max-h-[94vh] overflow-y-auto">
       <div class="flex items-center justify-between pb-3 border-b border-slate-100">
         <div class="flex items-center gap-2.5">
           <span class="w-10 h-10 rounded-xl bg-sky-100 text-sky-800 flex items-center justify-center text-xl">📄</span>
           <div>
-            <h3 id="rsModalTitle" class="text-base sm:text-lg font-extrabold text-slate-900">קליטת רשימה / סריקת מסמך</h3>
-            <p id="rsModalSubtitle" class="text-[11px] text-slate-500">המרת טקסט, תמונה או PDF למשימות מסודרות לבדיקה לפני העלאה</p>
+            <h3 id="rsModalTitle" class="text-base sm:text-lg font-extrabold text-slate-900">סריקת דוח / קליטת רשימת תקלות</h3>
+            <p id="rsModalSubtitle" class="text-[11px] text-slate-500">מסגור מדויק של הקריאות • זיהוי אוטומטי של סוג הדוח • סינון רעשים וכיתובים לא קשורים</p>
           </div>
         </div>
-        <button onclick="closeReportScannerModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center">✕</button>
+        <button type="button" onclick="closeReportScannerModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center">✕</button>
       </div>
 
       <div class="mt-3.5 space-y-3.5">
         <!-- Proper Upload Guidelines (Prevents Mistakes) -->
         <details id="rsGuidelinesDetails" class="bg-sky-50/90 border border-sky-200 rounded-2xl p-3 text-xs text-sky-950">
           <summary class="font-extrabold text-sky-900 cursor-pointer select-none flex items-center justify-between gap-2">
-            <span>💡 הנחיות להעלאה תקינה ומניעת טעויות (מומלץ לקרוא)</span>
+            <span>💡 איך מקבלים סריקה נקייה ומדויקת? (מומלץ לקרוא)</span>
             <span class="text-[10px] font-bold text-sky-700 bg-white border border-sky-200 px-2 py-0.5 rounded-full">הסתר / הצג</span>
           </summary>
           <ul class="mt-2 pt-2 border-t border-sky-200/80 space-y-1.5 text-[11px] leading-relaxed font-semibold text-slate-700 list-disc list-inside">
-            <li><b class="text-slate-900">רשימה ליעד אחד?</b> בחר קודם את <b>האזור והיעד</b> בתיבות ברירת המחדל למטה — כדי שכל הפריטים ישויכו אליו אוטומטית.</li>
-            <li><b class="text-slate-900">הדבקת רשימה:</b> רשום כל פריט בשורה נפרדת (<code class="bg-white px-1 rounded border border-sky-200">1.</code>, <code class="bg-white px-1 rounded border border-sky-200">2.</code> או <code class="bg-white px-1 rounded border border-sky-200">-</code>).</li>
-            <li><b class="text-slate-900">צילום דוח או PDF:</b> צלם ישר, בתאורה טובה וללא צל — עמוד אחד בכל פעם. אם ה-PDF סרוק כתמונה ללא טקסט, העלה צילום מסך שלו כ"תמונה".</li>
-            <li><b class="text-slate-900">חובת בדיקה לפני אישור:</b> לאחר הקליטה יש לעבור על כל הפריטים שנוצרו ולוודא שיוך יעד, קטגוריה ודחיפות לפני אישור.</li>
+            <li><b class="text-slate-900">✂️ מסגור הקריאות עצמן (הכי מדויק!):</b> כשמעלים צילום או PDF סרוק, נפתח מסך מסגור — גרור באצבע או בעכבר מסגרת סביב כל קריאה (או סביב טבלת הליקויים בלבד), בלי הלוגו, החתימות ושורות ה״תקין״.</li>
+            <li><b class="text-slate-900">🔍 זיהוי אוטומטי של סוג הדוח:</b> המערכת מזהה לבד אם מדובר ב<b>דוח בריאות / תברואה</b>, <b>דוח בטיחות</b> או <b>דוח ליקויים שוטף</b>, ומסננת כיתובים לא קשורים ושורות תקינות.</li>
+            <li><b class="text-slate-900">רשימה ליעד אחד?</b> בחר קודם את <b>האזור והיעד</b> בתיבות ברירת המחדל למטה כדי שכל הפריטים ישויכו אוטומטית.</li>
+            <li><b class="text-slate-900">פספוס או טעות?</b> כל שורה שסוננה נשמרת בלשונית <b>🚫 סוננו</b> וניתן להחזיר אותה בלחיצה אחת.</li>
           </ul>
         </details>
 
-        <!-- Step 1: Report Context (Optional Default Garden/Region + Report Type) -->
+        <!-- Step 1: Report Context (Default Region/Garden + Report Type) -->
         <div class="bg-slate-50 border border-slate-200/90 rounded-2xl p-3 space-y-2.5">
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div>
               <label class="block text-[11px] font-bold text-slate-600 mb-1">סוג הדוח:</label>
               <select id="rsReportType" onchange="reanalyzeReportText()" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900">
                 <option value="auto">🔍 זיהוי אוטומטי</option>
-                <option value="checklist">📋 צ׳קליסט / רשימת משימות</option>
-                <option value="safety">🛡️ דוח יועץ בטיחות</option>
+                <option value="health">🏥 דוח בריאות / תברואה</option>
+                <option value="safety">🛡️ דוח בטיחות</option>
+                <option value="routine">🛠️ דוח ליקויים שוטף</option>
               </select>
             </div>
             <div>
@@ -2284,6 +2285,72 @@
             </button>
           </div>
 
+          <!-- Optional Quick Button to Open Loaded PDF in Visual Framing Mode -->
+          <div id="rsPdfVisualCropNotice" class="hidden bg-indigo-50 border border-indigo-200 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+            <span class="text-[11px] font-bold text-indigo-950">📄 ה-PDF נקרא — הטבלה התבלגנה או רוצה למסגר קריאות ספציפיות?</span>
+            <button type="button" onclick="openLoadedPdfInVisualCropStudio()" class="bg-indigo-700 hover:bg-indigo-800 text-white text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg shadow-2xs transition">✂️ פתח למסגור ויזואלי</button>
+          </div>
+
+          <!-- ==================== INTERACTIVE VISUAL FRAMING / CROPPING STUDIO ==================== -->
+          <div id="rsCropStudioBox" class="hidden bg-slate-900 text-white rounded-2xl p-3 space-y-2.5 border-2 border-teal-500 shadow-lg">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-base">✂️</span>
+                <div class="min-w-0">
+                  <div class="text-xs sm:text-sm font-extrabold text-white leading-tight">מסגור הקריאות על הדוח</div>
+                  <div class="text-[10.5px] text-teal-200 font-semibold">גרור באצבע/עכבר סביב כל קריאה בנפרד (או סביב טבלת הליקויים)</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <div id="rsCropPageControls" class="hidden flex items-center gap-1 bg-white/10 rounded-lg px-1.5 py-1 text-[11px] font-extrabold">
+                  <button type="button" id="rsCropPrevPageBtn" onclick="changeReportCropPdfPage(-1)" class="px-1.5 py-0.5 rounded bg-white/15 hover:bg-white/25 transition">▶</button>
+                  <span id="rsCropPageLabel" class="px-1 text-amber-300">עמוד 1/1</span>
+                  <button type="button" id="rsCropNextPageBtn" onclick="changeReportCropPdfPage(1)" class="px-1.5 py-0.5 rounded bg-white/15 hover:bg-white/25 transition">◀</button>
+                </div>
+                <button type="button" onclick="rotateReportCropImage()" title="סובב תמונה 90 מעלות" class="bg-white/15 hover:bg-white/25 text-white text-[11px] font-extrabold px-2 py-1.5 rounded-lg transition">↻ סובב</button>
+                <button type="button" onclick="closeReportCropStudio()" title="סגור חלון מסגור" class="bg-white/15 hover:bg-rose-600 text-white text-[11px] font-extrabold px-2 py-1.5 rounded-lg transition">✕</button>
+              </div>
+            </div>
+
+            <!-- Interactive Canvas Stage -->
+            <div id="rsCropCanvasWrap" class="relative bg-slate-950 rounded-xl overflow-hidden border border-slate-700 flex items-center justify-center">
+              <canvas id="rsCropCanvas" class="w-full max-h-[52vh] object-contain block cursor-crosshair select-none" style="touch-action: none;"></canvas>
+            </div>
+
+            <!-- Drawn Frames Chips & Quick Controls -->
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <div id="rsCropBoxesBar" class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span class="text-slate-400 font-semibold">עדיין לא סומנו מסגרות — גרור על הדוח או לחץ לסריקת כל העמוד</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" id="rsCropUndoBtn" onclick="undoLastReportCropBox()" class="hidden bg-white/15 hover:bg-white/25 text-white text-[11px] font-extrabold px-2 py-1 rounded-lg transition">↩️ מחק אחרונה</button>
+                <button type="button" id="rsCropClearBtn" onclick="clearReportCropBoxes()" class="hidden bg-rose-600/80 hover:bg-rose-600 text-white text-[11px] font-extrabold px-2 py-1 rounded-lg transition">🗑️ נקה הכל</button>
+              </div>
+            </div>
+
+            <!-- Preprocessing & Multi-Page Append Options -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-700/80 text-[11px]">
+              <label class="flex items-center gap-1.5 cursor-pointer font-bold text-teal-100">
+                <input id="rsEnhanceContrastCheckbox" type="checkbox" checked class="w-4 h-4 accent-teal-500" />
+                <span>✨ חידוד ניגודיות שחור-לבן (מומלץ)</span>
+              </label>
+              <label class="flex items-center gap-1.5 cursor-pointer font-bold text-slate-300">
+                <input id="rsAppendScanCheckbox" type="checkbox" class="w-4 h-4 accent-amber-400" />
+                <span>➕ צרף לסריקה קיימת (מעמודים קודמים)</span>
+              </label>
+            </div>
+
+            <!-- Scan Action Buttons -->
+            <div class="flex flex-wrap gap-2 pt-0.5">
+              <button type="button" id="rsRunCropOcrBtn" onclick="runOcrOnReportCropBoxes()" class="flex-1 bg-teal-500 hover:bg-teal-400 active:scale-[0.99] text-slate-950 font-extrabold text-xs sm:text-sm py-2.5 px-4 rounded-xl shadow transition">
+                🔍 סרוק את כל העמוד
+              </button>
+              <button type="button" onclick="selectFullPageCropBox()" class="bg-white/15 hover:bg-white/25 text-white font-bold text-xs py-2.5 px-3 rounded-xl transition">
+                🖼️ סמן הכל
+              </button>
+            </div>
+          </div>
+
           <!-- OCR / PDF Extraction Progress Bar -->
           <div id="rsProgressBox" class="hidden bg-sky-50 border border-sky-200 rounded-xl p-2.5 space-y-1.5">
             <div class="flex items-center justify-between text-xs font-extrabold text-sky-950">
@@ -2305,6 +2372,9 @@
           </div>
         </div>
 
+        <!-- Auto-Detected Document Type Banner (Health / Safety / Routine) -->
+        <div id="rsDetectedTypeBanner" class="hidden rounded-2xl p-3 border-2 flex flex-wrap items-center justify-between gap-2"></div>
+
         <!-- Step 2: Live Classification Summary & Mandatory Review -->
         <div id="rsResultsWrapper" class="hidden space-y-3">
           <!-- Prominent Mandatory Verification Warning Banner -->
@@ -2314,19 +2384,19 @@
               <span>חובה לעבור על כל הפריטים ולוודא שהפרטים נכונים לפני אישור והעלאה!</span>
             </div>
             <p class="text-[11px] font-semibold text-amber-900 leading-relaxed">
-              זיהוי אוטומטי עלול לטעות בשם היעד או בפיצול השורות. בדוק בכל שורה את <b>היעד, הפירוט, הקטגוריה והדחיפות</b> לפני האישור.
+              בדוק בכל שורה את <b>היעד, הפירוט, הקטגוריה והדחיפות</b>. שורות שסוננו ככיתוב לא קשור או ״תקין״ שמורות בלשונית <b>🚫 סוננו</b> למקרה שתרצה להחזיר אחת מהן.
             </p>
             <div id="rsMissingGardenAlert" class="hidden bg-rose-600 text-white text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl"></div>
           </div>
 
           <div class="grid grid-cols-2 gap-2">
             <button type="button" onclick="switchReportResultTab('maint')" id="rstab-maint" class="p-2.5 rounded-xl border-2 border-teal-700 bg-teal-50 text-right transition">
-              <div id="rsMaintTabTitle" class="text-xs font-extrabold text-teal-950">📋 פריטים לשיבוץ (<span id="rsMaintCount">0</span>)</div>
+              <div id="rsMaintTabTitle" class="text-xs font-extrabold text-teal-950">🛠️ ליקויי תחזוקה לשיבוץ (<span id="rsMaintCount">0</span>)</div>
               <div class="text-[11px] text-teal-800">עבור על הפרטים לפני העלאה</div>
             </button>
             <button type="button" onclick="switchReportResultTab('ignored')" id="rstab-ignored" class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-right transition">
-              <div id="rsIgnoredTabTitle" class="text-xs font-extrabold text-slate-700">🚫 סוננו (<span id="rsIgnoredCount">0</span>)</div>
-              <div id="rsIgnoredTabSub" class="text-[11px] text-slate-500">שורות שסוננו (לא יוכנסו)</div>
+              <div id="rsIgnoredTabTitle" class="text-xs font-extrabold text-slate-700">🚫 סוננו — לא תחזוקה (<span id="rsIgnoredCount">0</span>)</div>
+              <div id="rsIgnoredTabSub" class="text-[11px] text-slate-500">כיתובים לא קשורים / תפעול / סעיפים תקינים</div>
             </button>
           </div>
 
@@ -3714,12 +3784,12 @@
     </div>
   </div>
 
-  <script src="app-config.js?v=multiorder-v14l"></script>
-  <script src="i18n.js?v=multiorder-v14l"></script>
-  <script src="tenant-engine.js?v=multiorder-v14l"></script>
-  <script src="billing-engine.js?v=multiorder-v14l"></script>
-  <script src="app-core.js?v=multiorder-v14l"></script>
-  <script src="app-features.js?v=multiorder-v14l"></script>
+  <script src="app-config.js?v=multiorder-v14m"></script>
+  <script src="i18n.js?v=multiorder-v14m"></script>
+  <script src="tenant-engine.js?v=multiorder-v14m"></script>
+  <script src="billing-engine.js?v=multiorder-v14m"></script>
+  <script src="app-core.js?v=multiorder-v14m"></script>
+  <script src="app-features.js?v=multiorder-v14m"></script>
 
   <!-- ==================== FLOATING DOUBLE-SWIPE / BACK EXIT TOAST ==================== -->
   <div id="exitAppToastBar" class="hidden fixed bottom-24 left-4 right-4 z-[80] max-w-sm mx-auto pointer-events-none">

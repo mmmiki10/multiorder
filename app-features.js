@@ -627,10 +627,24 @@ async function handleIncomingUrlParams() {
   }
 }
 
-// ==================== SAFETY & HEALTH REPORT SCANNER + SMART FILTER ====================
+// ==================== SAFETY, HEALTH & ROUTINE REPORT SCANNER V2 (VISUAL FRAMING + AUTO-TYPE + WHITELIST) ====================
 let scannedReportItems = [];
 let currentReportResultTab = 'maint';
 let rsReviewConfirmed = false;
+let rsLastDetectedDocInfo = null;
+let rsHeaderContextText = '';
+let rsExplicitFramedLines = new Set();
+
+// Visual Framing / Cropping Studio State
+let rsCropSourceCanvas = null;      // High-res unrotated source image or rendered PDF page
+let rsCropRotationDeg = 0;          // 0, 90, 180, 270
+let rsCropBoxes = [];               // Array of normalized { x, y, w, h } in [0..1] on rotated display canvas
+let rsCropDragStart = null;         // { x, y } in [0..1]
+let rsCropDragCurrent = null;       // { x, y } in [0..1]
+let rsCropPdfDoc = null;            // Active pdf.js document (for multi-page visual framing)
+let rsCropPdfPageNum = 1;
+let rsCropPdfNumPages = 0;
+let rsCropPointerBound = false;
 
 function resetRsReviewConfirmation() {
   rsReviewConfirmed = false;
@@ -680,6 +694,7 @@ function openReportScannerModal() {
   }
   const rsDet = document.getElementById('rsGuidelinesDetails');
   if (rsDet) rsDet.open = false;
+  bindReportCropCanvasEvents();
   onRsDefaultRegionChange(false);
   reanalyzeReportText();
   document.getElementById('reportScannerModal').classList.remove('hidden');
@@ -704,8 +719,12 @@ function clearReportScannerText() {
   const ta = document.getElementById('rsRawTextarea');
   if (ta) ta.value = '';
   scannedReportItems = [];
+  rsLastDetectedDocInfo = null;
+  rsHeaderContextText = '';
+  rsExplicitFramedLines = new Set();
   resetRsReviewConfirmation();
   document.getElementById('rsResultsWrapper')?.classList.add('hidden');
+  document.getElementById('rsDetectedTypeBanner')?.classList.add('hidden');
 }
 
 async function pasteReportFromClipboard() {
@@ -715,6 +734,7 @@ async function pasteReportFromClipboard() {
       const txt = await navigator.clipboard.readText();
       if (txt && txt.trim()) {
         ta.value = txt.trim();
+        rsExplicitFramedLines = new Set();
         reanalyzeReportText();
         return;
       }
@@ -742,6 +762,562 @@ function setReportScanProgress(visible, label = '', pct = 0) {
   if (bar) bar.style.width = `${Math.min(100, Math.max(5, Math.round(pct)))}%`;
 }
 
+// ==================== VISUAL FRAMING / CROPPING STUDIO ENGINE ====================
+function getRotatedReportSourceCanvas() {
+  if (!rsCropSourceCanvas) return null;
+  const rot = ((rsCropRotationDeg % 360) + 360) % 360;
+  if (rot === 0) return rsCropSourceCanvas;
+  const srcW = rsCropSourceCanvas.width;
+  const srcH = rsCropSourceCanvas.height;
+  const out = document.createElement('canvas');
+  if (rot === 90 || rot === 270) {
+    out.width = srcH;
+    out.height = srcW;
+  } else {
+    out.width = srcW;
+    out.height = srcH;
+  }
+  const c = out.getContext('2d');
+  c.translate(out.width / 2, out.height / 2);
+  c.rotate((rot * Math.PI) / 180);
+  c.drawImage(rsCropSourceCanvas, -srcW / 2, -srcH / 2);
+  return out;
+}
+
+function renderReportCropCanvas() {
+  const dispCanvas = document.getElementById('rsCropCanvas');
+  if (!dispCanvas) return;
+  const rotCanvas = getRotatedReportSourceCanvas();
+  if (!rotCanvas) return;
+
+  // Keep interactive display canvas crisp yet fast (~1100px max side)
+  const MAX_DISP = 1100;
+  let dw = rotCanvas.width;
+  let dh = rotCanvas.height;
+  if (dw > MAX_DISP || dh > MAX_DISP) {
+    const scale = Math.min(MAX_DISP / dw, MAX_DISP / dh);
+    dw = Math.max(100, Math.round(dw * scale));
+    dh = Math.max(100, Math.round(dh * scale));
+  }
+
+  if (dispCanvas.width !== dw || dispCanvas.height !== dh) {
+    dispCanvas.width = dw;
+    dispCanvas.height = dh;
+  }
+  const ctx = dispCanvas.getContext('2d');
+  ctx.clearRect(0, 0, dw, dh);
+  ctx.drawImage(rotCanvas, 0, 0, dw, dh);
+
+  const activeRect = (rsCropDragStart && rsCropDragCurrent) ? {
+    x: Math.min(rsCropDragStart.x, rsCropDragCurrent.x),
+    y: Math.min(rsCropDragStart.y, rsCropDragCurrent.y),
+    w: Math.abs(rsCropDragCurrent.x - rsCropDragStart.x),
+    h: Math.abs(rsCropDragCurrent.y - rsCropDragStart.y)
+  } : null;
+
+  const hasBoxes = rsCropBoxes.length > 0 || (activeRect && activeRect.w > 0.01 && activeRect.h > 0.01);
+  if (hasBoxes) {
+    // Dim outside area subtly so framed callouts pop clearly
+    ctx.save();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
+    ctx.fillRect(0, 0, dw, dh);
+
+    // Reveal original bright image inside every drawn box
+    const revealList = [...rsCropBoxes];
+    if (activeRect && activeRect.w > 0.01 && activeRect.h > 0.01) revealList.push(activeRect);
+    revealList.forEach(b => {
+      const rx = Math.round(b.x * dw);
+      const ry = Math.round(b.y * dh);
+      const rw = Math.round(b.w * dw);
+      const rh = Math.round(b.h * dh);
+      if (rw > 2 && rh > 2) {
+        ctx.drawImage(rotCanvas,
+          b.x * rotCanvas.width, b.y * rotCanvas.height, b.w * rotCanvas.width, b.h * rotCanvas.height,
+          rx, ry, rw, rh
+        );
+      }
+    });
+    ctx.restore();
+  }
+
+  // Draw saved numbered frames
+  rsCropBoxes.forEach((b, idx) => {
+    const rx = Math.round(b.x * dw);
+    const ry = Math.round(b.y * dh);
+    const rw = Math.round(b.w * dw);
+    const rh = Math.round(b.h * dh);
+
+    ctx.save();
+    ctx.strokeStyle = '#14b8a6';
+    ctx.lineWidth = Math.max(3, Math.round(dw / 240));
+    ctx.strokeRect(rx, ry, rw, rh);
+
+    // Number pill at top-right of each frame
+    const badgeH = Math.max(24, Math.round(dw / 34));
+    const badgeW = Math.max(34, Math.round(badgeH * 1.45));
+    const bx = Math.min(dw - badgeW - 2, Math.max(2, rx + rw - badgeW));
+    const by = Math.max(2, ry - badgeH - 2 > 2 ? ry - badgeH - 2 : ry + 3);
+    ctx.fillStyle = '#0f766e';
+    ctx.fillRect(bx, by, badgeW, badgeH);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `800 ${Math.round(badgeH * 0.64)}px Heebo, Arial, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`#${idx + 1}`, bx + badgeW / 2, by + badgeH / 2 + 1);
+    ctx.restore();
+  });
+
+  // Draw live dragging rectangle
+  if (activeRect && activeRect.w > 0.008 && activeRect.h > 0.008) {
+    const rx = Math.round(activeRect.x * dw);
+    const ry = Math.round(activeRect.y * dh);
+    const rw = Math.round(activeRect.w * dw);
+    const rh = Math.round(activeRect.h * dh);
+    ctx.save();
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = Math.max(3, Math.round(dw / 240));
+    ctx.setLineDash([10, 6]);
+    ctx.strokeRect(rx, ry, rw, rh);
+    ctx.restore();
+  }
+
+  updateReportCropStudioControlsUi();
+}
+
+function updateReportCropStudioControlsUi() {
+  const bar = document.getElementById('rsCropBoxesBar');
+  const undoBtn = document.getElementById('rsCropUndoBtn');
+  const clearBtn = document.getElementById('rsCropClearBtn');
+  const runBtn = document.getElementById('rsRunCropOcrBtn');
+  const n = rsCropBoxes.length;
+
+  if (undoBtn) undoBtn.classList.toggle('hidden', n === 0);
+  if (clearBtn) clearBtn.classList.toggle('hidden', n === 0);
+
+  if (bar) {
+    if (n === 0) {
+      bar.innerHTML = `<span class="text-slate-400 font-semibold">עדיין לא סומנו מסגרות — גרור באצבע/עכבר סביב הקריאות, או לחץ לסריקת כל העמוד</span>`;
+    } else {
+      bar.innerHTML = rsCropBoxes.map((_, i) => `
+        <span class="inline-flex items-center gap-1 bg-teal-600/90 text-white font-extrabold px-2 py-0.5 rounded-lg border border-teal-400">
+          <span>מסגרת #${i + 1}</span>
+          <button type="button" onclick="removeReportCropBox(${i})" class="hover:text-amber-300 font-extrabold px-0.5">✕</button>
+        </span>
+      `).join('');
+    }
+  }
+
+  if (runBtn) {
+    runBtn.textContent = n > 0
+      ? (n === 1 ? '🔍 סרוק את המסגרת שסימנתי (1)' : `🔍 סרוק את ${n} המסגרות שסימנתי`)
+      : '🔍 סרוק את כל העמוד';
+  }
+
+  const pageCtrl = document.getElementById('rsCropPageControls');
+  const pageLbl = document.getElementById('rsCropPageLabel');
+  const prevBtn = document.getElementById('rsCropPrevPageBtn');
+  const nextBtn = document.getElementById('rsCropNextPageBtn');
+  if (pageCtrl) {
+    pageCtrl.classList.toggle('hidden', !(rsCropPdfDoc && rsCropPdfNumPages > 1));
+    if (pageLbl) pageLbl.textContent = `עמוד ${rsCropPdfPageNum}/${rsCropPdfNumPages}`;
+    if (prevBtn) prevBtn.disabled = rsCropPdfPageNum <= 1;
+    if (nextBtn) nextBtn.disabled = rsCropPdfPageNum >= rsCropPdfNumPages;
+  }
+}
+
+function getNormalizedCanvasPoint(evt) {
+  const canvas = document.getElementById('rsCropCanvas');
+  if (!canvas) return { x: 0, y: 0 };
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return { x: 0, y: 0 };
+  const x = Math.max(0, Math.min(1, (evt.clientX - rect.left) / rect.width));
+  const y = Math.max(0, Math.min(1, (evt.clientY - rect.top) / rect.height));
+  return { x, y };
+}
+
+function bindReportCropCanvasEvents() {
+  if (rsCropPointerBound) return;
+  const canvas = document.getElementById('rsCropCanvas');
+  if (!canvas) return;
+  rsCropPointerBound = true;
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!rsCropSourceCanvas) return;
+    e.preventDefault();
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    rsCropDragStart = getNormalizedCanvasPoint(e);
+    rsCropDragCurrent = rsCropDragStart;
+    renderReportCropCanvas();
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!rsCropDragStart) return;
+    e.preventDefault();
+    rsCropDragCurrent = getNormalizedCanvasPoint(e);
+    renderReportCropCanvas();
+  });
+
+  const finishDrag = (e) => {
+    if (!rsCropDragStart) return;
+    if (e && typeof e.clientX === 'number') {
+      rsCropDragCurrent = getNormalizedCanvasPoint(e);
+    }
+    const start = rsCropDragStart;
+    const end = rsCropDragCurrent || start;
+    rsCropDragStart = null;
+    rsCropDragCurrent = null;
+
+    const w = Math.abs(end.x - start.x);
+    const h = Math.abs(end.y - start.y);
+    if (w >= 0.025 && h >= 0.018) {
+      rsCropBoxes.push({
+        x: Math.min(start.x, end.x),
+        y: Math.min(start.y, end.y),
+        w,
+        h
+      });
+    }
+    renderReportCropCanvas();
+  };
+
+  canvas.addEventListener('pointerup', finishDrag);
+  canvas.addEventListener('pointercancel', finishDrag);
+}
+
+function openReportCropStudioWithCanvas(sourceCanvas, options = {}) {
+  rsCropSourceCanvas = sourceCanvas;
+  rsCropRotationDeg = 0;
+  rsCropBoxes = [];
+  rsCropDragStart = null;
+  rsCropDragCurrent = null;
+  if (!options.keepPdfDoc) {
+    rsCropPdfDoc = null;
+    rsCropPdfPageNum = 1;
+    rsCropPdfNumPages = 0;
+  }
+  const box = document.getElementById('rsCropStudioBox');
+  if (box) box.classList.remove('hidden');
+  document.getElementById('rsPdfVisualCropNotice')?.classList.add('hidden');
+  bindReportCropCanvasEvents();
+  renderReportCropCanvas();
+}
+
+function closeReportCropStudio() {
+  document.getElementById('rsCropStudioBox')?.classList.add('hidden');
+}
+
+function rotateReportCropImage() {
+  if (!rsCropSourceCanvas) return;
+  rsCropRotationDeg = (rsCropRotationDeg + 90) % 360;
+  rsCropBoxes = [];
+  renderReportCropCanvas();
+}
+
+function removeReportCropBox(idx) {
+  if (idx < 0 || idx >= rsCropBoxes.length) return;
+  rsCropBoxes.splice(idx, 1);
+  renderReportCropCanvas();
+}
+
+function undoLastReportCropBox() {
+  if (!rsCropBoxes.length) return;
+  rsCropBoxes.pop();
+  renderReportCropCanvas();
+}
+
+function clearReportCropBoxes() {
+  rsCropBoxes = [];
+  renderReportCropCanvas();
+}
+
+function selectFullPageCropBox() {
+  if (!rsCropSourceCanvas) return;
+  rsCropBoxes = [{ x: 0.01, y: 0.01, w: 0.98, h: 0.98 }];
+  renderReportCropCanvas();
+}
+
+async function renderPdfPageToCropStudio(pageNum) {
+  if (!rsCropPdfDoc) return;
+  const safeNum = Math.max(1, Math.min(rsCropPdfNumPages, pageNum));
+  setReportScanProgress(true, `📄 מעבד תצוגת עמוד ${safeNum} מתוך ${rsCropPdfNumPages}...`, 35);
+  const page = await rsCropPdfDoc.getPage(safeNum);
+  const viewport = page.getViewport({ scale: 2.2 });
+  const offCanvas = document.createElement('canvas');
+  offCanvas.width = Math.round(viewport.width);
+  offCanvas.height = Math.round(viewport.height);
+  const ctx = offCanvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, offCanvas.width, offCanvas.height);
+  await page.render({ canvasContext: ctx, viewport }).promise;
+  rsCropPdfPageNum = safeNum;
+  setReportScanProgress(false);
+  openReportCropStudioWithCanvas(offCanvas, { keepPdfDoc: true });
+}
+
+async function changeReportCropPdfPage(delta) {
+  if (!rsCropPdfDoc) return;
+  const next = rsCropPdfPageNum + delta;
+  if (next < 1 || next > rsCropPdfNumPages) return;
+  await renderPdfPageToCropStudio(next);
+}
+
+async function openLoadedPdfInVisualCropStudio() {
+  if (!rsCropPdfDoc) return;
+  await renderPdfPageToCropStudio(1);
+}
+
+// High-Contrast OCR Preprocessor (Upscale + White Margin + Grayscale + Percentile Stretch + Adaptive Otsu Threshold)
+function buildPreprocessedOcrCanvas(rotCanvas, box, enhanceContrast = true) {
+  const sx = Math.max(0, Math.floor(box.x * rotCanvas.width));
+  const sy = Math.max(0, Math.floor(box.y * rotCanvas.height));
+  const sw = Math.max(8, Math.min(rotCanvas.width - sx, Math.ceil(box.w * rotCanvas.width)));
+  const sh = Math.max(8, Math.min(rotCanvas.height - sy, Math.ceil(box.h * rotCanvas.height)));
+
+  // Upscale small crops so Hebrew letters are crisp for Tesseract (~1400px target width, capped at 2400px)
+  let scale = 1;
+  if (sw < 1100) scale = Math.min(2.6, 1400 / sw);
+  if (sw * scale > 2400) scale = 2400 / sw;
+  if (sh * scale > 2400) scale = Math.min(scale, 2400 / sh);
+
+  const dw = Math.max(20, Math.round(sw * scale));
+  const dh = Math.max(20, Math.round(sh * scale));
+  const pad = 28; // White margin drastically improves Tesseract accuracy on edge characters
+
+  const out = document.createElement('canvas');
+  out.width = dw + pad * 2;
+  out.height = dh + pad * 2;
+  const ctx = out.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(rotCanvas, sx, sy, sw, sh, pad, pad, dw, dh);
+
+  if (enhanceContrast) {
+    const imgData = ctx.getImageData(pad, pad, dw, dh);
+    const data = imgData.data;
+    const len = data.length;
+    const hist = new Uint32Array(256);
+    const gray = new Uint8Array(dw * dh);
+
+    for (let i = 0, p = 0; i < len; i += 4, p++) {
+      const g = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
+      gray[p] = g;
+      hist[g]++;
+    }
+
+    // Percentile contrast stretch (2%..98%) to neutralize shadows and yellow lighting
+    const totalPx = dw * dh;
+    let lo = 0, hi = 255, acc = 0;
+    const loTarget = totalPx * 0.02;
+    const hiTarget = totalPx * 0.98;
+    for (let v = 0; v < 256; v++) {
+      acc += hist[v];
+      if (acc >= loTarget) { lo = v; break; }
+    }
+    acc = 0;
+    for (let v = 0; v < 256; v++) {
+      acc += hist[v];
+      if (acc >= hiTarget) { hi = v; break; }
+    }
+    const span = Math.max(25, hi - lo);
+
+    // Otsu threshold on stretched histogram for crisp B&W text
+    const sHist = new Uint32Array(256);
+    for (let p = 0; p < totalPx; p++) {
+      const st = Math.max(0, Math.min(255, Math.round(((gray[p] - lo) * 255) / span)));
+      gray[p] = st;
+      sHist[st]++;
+    }
+
+    let sumAll = 0;
+    for (let t = 0; t < 256; t++) sumAll += t * sHist[t];
+    let sumB = 0, wB = 0, maxVar = -1, threshold = 155;
+    for (let t = 0; t < 256; t++) {
+      wB += sHist[t];
+      if (wB === 0) continue;
+      const wF = totalPx - wB;
+      if (wF === 0) break;
+      sumB += t * sHist[t];
+      const mB = sumB / wB;
+      const mF = (sumAll - sumB) / wF;
+      const between = wB * wF * (mB - mF) * (mB - mF);
+      if (between > maxVar) {
+        maxVar = between;
+        threshold = t;
+      }
+    }
+    // Keep slightly conservative threshold so thin Hebrew letters don't break
+    const finalThr = Math.max(95, Math.min(205, Math.round(threshold * 0.95)));
+
+    for (let i = 0, p = 0; i < len; i += 4, p++) {
+      const g = gray[p];
+      // Softened binarization: crisp black ink, pure white paper, slight anti-alias edge
+      const val = g < finalThr - 18 ? 0 : (g > finalThr + 18 ? 255 : Math.round(((g - (finalThr - 18)) / 36) * 255));
+      data[i] = val;
+      data[i + 1] = val;
+      data[i + 2] = val;
+      data[i + 3] = 255;
+    }
+    ctx.putImageData(imgData, pad, pad);
+  }
+
+  return out;
+}
+
+async function runOcrOnReportCropBoxes() {
+  const rotCanvas = getRotatedReportSourceCanvas();
+  if (!rotCanvas) return;
+
+  const enhance = Boolean(document.getElementById('rsEnhanceContrastCheckbox')?.checked);
+  const appendMode = Boolean(document.getElementById('rsAppendScanCheckbox')?.checked);
+  const ta = document.getElementById('rsRawTextarea');
+  const boxesToScan = rsCropBoxes.length > 0
+    ? rsCropBoxes.slice()
+    : [{ x: 0, y: 0, w: 1, h: 1 }];
+  const userExplicitlyFramed = rsCropBoxes.length > 0;
+  const isMultiFrame = rsCropBoxes.length >= 2;
+
+  const runBtn = document.getElementById('rsRunCropOcrBtn');
+  if (runBtn) runBtn.disabled = true;
+
+  let worker = null;
+  try {
+    setReportScanProgress(true, '🔍 טוען מנוע זיהוי טקסט בעברית (OCR)...', 10);
+    await loadExternalScriptOnce('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
+
+    let currentStepLabel = '🔍 מפענח טקסט...';
+    let stepBasePct = 15;
+    let stepSpanPct = 75;
+
+    worker = await window.Tesseract.createWorker('heb+eng', 1, {
+      logger: m => {
+        if (m.status === 'recognizing text') {
+          setReportScanProgress(true, currentStepLabel, stepBasePct + (m.progress || 0) * stepSpanPct);
+        }
+      }
+    });
+
+    // Silent header peek (top 24% of page) when user cropped specific boxes so report type & site name are STILL auto-detected!
+    const needHeaderPeek = userExplicitlyFramed && boxesToScan.every(b => b.y > 0.14);
+    const totalSteps = boxesToScan.length + (needHeaderPeek ? 1 : 0);
+    const perStepSpan = 80 / Math.max(1, totalSteps);
+    let stepIdx = 0;
+
+    if (needHeaderPeek) {
+      currentStepLabel = '🔍 מזהה סוג דוח ומוסד מכותרת המסמך...';
+      stepBasePct = 15 + stepIdx * perStepSpan;
+      stepSpanPct = perStepSpan;
+      const hdrCanvas = buildPreprocessedOcrCanvas(rotCanvas, { x: 0, y: 0, w: 1, h: 0.25 }, enhance);
+      const hdrRet = await worker.recognize(hdrCanvas);
+      const hdrTxt = (hdrRet && hdrRet.data && hdrRet.data.text) ? hdrRet.data.text.trim() : '';
+      if (hdrTxt) {
+        rsHeaderContextText = appendMode && rsHeaderContextText ? `${rsHeaderContextText}\n${hdrTxt}` : hdrTxt;
+      }
+      stepIdx++;
+    } else if (!appendMode) {
+      rsHeaderContextText = '';
+    }
+
+    const extractedChunks = [];
+    if (!appendMode) {
+      rsExplicitFramedLines = new Set();
+    }
+
+    for (let i = 0; i < boxesToScan.length; i++) {
+      currentStepLabel = boxesToScan.length > 1
+        ? `🔍 סורק מסגרת ${i + 1} מתוך ${boxesToScan.length}...`
+        : (userExplicitlyFramed ? '🔍 סורק את האזור שמוסגר...' : '🔍 סורק את הדוח...');
+      stepBasePct = 15 + stepIdx * perStepSpan;
+      stepSpanPct = perStepSpan;
+
+      const cropCanvas = buildPreprocessedOcrCanvas(rotCanvas, boxesToScan[i], enhance);
+      const ret = await worker.recognize(cropCanvas);
+      const rawChunk = (ret && ret.data && ret.data.text) ? ret.data.text.trim() : '';
+      if (rawChunk) {
+        if (isMultiFrame) {
+          // Each user-drawn box represents an intentional framed issue (unless it contains multiple numbered items)
+          const subLines = rawChunk.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+          const hasMultipleNumbered = subLines.filter(l => /^(?:\d{1,2}[.)\-:]|[•●▪\-*])\s+/.test(l)).length >= 2;
+          if (hasMultipleNumbered) {
+            subLines.forEach(sl => {
+              extractedChunks.push(sl);
+              rsExplicitFramedLines.add(normalizeSearchText(sl.replace(/^(?:\d{1,2}[.)\-:]|[•●▪\-*])\s+/, '')));
+            });
+          } else {
+            const joined = subLines.join(' ').replace(/\s{2,}/g, ' ').trim();
+            if (joined) {
+              extractedChunks.push(`${extractedChunks.length + 1}. ${joined}`);
+              rsExplicitFramedLines.add(normalizeSearchText(joined));
+            }
+          }
+        } else {
+          extractedChunks.push(rawChunk);
+        }
+      }
+      stepIdx++;
+    }
+
+    await worker.terminate();
+    worker = null;
+    setReportScanProgress(false);
+
+    const finalExtracted = extractedChunks.join('\n').trim();
+    if (!finalExtracted) {
+      alert('לא זוהה טקסט ברור באזור שסומן. נסה למסגר אזור רחב יותר או לכבות/להדליק את "חידוד ניגודיות".');
+      return;
+    }
+
+    if (ta) {
+      ta.value = (appendMode && ta.value.trim())
+        ? `${ta.value.trim()}\n${finalExtracted}`
+        : finalExtracted;
+    }
+    // Keep studio open if multi-page PDF so user can flip to next page easily; collapse for single photo
+    if (!rsCropPdfDoc || rsCropPdfNumPages <= 1) {
+      closeReportCropStudio();
+    }
+    reanalyzeReportText();
+  } catch (err) {
+    if (worker) { try { await worker.terminate(); } catch (e) {} }
+    setReportScanProgress(false);
+    alert('שגיאה בסריקה: ' + (err.message || 'נסה שוב או הדבק טקסט ישירות'));
+  } finally {
+    if (runBtn) runBtn.disabled = false;
+  }
+}
+
+function loadImageFileToCanvas(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('לא ניתן לקרוא את קובץ התמונה'));
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('קובץ התמונה אינו תקין'));
+      img.onload = () => {
+        const MAX_SRC = 2400;
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        if (w > MAX_SRC || h > MAX_SRC) {
+          const s = Math.min(MAX_SRC / w, MAX_SRC / h);
+          w = Math.round(w * s);
+          h = Math.round(h * s);
+        }
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(c);
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 async function handleReportFileUpload(event) {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
@@ -759,59 +1335,197 @@ async function handleReportFileUpload(event) {
       }
       const arrayBuffer = await file.arrayBuffer();
       const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      rsCropPdfDoc = pdf;
+      rsCropPdfNumPages = pdf.numPages;
+      rsCropPdfPageNum = 1;
+
       let fullText = '';
       for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-        setReportScanProgress(true, `📄 קורא עמוד ${pageNum} מתוך ${pdf.numPages}...`, (pageNum / pdf.numPages) * 90);
+        setReportScanProgress(true, `📄 קורא עמוד ${pageNum} מתוך ${pdf.numPages}...`, (pageNum / pdf.numPages) * 85);
         const page = await pdf.getPage(pageNum);
         const textContent = await page.getTextContent();
-        // Reconstruct lines by Y coordinate so RTL Hebrew lines stay intact
+        // Reconstruct lines by Y coordinate and sort RTL by X descending so Hebrew table columns stay in proper order
         const linesMap = new Map();
         textContent.items.forEach(item => {
+          const str = String(item.str || '').trim();
+          if (!str) return;
+          const x = (item.transform && item.transform[4]) || 0;
           const y = Math.round((item.transform && item.transform[5]) || 0);
-          const bucket = Math.round(y / 4) * 4;
+          const bucket = Math.round(y / 5) * 5;
           if (!linesMap.has(bucket)) linesMap.set(bucket, []);
-          linesMap.get(bucket).push(item.str);
+          linesMap.get(bucket).push({ str, x });
         });
         const sortedYs = Array.from(linesMap.keys()).sort((a, b) => b - a);
-        const pageLines = sortedYs.map(y => linesMap.get(y).join(' ').replace(/\s{2,}/g, ' ').trim()).filter(Boolean);
+        const pageLines = sortedYs.map(y => {
+          const rowItems = linesMap.get(y);
+          const combinedCheck = rowItems.map(r => r.str).join(' ');
+          const hasHe = /[\u0590-\u05FF]/.test(combinedCheck);
+          // For Hebrew RTL lines, sort right-to-left (x descending)
+          rowItems.sort((a, b) => hasHe ? (b.x - a.x) : (a.x - b.x));
+          return rowItems.map(r => r.str).join(' ').replace(/\s{2,}/g, ' ').trim();
+        }).filter(Boolean);
         fullText += pageLines.join('\n') + '\n\n';
       }
 
       setReportScanProgress(false);
-      if (fullText.trim().length < 15) {
-        ta.value = '';
-        ta.placeholder = 'קובץ ה-PDF הוא סריקה כתמונה ללא טקסט מובנה. צלם את הדף או העלה כתמונה (JPG/PNG) לסריקת OCR.';
-        alert('קובץ ה-PDF הזה סרוק כתמונה ללא שכבת טקסט. מומלץ לצלם צילום מסך או תמונה של הדף ולהעלות דרך כפתור "צלם דוח" או "PDF / תמונה".');
+      const meaningfulChars = (fullText.match(/[א-תA-Za-z]/g) || []).length;
+      if (meaningfulChars < 20) {
+        // Scanned image-only PDF: automatically render page 1 into Visual Framing Studio!
+        await renderPdfPageToCropStudio(1);
         return;
       }
-      ta.value = fullText.trim();
+
+      // Text PDF extracted cleanly; also offer 1-click button to open Visual Framing Studio if user prefers framing
+      rsHeaderContextText = '';
+      rsExplicitFramedLines = new Set();
+      closeReportCropStudio();
+      document.getElementById('rsPdfVisualCropNotice')?.classList.remove('hidden');
+      if (ta) ta.value = fullText.trim();
       reanalyzeReportText();
     } else {
-      // Image OCR via Tesseract.js (Hebrew + English)
-      setReportScanProgress(true, '🔍 טוען מנוע זיהוי טקסט בעברית (OCR)...', 12);
-      await loadExternalScriptOnce('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
-      const worker = await window.Tesseract.createWorker('heb+eng', 1, {
-        logger: m => {
-          if (m.status === 'recognizing text') {
-            setReportScanProgress(true, '🔍 מפענח טקסט מתמונת הדוח...', 25 + (m.progress || 0) * 70);
-          }
-        }
-      });
-      const ret = await worker.recognize(file);
-      await worker.terminate();
+      // Image uploaded (Camera or Gallery): open directly in Interactive Visual Framing Studio!
+      setReportScanProgress(true, '🖼️ טוען תמונה למסגור הקריאות...', 30);
+      const imgCanvas = await loadImageFileToCanvas(file);
       setReportScanProgress(false);
-      const extracted = (ret && ret.data && ret.data.text) ? ret.data.text.trim() : '';
-      if (!extracted) {
-        alert('לא זוהה טקסט ברור בתמונה. נסה לצלם בתאורה טובה יותר או להדביק את טקסט הדוח.');
-        return;
-      }
-      ta.value = extracted;
-      reanalyzeReportText();
+      openReportCropStudioWithCanvas(imgCanvas, { keepPdfDoc: false });
     }
   } catch (err) {
     setReportScanProgress(false);
-    alert('שגיאה בסריקת הקובץ: ' + (err.message || 'נסה להדביק את הטקסט ישירות'));
+    alert('שגיאה בטעינת הקובץ: ' + (err.message || 'נסה להדביק את הטקסט ישירות'));
   }
+}
+
+// ==================== AUTO REPORT DOCUMENT TYPE DETECTOR (HEALTH / SAFETY / ROUTINE) ====================
+function detectReportDocumentType(rawText, headerExtraText = '') {
+  const combined = `${headerExtraText || ''}\n${rawText || ''}`;
+  const headerSlice = `${headerExtraText || ''}\n${String(rawText || '').split(/\r?\n/).slice(0, 12).join('\n')}`.toLowerCase();
+  const fullLower = combined.toLowerCase();
+
+  const scoreRules = {
+    health: [
+      { w: 'משרד הבריאות', pts: 12 }, { w: 'לשכת הבריאות', pts: 12 }, { w: 'דוח תברואה', pts: 12 },
+      { w: 'ביקורת תברואה', pts: 12 }, { w: 'דוח בריאות', pts: 12 }, { w: 'תברואן', pts: 10 },
+      { w: 'מפקח בריאות', pts: 10 }, { w: 'תברואה', pts: 7 }, { w: 'היגיינה', pts: 6 },
+      { w: 'קרטוני ביצים', pts: 8 }, { w: 'תבניות ביצים', pts: 8 }, { w: 'דגימות מזון', pts: 8 },
+      { w: 'טמפרטורת מקרר', pts: 7 }, { w: 'טמפרטורת המקרר', pts: 7 }, { w: 'פג תוקף', pts: 6 },
+      { w: 'תאריך תפוגה', pts: 6 }, { w: 'הפרדת בשר', pts: 7 }, { w: 'הזנת ילדים', pts: 6 },
+      { w: 'משטח החתלה', pts: 5 }, { w: 'שטיפת ידיים', pts: 5 }, { w: 'חיטוי צעצועים', pts: 5 },
+      { w: 'אחסון מזון', pts: 6 }, { w: 'רשת יתושים', pts: 4 }, { w: 'רשתות יתושים', pts: 4 },
+      { w: 'אישור הדברה', pts: 5 }, { w: 'sanitation', pts: 8 }, { w: 'health department', pts: 10 }
+    ],
+    safety: [
+      { w: 'דוח בטיחות', pts: 12 }, { w: 'מבדק בטיחות', pts: 12 }, { w: 'יועץ בטיחות', pts: 12 },
+      { w: 'ממונה בטיחות', pts: 10 }, { w: 'מהנדס בטיחות', pts: 10 }, { w: 'חוזר מנכ"ל', pts: 10 },
+      { w: 'חוזר מנכל', pts: 10 }, { w: 'ליקויי בטיחות', pts: 10 }, { w: 'מפגע בטיחות', pts: 8 },
+      { w: 'בטיחות מוסדות חינוך', pts: 10 }, { w: 'מבדק שנתי', pts: 8 }, { w: 'אישור בטיחות', pts: 8 },
+      { w: 'תקן 1498', pts: 8 }, { w: 'מגן אצבעות', pts: 7 }, { w: 'צביטת אצבעות', pts: 7 },
+      { w: 'מגביל פתיחה', pts: 6 }, { w: 'משטח בטיחות', pts: 7 }, { w: 'משטח גומי', pts: 6 },
+      { w: 'מתקן משחק', pts: 6 }, { w: 'מתקני משחק', pts: 6 }, { w: 'כיבוי אש', pts: 6 },
+      { w: 'מטף', pts: 5 }, { w: 'גלאי עשן', pts: 6 }, { w: 'תאורת חירום', pts: 5 },
+      { w: 'יציאת חירום', pts: 6 }, { w: 'קיבוע', pts: 5 }, { w: 'עיגון', pts: 5 },
+      { w: 'בורג בולט', pts: 6 }, { w: 'פינה חדה', pts: 6 }, { w: 'בטיחות', pts: 4 },
+      { w: 'safety inspection', pts: 10 }, { w: 'safety hazard', pts: 8 }
+    ],
+    routine: [
+      { w: 'דוח ליקויים שוטף', pts: 12 }, { w: 'ליקויים שוטף', pts: 10 }, { w: 'סיור תחזוקה', pts: 10 },
+      { w: 'רשימת תקלות', pts: 10 }, { w: 'תקלות שוטפות', pts: 10 }, { w: 'אחזקה שוטפת', pts: 10 },
+      { w: 'דוח תחזוקה', pts: 9 }, { w: 'ליקויי תחזוקה', pts: 9 }, { w: 'בקשת תחזוקה', pts: 8 },
+      { w: 'רשימת עבודה', pts: 7 }, { w: 'דוח ליקויים', pts: 7 }, { w: 'סיור שטח', pts: 7 }
+    ]
+  };
+
+  const scores = { health: 0, safety: 0, routine: 0 };
+  const matchedSignals = { health: [], safety: [], routine: [] };
+
+  ['health', 'safety', 'routine'].forEach(type => {
+    scoreRules[type].forEach(rule => {
+      const inFull = fullLower.includes(rule.w);
+      if (!inFull) return;
+      const inHeader = headerSlice.includes(rule.w);
+      scores[type] += rule.pts * (inHeader ? 1.5 : 1);
+      matchedSignals[type].push(rule.w);
+    });
+  });
+
+  let detected = 'routine';
+  if (scores.health >= 7 && scores.health >= scores.safety && scores.health >= scores.routine) {
+    detected = 'health';
+  } else if (scores.safety >= 7 && scores.safety > scores.health && scores.safety >= scores.routine) {
+    detected = 'safety';
+  } else {
+    detected = 'routine';
+  }
+
+  const metaMap = {
+    health: {
+      type: 'health',
+      icon: '🏥',
+      label: 'דוח בריאות / תברואה',
+      sourceLabel: 'דוח בריאות / תברואה',
+      badgeCls: 'bg-emerald-50 border-emerald-400 text-emerald-950',
+      pillCls: 'bg-emerald-700 text-white',
+      desc: 'מסנן אוטומטית פריטי תפעול/מזון/ניקיון ומשאיר רק ליקויי תחזוקה ומבנה'
+    },
+    safety: {
+      type: 'safety',
+      icon: '🛡️',
+      label: 'דוח בטיחות',
+      sourceLabel: 'דוח בטיחות',
+      badgeCls: 'bg-rose-50 border-rose-400 text-rose-950',
+      pillCls: 'bg-rose-700 text-white',
+      desc: 'מסנן נהלים ומסמכי צוות, ומדרג ליקויי בטיחות פיזיים בעדיפות גבוהה/דחופה'
+    },
+    routine: {
+      type: 'routine',
+      icon: '🛠️',
+      label: 'דוח ליקויים שוטף',
+      sourceLabel: 'דוח ליקויים שוטף',
+      badgeCls: 'bg-sky-50 border-sky-400 text-sky-950',
+      pillCls: 'bg-sky-700 text-white',
+      desc: 'מסנן כותרות, סעיפים תקינים ורעש סריקה ומכין רשימת קריאות שוטפות'
+    }
+  };
+
+  return {
+    ...metaMap[detected],
+    scores,
+    signals: matchedSignals[detected].slice(0, 3)
+  };
+}
+
+function setRsReportTypeQuick(typeVal) {
+  const sel = document.getElementById('rsReportType');
+  if (sel) sel.value = typeVal;
+  reanalyzeReportText();
+}
+
+function renderDetectedReportTypeBanner(effectiveInfo, userPref) {
+  const box = document.getElementById('rsDetectedTypeBanner');
+  if (!box) return;
+  if (!effectiveInfo) {
+    box.classList.add('hidden');
+    return;
+  }
+  const isAuto = userPref === 'auto';
+  const sigTxt = (isAuto && effectiveInfo.signals && effectiveInfo.signals.length)
+    ? ` (מילות זיהוי: ${effectiveInfo.signals.join(', ')})`
+    : '';
+  box.className = `rounded-2xl p-3 border-2 flex flex-wrap items-center justify-between gap-2 ${effectiveInfo.badgeCls}`;
+  box.innerHTML = `
+    <div class="min-w-0 space-y-0.5">
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full ${effectiveInfo.pillCls}">${effectiveInfo.icon} ${isAuto ? 'זוהה אוטומטית:' : 'נבחר:'} ${escapeHtml(effectiveInfo.label)}</span>
+        <span class="text-[10.5px] font-bold opacity-80">${escapeHtml(sigTxt)}</span>
+      </div>
+      <div class="text-[11px] font-semibold opacity-90">${escapeHtml(effectiveInfo.desc)}</div>
+    </div>
+    <div class="flex items-center gap-1 shrink-0 flex-wrap">
+      <button type="button" onclick="setRsReportTypeQuick('health')" class="px-2 py-1 rounded-lg text-[10.5px] font-extrabold border transition ${effectiveInfo.type === 'health' ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-white/80 hover:bg-white text-slate-700 border-slate-300'}">🏥 בריאות</button>
+      <button type="button" onclick="setRsReportTypeQuick('safety')" class="px-2 py-1 rounded-lg text-[10.5px] font-extrabold border transition ${effectiveInfo.type === 'safety' ? 'bg-rose-700 text-white border-rose-700' : 'bg-white/80 hover:bg-white text-slate-700 border-slate-300'}">🛡️ בטיחות</button>
+      <button type="button" onclick="setRsReportTypeQuick('routine')" class="px-2 py-1 rounded-lg text-[10.5px] font-extrabold border transition ${effectiveInfo.type === 'routine' ? 'bg-sky-700 text-white border-sky-700' : 'bg-white/80 hover:bg-white text-slate-700 border-slate-300'}">🛠️ שוטף</button>
+    </div>
+  `;
+  box.classList.remove('hidden');
 }
 
 function detectKindergartenContextInLine(lineText) {
@@ -875,18 +1589,85 @@ function detectKindergartenContextInLine(lineText) {
   return null;
 }
 
+// ==================== ANTI-NOISE, HEADER & COMPLIANCE FILTERS ====================
+function isOcrNoiseLine(line) {
+  const s = String(line || '').trim();
+  if (s.length < 4) return true;
+  // Pure dates, phones, emails, URLs, page numbers, numeric codes
+  if (/^[\d\s\/\-.:,|#()]+$/.test(s)) return true;
+  if (/^(?:עמוד|דף|page)\s*\d+(?:\s*(?:מתוך|\/)\s*\d+)?$/i.test(s)) return true;
+  if (/^https?:\/\/|www\.|@/.test(s) && s.split(/\s+/).length <= 3) return true;
+  if (/^(?:0\d{1,2}[-\s]?\d{7}|(?:\+972|972)[-\s]?\d{8,9})$/.test(s.replace(/[^\d+\-\s]/g, '').trim()) && s.length < 22) return true;
+
+  const nonSpace = s.replace(/\s+/g, '');
+  const letters = (s.match(/[א-תA-Za-z]/g) || []).length;
+  const badSymbols = (s.match(/[|~^\\{}<>@#$%*_+=`\[\]]/g) || []).length;
+  if (letters < 4) return true;
+  if (nonSpace.length > 0 && (letters / nonSpace.length) < 0.5) return true;
+  if (nonSpace.length > 0 && (badSymbols / nonSpace.length) > 0.16) return true;
+
+  // Real words of length >= 2 (rejects isolated OCR border fragments like "א ב ג ד")
+  const realWords = (s.match(/[א-ת]{2,}|[A-Za-z]{2,}/g) || []);
+  if (realWords.length < 2) return true;
+
+  // Reject lines where >65% of tokens are 1-char OCR artifacts
+  const tokens = s.split(/\s+/).filter(Boolean);
+  const singleCharTokens = tokens.filter(t => t.length === 1 && !/^\d$/.test(t)).length;
+  if (tokens.length >= 3 && (singleCharTokens / tokens.length) > 0.55) return true;
+
+  return false;
+}
+
+function isMetadataOrHeaderLine(line) {
+  const s = String(line || '').trim();
+  if (!s) return true;
+
+  const metaPrefixes = [
+    /^(?:תאריך|תאריך ביקורת|תאריך בדיקה|שעת ביקורת|שעה|שם המפקח|שם הבודק|שם המבקר|יועץ בטיחות|ממונה בטיחות|תברואן|חתימה|חתימת|חותמת|הנדון|העתקים|לכבוד|מאת|בברכה|בכבוד רב|סה"כ|סה״כ|סימוכין|מס['"׳]?\s*דוח|סמל מוסד|מספר מוסד|טלפון|נייד|פקס|דוא"ל|מייל|כתובת|יישוב|עיר|בעלות|עמותת|עיריית|מועצה|מנהלת הגן|מנהל\/ת|גננת|מספר ילדים|גילאי|נבדק ע["״']י)\s*[:\-–]/i,
+    /^(?:דוח ביקורת|מבדק בטיחות|ביקורת תברואה|משרד הבריאות|לשכת הבריאות|משרד החינוך|דוח ליקויים|סיכום ביקורת|סיור תחזוקה|רשימת תקלות|רשימת ליקויים)(?:\s|$|[:\-–])/i,
+    /^(?:מס['"׳]?\s*סידורי|סעיף|נושא הבדיקה|תיאור הליקוי|תיאור|ממצאים|הערות|סטטוס|רמת סיכון|דחיפות|אחראי ביצוע|מועד ביצוע|טופל|תקין\/לא תקין)(?:\s*[|,:\-–]\s*|$)/i
+  ];
+  if (metaPrefixes.some(rx => rx.test(s))) {
+    // Only skip if it does NOT contain a real defect description after a colon
+    const hasDefectSignal = /(?:שבור|נוזל|נזילה|תקול|מקולקל|חסר|רופף|קרוע|סתום|חלודה|עובש|רטיבות|קילוף|לתקן|להחליף|להתקין|לקבע|לעגן|מגן אצבעות|בורג בולט|פינה חדה)/.test(s);
+    if (!hasDefectSignal || s.length <= 55) return true;
+  }
+
+  // Table header row packed with multiple column labels
+  const tableHeaderHits = ['סעיף', 'תיאור', 'ליקוי', 'ממצא', 'סטטוס', 'הערות', 'דחיפות', 'אחראי', 'תאריך', 'ביצוע', 'סיכון', 'מיקום']
+    .filter(w => s.includes(w)).length;
+  if (tableHeaderHits >= 3 && s.length < 75) return true;
+
+  // Pure greeting / chat filler lines (e.g. "שלום מיכאל תודה רבה")
+  if (/^(?:שלום|היי|בוקר טוב|צהריים טובים|ערב טוב|תודה|תודה רבה|בבקשה|אשמח לטיפול|לידיעתך|מצורף|מצ"ב|מצ״ב)/.test(s) &&
+      !/(?:ברז|דלת|חלון|שקע|מזגן|שער|נזילה|שבור|תקול|לתקן|להחליף|להתקין|חשמל|תאורה|מנעול|עובש|רטיבות)/.test(s)) {
+    return true;
+  }
+
+  return false;
+}
+
+function isCompliantOkLine(line) {
+  const s = String(line || '').trim();
+  const lower = s.toLowerCase();
+  // Explicitly NOT compliant if negated!
+  if (/(?:לא תקין|אינו תקין|אינה תקינה|אינם תקינים|בלתי תקין|לא בוצע|טרם בוצע|טרם טופל|לא טופל|חסר|נדרש לתקן|יש לתקן|שבור|נוזל|תקול|מקולקל)/.test(lower)) {
+    return false;
+  }
+  const okPatterns = [
+    /(?:^|[\s\-–:|,])(?:תקין|תקינה|תקינים|נמצא תקין|נמצאה תקינה|נמצאו תקינים|עומד בתקן|עומדת בתקן|אין ליקויים|ללא ליקויים|לא נמצאו ליקויים|לא אותרו ליקויים|בוצע|בוצעה|טופל|טופלה|לא רלוונטי|אינו רלוונטי|ל\.ר\.|קיים ותקין|נמצא במקום|תקין ובמקום)(?:$|[\s.,\-–:|✓✔vV])/,
+    /\b(?:ok|pass|passed|n\/a|compliant|no defects?)\b/i
+  ];
+  return okPatterns.some(rx => rx.test(lower));
+}
+
 function splitReportIntoCandidateItems(rawText) {
   const lines = String(rawText || '')
     .split(/\r?\n/)
     .map(l => l.trim())
     .filter(Boolean);
 
-  const boilerplatePatterns = [
-    /^(תאריך|תאריך ביקורת|תאריך בדיקה|שם המפקח|שם הבודק|חתימה|חתימת|הנדון|העתקים|לכבוד|בברכה|בכבוד רב|עמוד \d+|סה"כ ליקויים|דוח ביקורת|מבדק בטיחות|ביקורת תברואה|משרד הבריאות|משרד החינוך|מנהלת הגן|טלפון|פקס|דוא"ל|מייל)\s*[:\-–]?$/i,
-    /^(תאריך|חתימת|עמוד \d+ מתוך|לכבוד:|הנדון:)/i
-  ];
-
-  // Determine document-level context from the top lines first
+  // Determine document-level context from header peek + top lines first
   let activeCtx = null;
   const defGardenId = document.getElementById('rsDefaultGarden')?.value || 'AUTO';
   const defRegion = document.getElementById('rsDefaultRegion')?.value || 'AUTO';
@@ -896,30 +1677,43 @@ function splitReportIntoCandidateItems(rawText) {
     if (g) {
       activeCtx = { gardenId: g.id, gardenLabel: gardenDisplayTitle(g), town: g.town, region: g.region };
     }
-  } else if (defRegion !== 'AUTO') {
-    activeCtx = { gardenId: '', gardenLabel: '', town: '', region: defRegion };
+  } else {
+    if (rsHeaderContextText) {
+      const hdrCtx = detectKindergartenContextInLine(rsHeaderContextText);
+      if (hdrCtx) activeCtx = hdrCtx;
+    }
+    if (!activeCtx && defRegion !== 'AUTO') {
+      activeCtx = { gardenId: '', gardenLabel: '', town: '', region: defRegion };
+    }
   }
 
   const items = [];
   let currentBuffer = '';
   let currentBufferCtx = activeCtx;
+  let currentBufferWasFramed = false;
 
   const numberedStartRegex = /^(?:\d{1,2}[.)\-:]|[א-ת][.)\-]|[•●▪\-*])\s+/;
+  const defectGuardWords = ['נזילה', 'ברז', 'שבור', 'מנעול', 'דלת', 'חלון', 'חשמל', 'שקע', 'מזגן', 'שער', 'קילוף', 'עובש', 'ביצים', 'מזון', 'תקול', 'חסר', 'רופף', 'לתקן', 'להחליף', 'להתקין', 'מגן אצבעות'];
+
+  const flushBuffer = () => {
+    const txt = currentBuffer.trim();
+    if (txt.length >= 4) {
+      items.push({ text: txt, ctx: currentBufferCtx, fromCropBox: currentBufferWasFramed });
+    }
+    currentBuffer = '';
+    currentBufferWasFramed = false;
+  };
 
   for (const rawLine of lines) {
-    if (boilerplatePatterns.some(rx => rx.test(rawLine))) continue;
-    if (rawLine.length < 4) continue;
+    if (rawLine.length < 3) continue;
 
-    // Check if this line is a section/kindergarten header (e.g. "גן שקד - אריאל:" or "ממצאים בגן רימון")
+    // Detect site/kindergarten headers anywhere in the document
     const detectedCtx = detectKindergartenContextInLine(rawLine);
-    const isPureHeader = detectedCtx && rawLine.length <= 48 && !numberedStartRegex.test(rawLine) &&
-      !['נזילה', 'ברז', 'שבור', 'מנעול', 'דלת', 'חלון', 'חשמל', 'שקע', 'מזגן', 'שער', 'קילוף', 'עובש', 'ביצים', 'מזון'].some(w => rawLine.includes(w));
+    const isPureHeader = detectedCtx && rawLine.length <= 54 && !numberedStartRegex.test(rawLine) &&
+      !defectGuardWords.some(w => rawLine.includes(w));
 
     if (isPureHeader) {
-      if (currentBuffer) {
-        items.push({ text: currentBuffer.trim(), ctx: currentBufferCtx });
-        currentBuffer = '';
-      }
+      flushBuffer();
       activeCtx = detectedCtx;
       currentBufferCtx = activeCtx;
       continue;
@@ -929,41 +1723,56 @@ function splitReportIntoCandidateItems(rawText) {
       activeCtx = detectedCtx;
     }
 
-    if (numberedStartRegex.test(rawLine)) {
-      if (currentBuffer) {
-        items.push({ text: currentBuffer.trim(), ctx: currentBufferCtx });
-      }
-      currentBuffer = rawLine.replace(numberedStartRegex, '').trim();
+    const strippedNum = rawLine.replace(numberedStartRegex, '').trim();
+    const isFramedLine = rsExplicitFramedLines.has(normalizeSearchText(strippedNum)) || rsExplicitFramedLines.has(normalizeSearchText(rawLine));
+
+    // Don't merge noise/metadata lines into a real previous defect!
+    if (isOcrNoiseLine(strippedNum) || isMetadataOrHeaderLine(strippedNum)) {
+      flushBuffer();
+      items.push({ text: strippedNum || rawLine, ctx: activeCtx, fromCropBox: isFramedLine });
+      continue;
+    }
+
+    if (numberedStartRegex.test(rawLine) || isFramedLine) {
+      flushBuffer();
+      currentBuffer = strippedNum || rawLine;
       currentBufferCtx = activeCtx;
-    } else if (currentBuffer && currentBuffer.length < 140 && !/[.!?]$/.test(currentBuffer)) {
-      // Continuation of previous wrapped OCR/PDF line
+      currentBufferWasFramed = isFramedLine;
+    } else if (currentBuffer && currentBuffer.length < 130 && !/[.!?]$/.test(currentBuffer) && !isCompliantOkLine(rawLine)) {
+      // Continuation of wrapped line
       currentBuffer += ' ' + rawLine;
     } else {
-      if (currentBuffer) {
-        items.push({ text: currentBuffer.trim(), ctx: currentBufferCtx });
-      }
+      flushBuffer();
       currentBuffer = rawLine;
       currentBufferCtx = activeCtx;
+      currentBufferWasFramed = isFramedLine;
     }
   }
 
-  if (currentBuffer) {
-    items.push({ text: currentBuffer.trim(), ctx: currentBufferCtx });
-  }
-
-  return items.filter(it => it.text.length >= 5);
+  flushBuffer();
+  return items.filter(it => it.text.length >= 4);
 }
 
-function classifyReportFinding(itemText, inheritedCtx, reportTypePref = 'auto') {
+function classifyReportFinding(itemText, inheritedCtx, effectiveDocType = 'routine', fromCropBox = false) {
   const clean = String(itemText || '').trim();
   const lower = clean.toLowerCase();
   const scCfg = (window.TenantEngine && window.TenantEngine.getScannerConfig)
     ? window.TenantEngine.getScannerConfig()
     : { enableSanitationFilter: true, sourceDefault: 'דוח בדיקה' };
 
+  // 0. Universal Anti-Noise / Metadata / Compliant-OK Rejections (ALL report types!)
+  if (isOcrNoiseLine(clean)) {
+    return { isMaintenance: false, excludeReason: 'רעש סריקה / ג׳יבריש OCR', rawText: clean };
+  }
+  if (isMetadataOrHeaderLine(clean) && !fromCropBox) {
+    return { isMaintenance: false, excludeReason: 'כותרת מסמך / פרטי דוח / כותרת טבלה', rawText: clean };
+  }
+  if (isCompliantOkLine(clean)) {
+    return { isMaintenance: false, excludeReason: 'סעיף תקין / בוצע / ללא ליקוי', rawText: clean };
+  }
+
   if (!scCfg.enableSanitationFilter) {
-    // Non-maintenance industries (Delivery, Cleaning, Gardening, Pest, Custom):
-    // NO egg-carton / Ministry of Health filtering — every valid line becomes a clean delivery/task item!
+    // Non-maintenance industries
     const lineCtx = detectKindergartenContextInLine(clean) || inheritedCtx || {};
     const defaultGardenId = document.getElementById('rsDefaultGarden')?.value || 'AUTO';
     const defaultRegion = document.getElementById('rsDefaultRegion')?.value || 'AUTO';
@@ -1012,27 +1821,28 @@ function classifyReportFinding(itemText, inheritedCtx, reportTypePref = 'auto') 
       gardenId: finalGarden ? finalGarden.id : '',
       gardenLabel: finalGarden ? gardenDisplayTitle(finalGarden) : '',
       assignedTo: getRegionalAssignee(finalRegion),
-      sourceLabel: scCfg.sourceDefault || moLbl('tasks', 'רשימת משימות')
+      sourceLabel: scCfg.sourceDefault || moLbl('tasks', 'רשימת משימות'),
+      docType: effectiveDocType
     };
   }
 
-  // 1. Explicit Non-Maintenance Rules (Maintenance mode only)
+  // ==================== MAINTENANCE MODE: STRICT WHITELIST + DOMAIN FILTERS ====================
   const nonMaintenanceRules = [
     {
-      reason: 'תפעול גן ותברואה (קרטוני ביצים / אחסון ביצים)',
+      reason: 'תפעול בריאות / תברואה (ביצים ואחסון)',
       words: ['קרטוני ביצים', 'קרטון ביצים', 'תבניות ביצים', 'תבנית ביצים', 'ביצים לא חתומות', 'ביצים במקרר', 'קליפות ביצים', 'אחסון ביצים']
     },
     {
       reason: 'ניהול מטבח ומזון (תוקף / סימון / הפרדה)',
-      words: ['תאריך תפוגה', 'פג תוקף', 'פגי תוקף', 'סימון תאריך פתיחה', 'תאריך פתיחה', 'הפרדת בשר', 'בשר וחלב', 'דגימות מזון', 'שמירת דגימות', 'שטיפת פירות', 'שטיפת ירקות', 'מזון על הרצפה', 'אחסון מזון', 'הגשת מזון', 'הזנת ילדים', 'קייטרינג', 'מדחום במקרר', 'רישום טמפרטורה', 'טמפרטורת המקרר', 'אריזות פתוחות', 'מזון פתוח', 'כלים חד פעמיים']
+      words: ['תאריך תפוגה', 'פג תוקף', 'פגי תוקף', 'סימון תאריך פתיחה', 'תאריך פתיחה', 'הפרדת בשר', 'בשר וחלב', 'דגימות מזון', 'שמירת דגימות', 'שטיפת פירות', 'שטיפת ירקות', 'מזון על הרצפה', 'אחסון מזון', 'הגשת מזון', 'הזנת ילדים', 'קייטרינג', 'מדחום במקרר', 'רישום טמפרטורה', 'טמפרטורת המקרר', 'טמפרטורת מקרר', 'אריזות פתוחות', 'מזון פתוח', 'כלים חד פעמיים', 'שטיפת ידיים']
     },
     {
       reason: 'ניקיון שוטף וציוד מתכלה של הצוות',
       words: ['סמרטוט', 'מטליות', 'סקוץ', 'ספוג כלים', 'מגבות נייר', 'נייר ניגוב', 'סבון נוזלי', 'אלכוג\'ל', 'נוזל חיטוי', 'ריקון פחים', 'פח אשפה פתוח', 'שקיות אשפה', 'ניקיון שוטף', 'ניקוי מקרר', 'ניקוי מיקרוגל', 'ניקוי תנור', 'חיטוי צעצועים', 'צעצועים בלויים', 'מצעים', 'מגבות אישיות', 'סדינים', 'מוצצים', 'בקבוקי תינוקות', 'נייר טואלט', 'אבק על']
     },
     {
-      reason: 'נהלי בטיחות צוות / מסמכים / ציוד רפואי',
-      words: ['חומרי ניקוי בהישג יד', 'חומרי ניקוי מתחת לכיור', 'השארת חומרי ניקוי', 'תיק עזרה ראשונה', 'תרופות', 'מזרק אפיפן', 'אישורי הורים', 'פנקסי חיסונים', 'תעודת נאמן בטיחות', 'הדרכת צוות', 'קורס עזרה ראשונה', 'נוהל השגחה', 'סדר וניקיון', 'חסימת מעבר ע"י ציוד', 'עגלות במעבר']
+      reason: 'נהלי בטיחות / מסמכים / הדרכת צוות',
+      words: ['חומרי ניקוי בהישג יד', 'חומרי ניקוי מתחת לכיור', 'השארת חומרי ניקוי', 'תיק עזרה ראשונה', 'תרופות', 'מזרק אפיפן', 'אישורי הורים', 'פנקסי חיסונים', 'תעודת נאמן בטיחות', 'נאמן בטיחות', 'הדרכת צוות', 'קורס עזרה ראשונה', 'נוהל השגחה', 'סדר וניקיון', 'חסימת מעבר ע"י ציוד', 'עגלות במעבר', 'תרגיל חירום', 'תיק שטח', 'תיק חירום', 'רשימת טלפונים']
     },
     {
       reason: 'הדברה תברואתית תקופתית',
@@ -1040,18 +1850,37 @@ function classifyReportFinding(itemText, inheritedCtx, reportTypePref = 'auto') 
     }
   ];
 
-  // Physical hardware/repair indicators that override non-maintenance rules (e.g., "broken lock on cleaning cabinet")
-  const physicalHardwareRepairWords = [
-    'ברז', 'נזילה', 'נזילת', 'דליפה', 'סיפון', 'ניאגרה', 'אסלה', 'כיור', 'ביוב', 'סתימה', 'צינור', 'מערבל', 'תרמוסטט', 'דוד',
-    'חשמל', 'שקע', 'מכסה לשקע', 'פחת', 'לוח חשמל', 'נורה', 'מנורה', 'תאורה', 'מפסק', 'כבל חשוף', 'תאורת חירום',
-    'מזגן', 'מיזוג', 'פילטר מזגן',
-    'דלת', 'מגן אצבעות', 'צביטת אצבעות', 'מנעול', 'צילינדר', 'ידית', 'חלון', 'מגביל פתיחה', 'תריס', 'רשת יתושים', 'קיבוע', 'עיגון', 'לקבע', 'לעגן', 'משקוף',
-    'שער', 'גדר', 'סורג', 'ריתוך', 'ציר', 'קילוף', 'קילופי צבע', 'טיח', 'רטיבות', 'עובש', 'סדק', 'אריח', 'קרמיקה', 'ריצוף', 'מרצפת', 'תקרה', 'גג', 'איטום', 'מרזב', 'לצבוע',
-    'מתקן', 'משטח בטיחות', 'משטח גומי', 'דשא סינטטי', 'ארגז חול', 'מכסה לארגז חול', 'הצללה', 'רשת צל', 'בורג בולט', 'פינה חדה', 'חלודה', 'מטף', 'כיבוי אש', 'מעקה', 'מאחז יד', 'שילוט',
-    'שבור', 'תקול', 'מקולקל', 'רופף', 'קרוע', 'נוזל', 'סתום', 'להתקין', 'לתקן', 'להחליף'
+  // Physical building / facility elements
+  const buildingElementWords = [
+    'ברז', 'ברזייה', 'סיפון', 'ניאגרה', 'מיכל הדחה', 'מצוף', 'אסלה', 'מושב אסלה', 'כיור', 'ביוב', 'צינור', 'מערבל', 'תרמוסטט', 'דוד', 'ניקוז', 'שירותים', 'מקלחת', 'מים חמים', 'מים',
+    'חשמל', 'שקע', 'שקעים', 'מכסה לשקע', 'מכסי שקעים', 'פחת', 'לוח חשמל', 'נורה', 'נורות', 'מנורה', 'גוף תאורה', 'תאורה', 'לד', 'מפסק', 'מתג', 'כבל', 'חוט חשמל', 'תאורת חירום', 'פרוז׳קטור', 'פרוזקטור', 'מאורר', 'מאוורר',
+    'מזגן', 'מזגנים', 'מיזוג', 'שלט מזגן', 'פילטר מזגן', 'תריס מזגן',
+    'דלת', 'דלתות', 'מגן אצבעות', 'צביטת אצבעות', 'מנעול', 'צילינדר', 'מפתח', 'ידית', 'ידיות', 'חלון', 'חלונות', 'מגביל פתיחה', 'תריס', 'תריסים', 'רשת יתושים', 'רשתות', 'משקוף', 'ארון', 'מדף', 'מגירה', 'שולחן', 'כיסא', 'ספסל', 'מתלה', 'משטח החתלה',
+    'שער', 'גדר', 'סורג', 'סורגים', 'ציר', 'צירים', 'בריח', 'קפיץ', 'קיר', 'קירות', 'תקרה', 'אריח', 'אריחים', 'קרמיקה', 'ריצוף', 'מרצפת', 'פנל', 'רובה', 'טיח', 'גג', 'איטום', 'מרזב', 'רמפה', 'מדרגה', 'מדרגות', 'מעקה', 'מאחז יד', 'גבס',
+    'חצר', 'מתקן', 'מתקני משחק', 'נדנדה', 'מגלשה', 'משטח בטיחות', 'משטח גומי', 'דשא', 'דשא סינטטי', 'ארגז חול', 'הצללה', 'רשת צל', 'פרגולה', 'מטף', 'כיבוי אש', 'גלאי עשן', 'שילוט', 'שלט יציאת חירום', 'אינטרקום', 'קודן', 'פעמון', 'מפוח', 'מקרר', 'תנור', 'קולר'
   ];
 
-  const hasPhysicalRepair = physicalHardwareRepairWords.some(w => lower.includes(w));
+  // Fault / defect / repair action signals
+  const defectOrActionWords = [
+    'נזילה', 'נזילת', 'נוזל', 'נוזלת', 'דליפה', 'טפטוף', 'מטפטף', 'מטפטפת', 'סתימה', 'סתום', 'סתומה', 'הצפה', 'אין מים',
+    'קצר', 'אין חשמל', 'מהבהב', 'מהבהבת', 'שרוף', 'שרופה', 'לא דולק', 'לא נדלק', 'כבל חשוף', 'חשוף', 'חשופה',
+    'שבור', 'שבורה', 'שבורים', 'תקול', 'תקולה', 'מקולקל', 'מקולקלת', 'פגום', 'פגומה', 'רופף', 'רופפת', 'קרוע', 'קרועה', 'עקום', 'עקומה', 'נופל', 'נופלת', 'מתנדנד', 'מנותק', 'מפורק', 'שחוק', 'חלודה', 'חלוד', 'בלוי',
+    'סדק', 'סדוק', 'קילוף', 'קילופי', 'מתקלף', 'רטיבות', 'עובש', 'כתם רטיבות', 'חור ב', 'שקע בריצוף', 'שקוע',
+    'חסר', 'חסרה', 'חסרים', 'אין ', 'לא עובד', 'לא עובדת', 'לא פועל', 'לא ננעל', 'לא ננעלת', 'לא נסגר', 'לא נסגרת', 'לא נפתח', 'לא נפתחת', 'תקוע', 'תקועה', 'לא מקרר', 'לא מחמם', 'לא תקין', 'אינו תקין', 'אינה תקינה', 'לא מקובע', 'אינו מקובע',
+    'בורג בולט', 'ברגים בולטים', 'פינה חדה', 'מפגע', 'מסוכן', 'סכנה', 'צביטת אצבעות',
+    'לתקן', 'תיקון', 'להחליף', 'החלפת', 'להתקין', 'התקנת', 'לחזק', 'חיזוק', 'לקבע', 'קיבוע', 'לעגן', 'עיגון', 'לצבוע', 'צביעה', 'לאטום', 'איטום', 'לרתך', 'ריתוך', 'לסדר', 'לפתוח סתימה', 'לכסות', 'להשלים', 'נדרש', 'יש ל'
+  ];
+
+  // Unmistakable standalone defects (valid even if building element word is abbreviated/OCR-blurred)
+  const standaloneDefectWords = [
+    'נזילה', 'נזילת', 'סתימה', 'הצפה', 'קצר', 'רטיבות', 'עובש', 'קילופי צבע', 'מגן אצבעות',
+    'צביטת אצבעות', 'מגביל פתיחה', 'בורג בולט', 'פינה חדה', 'כבל חשוף', 'תאורת חירום', 'משטח גומי', 'רשת יתושים', 'ברז ניל', 'מערבל'
+  ];
+
+  const hasBuildingElement = buildingElementWords.some(w => lower.includes(w));
+  const hasDefectOrAction = defectOrActionWords.some(w => lower.includes(w));
+  const hasStandaloneDefect = standaloneDefectWords.some(w => lower.includes(w));
+  const hasPhysicalRepair = hasStandaloneDefect || (hasBuildingElement && hasDefectOrAction);
 
   let matchedExclusionReason = '';
   for (const rule of nonMaintenanceRules) {
@@ -1061,7 +1890,7 @@ function classifyReportFinding(itemText, inheritedCtx, reportTypePref = 'auto') 
     }
   }
 
-  // If it matched a non-maintenance rule AND does NOT require physical repair/installation -> exclude!
+  // Operational/health/paperwork exclusion takes precedence unless physical hardware repair is explicitly required
   if (matchedExclusionReason && !hasPhysicalRepair) {
     return {
       isMaintenance: false,
@@ -1070,11 +1899,22 @@ function classifyReportFinding(itemText, inheritedCtx, reportTypePref = 'auto') 
     };
   }
 
-  // If it has neither physical repair nor exclusion, check if it's purely a general operational/pedagogical instruction
+  // General staff/pedagogical instruction without hardware repair
   if (!hasPhysicalRepair && ['להקפיד על', 'יש לדאוג ש', 'לרענן נוהל', 'להנחות את הצוות', 'ליידע את ההורים'].some(w => lower.includes(w))) {
     return {
       isMaintenance: false,
-      excludeReason: 'הנחיית תפעול / צוות (ללא רכיב תחזוקה)',
+      excludeReason: 'הנחיית תפעול / צוות (לא תחזוקה)',
+      rawText: clean
+    };
+  }
+
+  // WHITELIST GATE: Reject unrelated stray captions / prose that lack maintenance evidence!
+  // (If user explicitly drew a dedicated crop frame around a specific defect, allow it if it has either a building element OR a defect/action word)
+  const passesWhitelist = hasPhysicalRepair || (fromCropBox && (hasBuildingElement || hasDefectOrAction));
+  if (!passesWhitelist) {
+    return {
+      isMaintenance: false,
+      excludeReason: 'כיתוב כללי / לא זוהה ליקוי תחזוקה',
       rawText: clean
     };
   }
@@ -1082,12 +1922,12 @@ function classifyReportFinding(itemText, inheritedCtx, reportTypePref = 'auto') 
   // 2. Categorize Maintenance Item
   let category = 'כללי';
   const categoryRules = [
-    { cat: 'אינסטלציה', words: ['ברז', 'נזילה', 'נזילת', 'דליפה', 'טפטוף', 'סיפון', 'ניאגרה', 'מיכל הדחה', 'אסלה', 'כיור', 'ביוב', 'סתימה', 'הצפה', 'צינור', 'מים חמים', 'מערבל', 'תרמוסטט', 'דוד', 'ניקוז', 'ברזייה'] },
-    { cat: 'חשמל', words: ['חשמל', 'שקע', 'מכסה לשקע', 'מכסי שקעים', 'פחת', 'לוח חשמל', 'נורה', 'מנורה', 'תאורה', 'מפסק', 'כבל חשוף', 'חוט חשמל', 'תאורת חירום'] },
-    { cat: 'מיזוג', words: ['מזגן', 'מיזוג', 'מזגנים', 'פילטר מזגן', 'שלט מזגן', 'תריס מזגן'] },
+    { cat: 'אינסטלציה', words: ['ברז', 'נזילה', 'נזילת', 'דליפה', 'טפטוף', 'סיפון', 'ניאגרה', 'מיכל הדחה', 'אסלה', 'כיור', 'ביוב', 'סתימה', 'הצפה', 'צינור', 'מים חמים', 'מערבל', 'תרמוסטט', 'דוד', 'ניקוז', 'ברזייה', 'קולר'] },
+    { cat: 'חשמל', words: ['חשמל', 'שקע', 'מכסה לשקע', 'מכסי שקעים', 'פחת', 'לוח חשמל', 'נורה', 'מנורה', 'תאורה', 'מפסק', 'כבל חשוף', 'חוט חשמל', 'תאורת חירום', 'קצר', 'מהבהב', 'אינטרקום', 'קודן'] },
+    { cat: 'מיזוג', words: ['מזגן', 'מיזוג', 'מזגנים', 'פילטר מזגן', 'שלט מזגן', 'תריס מזגן', 'לא מקרר', 'לא מחמם'] },
     { cat: 'נגרות ואלומיניום', words: ['דלת', 'מגן אצבעות', 'צביטת אצבעות', 'מנעול', 'צילינדר', 'ידית', 'חלון', 'מגביל פתיחה', 'תריס', 'רשת יתושים', 'ארון', 'מדף', 'קיבוע', 'עיגון', 'לקבע', 'לעגן', 'משקוף', 'מגירה'] },
     { cat: 'מסגרות ובנייה', words: ['שער', 'גדר', 'סורג', 'ריתוך', 'ציר', 'קילוף', 'קילופי צבע', 'טיח', 'רטיבות', 'עובש', 'סדק', 'אריח', 'קרמיקה', 'ריצוף', 'מרצפת', 'תקרה', 'גג', 'איטום', 'מרזב', 'צביעה', 'לצבוע'] },
-    { cat: 'בטיחות וחצר', words: ['חצר', 'מתקן', 'משטח בטיחות', 'משטח גומי', 'דשא סינטטי', 'ארגז חול', 'הצללה', 'רשת צל', 'בורג בולט', 'פינה חדה', 'חלודה', 'מטף', 'כיבוי אש', 'מעקה', 'מאחז יד', 'מדרגה', 'רמפה', 'שילוט', 'יציאת חירום'] }
+    { cat: 'בטיחות וחצר', words: ['חצר', 'מתקן', 'משטח בטיחות', 'משטח גומי', 'דשא סינטטי', 'ארגז חול', 'הצללה', 'רשת צל', 'בורג בולט', 'פינה חדה', 'חלודה', 'מטף', 'כיבוי אש', 'מעקה', 'מאחז יד', 'מדרגה', 'רמפה', 'שילוט', 'יציאת חירום', 'גלאי עשן'] }
   ];
   for (const rule of categoryRules) {
     if (rule.words.some(w => lower.includes(w))) {
@@ -1096,11 +1936,11 @@ function classifyReportFinding(itemText, inheritedCtx, reportTypePref = 'auto') 
     }
   }
 
-  // 3. Determine Priority
+  // 3. Determine Priority (tailored per detected report type!)
   let priority = 'רגילה';
-  if (['דחוף', 'דחופה', 'חמור', 'מיידי', 'סכנה', 'חשמל חשוף', 'כבל חשוף', 'מגן אצבעות', 'צביטת אצבעות', 'שער', 'אין מים', 'הצפה', 'מערבל', 'מים חמים', 'בורג בולט', 'פינה חדה', 'עובש'].some(w => lower.includes(w))) {
+  if (['דחוף', 'דחופה', 'חמור', 'מיידי', 'סכנה', 'חשמל חשוף', 'כבל חשוף', 'מגן אצבעות', 'צביטת אצבעות', 'שער', 'אין מים', 'הצפה', 'מערבל', 'מים חמים', 'בורג בולט', 'פינה חדה', 'עובש', 'קצר', 'לא ננעל'].some(w => lower.includes(w))) {
     priority = 'דחופה';
-  } else if (reportTypePref === 'safety' || ['בטיחות', 'גבוהה', 'קיבוע', 'עיגון', 'מטף', 'חלודה', 'סורג', 'מגביל פתיחה', 'אסלה', 'ניאגרה'].some(w => lower.includes(w))) {
+  } else if (effectiveDocType === 'safety' || ['בטיחות', 'גבוהה', 'קיבוע', 'עיגון', 'לקבע', 'לעגן', 'מטף', 'חלודה', 'סורג', 'מגביל פתיחה', 'אסלה', 'ניאגרה', 'נזילה', 'סתימה'].some(w => lower.includes(w))) {
     priority = 'גבוהה';
   }
 
@@ -1127,13 +1967,16 @@ function classifyReportFinding(itemText, inheritedCtx, reportTypePref = 'auto') 
       if (tok && tok.length >= 2) cleanTitle = cleanTitle.split(tok).join(' ');
     });
   }
-  cleanTitle = cleanTitle.replace(/^[,\-–:\s]+|[,\-–:\s]+$/g, '').replace(/\s{2,}/g, ' ').trim();
+  cleanTitle = cleanTitle.replace(/^[,\-–:|•\s]+|[,\-–:|•\s]+$/g, '').replace(/\s{2,}/g, ' ').trim();
   if (!cleanTitle || cleanTitle.length < 3) cleanTitle = clean;
   if (cleanTitle.length > 95) cleanTitle = cleanTitle.slice(0, 92) + '...';
 
-  const sourceLabel = reportTypePref === 'health'
-    ? 'דוח משרד הבריאות / תברואה'
-    : (reportTypePref === 'safety' ? 'דוח בטיחות' : 'דוח בטיחות / בריאות');
+  const sourceLabelMap = {
+    health: 'דוח בריאות / תברואה',
+    safety: 'דוח בטיחות',
+    routine: 'דוח ליקויים שוטף'
+  };
+  const sourceLabel = sourceLabelMap[effectiveDocType] || 'דוח ליקויים שוטף';
 
   return {
     id: makeId('rsi'),
@@ -1148,7 +1991,8 @@ function classifyReportFinding(itemText, inheritedCtx, reportTypePref = 'auto') 
     gardenId: finalGarden ? finalGarden.id : '',
     gardenLabel: finalGarden ? gardenDisplayTitle(finalGarden) : '',
     assignedTo: getRegionalAssignee(finalRegion),
-    sourceLabel
+    sourceLabel,
+    docType: effectiveDocType
   };
 }
 
@@ -1158,13 +2002,36 @@ function reanalyzeReportText() {
   resetRsReviewConfirmation();
   if (!raw.trim()) {
     scannedReportItems = [];
+    rsLastDetectedDocInfo = null;
     if (resultsWrap) resultsWrap.classList.add('hidden');
+    document.getElementById('rsDetectedTypeBanner')?.classList.add('hidden');
     return;
   }
 
-  const reportTypePref = document.getElementById('rsReportType')?.value || 'auto';
+  const userPref = document.getElementById('rsReportType')?.value || 'auto';
+  const autoDocInfo = detectReportDocumentType(raw, rsHeaderContextText);
+
+  let effectiveDocInfo = autoDocInfo;
+  if (userPref !== 'auto' && ['health', 'safety', 'routine'].includes(userPref)) {
+    const overrideMeta = {
+      health: { type: 'health', icon: '🏥', label: 'דוח בריאות / תברואה', sourceLabel: 'דוח בריאות / תברואה', badgeCls: 'bg-emerald-50 border-emerald-400 text-emerald-950', pillCls: 'bg-emerald-700 text-white', desc: 'מסנן אוטומטית פריטי תפעול/מזון/ניקיון ומשאיר רק ליקויי תחזוקה ומבנה' },
+      safety: { type: 'safety', icon: '🛡️', label: 'דוח בטיחות', sourceLabel: 'דוח בטיחות', badgeCls: 'bg-rose-50 border-rose-400 text-rose-950', pillCls: 'bg-rose-700 text-white', desc: 'מסנן נהלים ומסמכי צוות, ומדרג ליקויי בטיחות פיזיים בעדיפות גבוהה/דחופה' },
+      routine: { type: 'routine', icon: '🛠️', label: 'דוח ליקויים שוטף', sourceLabel: 'דוח ליקויים שוטף', badgeCls: 'bg-sky-50 border-sky-400 text-sky-950', pillCls: 'bg-sky-700 text-white', desc: 'מסנן כותרות, סעיפים תקינים ורעש סריקה ומכין רשימת קריאות שוטפות' }
+    };
+    effectiveDocInfo = { ...overrideMeta[userPref], scores: autoDocInfo.scores, signals: [] };
+  }
+  rsLastDetectedDocInfo = effectiveDocInfo;
+  renderDetectedReportTypeBanner(effectiveDocInfo, userPref);
+
   const candidates = splitReportIntoCandidateItems(raw);
-  scannedReportItems = candidates.map(c => classifyReportFinding(c.text, c.ctx, reportTypePref));
+  const seenKeys = new Set();
+  scannedReportItems = [];
+  candidates.forEach(c => {
+    const dedupKey = normalizeSearchText(c.text);
+    if (!dedupKey || seenKeys.has(dedupKey)) return;
+    seenKeys.add(dedupKey);
+    scannedReportItems.push(classifyReportFinding(c.text, c.ctx, effectiveDocInfo.type, Boolean(c.fromCropBox)));
+  });
 
   if (resultsWrap) resultsWrap.classList.remove('hidden');
   renderReportScannerResults();
@@ -1226,25 +2093,32 @@ function promoteIgnoredItemToMaintenance(idx) {
   const defaultRegion = document.getElementById('rsDefaultRegion')?.value || 'AUTO';
   let g = defaultGardenId !== 'AUTO' ? gardensList.find(x => x.id === defaultGardenId) : null;
   if (!g) {
-    const ctx = detectKindergartenContextInLine(item.rawText);
+    const ctx = detectKindergartenContextInLine(item.rawText) || (rsHeaderContextText ? detectKindergartenContextInLine(rsHeaderContextText) : null);
     if (ctx && ctx.gardenId) g = gardensList.find(x => x.id === ctx.gardenId);
   }
 
   const reg = (g && g.region) || (defaultRegion !== 'AUTO' ? defaultRegion : (regionsList[0] || getDefaultRegionName()));
+  const guessedCat = (window.TenantEngine && window.TenantEngine.guessCategory)
+    ? window.TenantEngine.guessCategory(item.rawText)
+    : 'כללי';
+  const activeSourceLabel = (rsLastDetectedDocInfo && rsLastDetectedDocInfo.sourceLabel)
+    || ((window.TenantEngine && window.TenantEngine.getScannerConfig) ? window.TenantEngine.getScannerConfig().sourceDefault : 'דוח ליקויים שוטף');
+
   scannedReportItems[idx] = {
     id: makeId('rsi'),
     selected: true,
     isMaintenance: true,
     rawText: item.rawText,
     title: item.rawText.slice(0, 95),
-    category: 'כללי',
-    priority: 'רגילה',
+    category: guessedCat || 'כללי',
+    priority: (rsLastDetectedDocInfo && rsLastDetectedDocInfo.type === 'safety') ? 'גבוהה' : 'רגילה',
     region: reg,
     town: (g && g.town) || 'כללי',
     gardenId: g ? g.id : '',
     gardenLabel: g ? gardenDisplayTitle(g) : '',
     assignedTo: getRegionalAssignee(reg),
-    sourceLabel: (window.TenantEngine && window.TenantEngine.getScannerConfig) ? window.TenantEngine.getScannerConfig().sourceDefault : 'קליטת רשימה'
+    sourceLabel: activeSourceLabel,
+    docType: (rsLastDetectedDocInfo && rsLastDetectedDocInfo.type) || 'routine'
   };
   resetRsReviewConfirmation();
   renderReportScannerResults();
@@ -1338,7 +2212,7 @@ function renderReportScannerResults() {
               </select>
             </div>
             <div class="text-[10px] flex items-center justify-between gap-2 flex-wrap">
-              <span class="text-slate-400">🗺️ אזור ${escapeHtml(it.region)} • 👷 שיוך אוטומטי: ${escapeHtml(it.assignedTo)}</span>
+              <span class="text-slate-400">🗺️ אזור ${escapeHtml(it.region)} • 👷 שיוך אוטומטי: ${escapeHtml(it.assignedTo)} • 📄 ${escapeHtml(it.sourceLabel || '')}</span>
               ${missingGarden ? `<span class="font-extrabold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full">⚠️ לא זוהה ${escapeHtml(moLbl('siteShort', 'יעד'))} — יש לבחור ידנית</span>` : ''}
             </div>
           </div>
@@ -1384,6 +2258,7 @@ async function importScannedMaintenanceItems() {
 
   const doImport = async () => {
     closeReportScannerModal();
+    closeReportCropStudio();
     const regionsTouched = new Set();
     const gardensTouched = new Set();
 
@@ -1395,7 +2270,7 @@ async function importScannedMaintenanceItems() {
         kindergarten: matchedG ? gardenTicketKey(matchedG) : (item.gardenLabel || 'כללי'),
         category: item.category || 'כללי',
         title: item.title,
-        description: `נקלט מ-${item.sourceLabel}: "${item.rawText}"`,
+        description: `[${item.sourceLabel}] "${item.rawText}"`,
         priority: item.priority || 'רגילה',
         status: 'פתוחה',
         assigned_to: item.assignedTo || getRegionalAssignee(item.region),
@@ -1411,14 +2286,15 @@ async function importScannedMaintenanceItems() {
     }
 
     const ignoredCount = scannedReportItems.filter(it => !it.isMaintenance).length;
+    const docLabel = (rsLastDetectedDocInfo && rsLastDetectedDocInfo.label) ? ` (${rsLastDetectedDocInfo.label})` : '';
     clearReportScannerText();
 
     const banner = document.getElementById('reportScanBanner');
     const bTitle = document.getElementById('reportScanBannerTitle');
     const bDesc = document.getElementById('reportScanBannerDesc');
     if (banner && bTitle && bDesc) {
-      bTitle.textContent = `✅ נקלטו ${toImport.length} ${moLbl('tasks', 'משימות')} ושובצו בהצלחה!`;
-      bDesc.textContent = `אזורים: ${Array.from(regionsTouched).join(', ')} • ${moLbl('sites', 'יעדים')}: ${Array.from(gardensTouched).join(', ')}${ignoredCount > 0 ? ` (סוננו ${ignoredCount} שורות)` : ''}`;
+      bTitle.textContent = `✅ נקלטו ${toImport.length} ${moLbl('tasks', 'משימות')}${docLabel} ושובצו בהצלחה!`;
+      bDesc.textContent = `אזורים: ${Array.from(regionsTouched).join(', ')} • ${moLbl('sites', 'יעדים')}: ${Array.from(gardensTouched).join(', ')}${ignoredCount > 0 ? ` (סוננו ${ignoredCount} שורות לא קשורות)` : ''}`;
       banner.classList.remove('hidden');
     }
   };

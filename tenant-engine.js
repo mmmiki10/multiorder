@@ -379,8 +379,9 @@ window.TenantEngine = (function () {
         placeholder: 'צלם דוח, העלה PDF או הדבק כאן את סעיפי הבדיקה...\nלדוגמה:\n1. ברז כיור שירותים נוזל וחסר מערבל\n2. יש לתקן מנעול דלת כניסה ראשית\n3. נורת לד מהבהבת במסדרון',
         typeOptions: [
           { value: 'auto', label: '🔍 זיהוי אוטומטי' },
-          { value: 'safety', label: '🛡️ דוח בטיחות / מבנה' },
-          { value: 'checklist', label: '📋 רשימת תקלות כללית' }
+          { value: 'health', label: '🏥 דוח בריאות / תברואה' },
+          { value: 'safety', label: '🛡️ דוח בטיחות' },
+          { value: 'routine', label: '🛠️ דוח ליקויים שוטף' }
         ],
         maintTabTitle: '🛠️ ליקויי תחזוקה לשיבוץ',
         ignoredTabTitle: '🚫 סוננו — לא תחזוקה',
@@ -1111,8 +1112,9 @@ window.TenantEngine = (function () {
         placeholder: 'Snap a punch list, upload PDF, or paste items (one per line)...\nExample:\n1. Restroom sink valve leaking under counter\n2. Main entrance door closer needs adjustment\n3. Flickering LED ballast in hallway',
         typeOptions: [
           { value: 'auto', label: '🔍 Auto-Detect' },
-          { value: 'safety', label: '🛡️ Safety / Building Inspection' },
-          { value: 'checklist', label: '📋 General Punch List' }
+          { value: 'health', label: '🏥 Health / Sanitation Report' },
+          { value: 'safety', label: '🛡️ Safety Inspection' },
+          { value: 'routine', label: '🛠️ Routine Defect List' }
         ],
         maintTabTitle: '🛠️ Work Orders to Import',
         ignoredTabTitle: '🚫 Filtered Out',
