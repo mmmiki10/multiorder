@@ -1276,7 +1276,7 @@ function parseImportedBackupText(rawText, fileName = '') {
   const txt = String(rawText || '').trim();
   if (!txt) return null;
 
-  // 1. Try standard JSON backup first
+  // 1. Try standard JSON backup first (supports both old Perach & MultiOrder full JSON exports)
   try {
     const parsed = JSON.parse(txt);
     if (Array.isArray(parsed)) {
@@ -1289,7 +1289,11 @@ function parseImportedBackupText(rawText, fileName = '') {
         tickets: [],
         shoppingItems: [],
         ticketMetaMap: {},
-        deletedTicketsTrash: []
+        deletedTicketsTrash: [],
+        upcomingSchedule: [],
+        materialsDictionary: [],
+        customMaterialsList: [],
+        organization: null
       };
     }
     if (parsed && typeof parsed === 'object') {
@@ -1299,24 +1303,56 @@ function parseImportedBackupText(rawText, fileName = '') {
       const tArr = Array.isArray(parsed.tickets)
         ? parsed.tickets.map((t, i) => normalizeTicketForBackup(t, i)).filter(Boolean)
         : [];
-      if (gArr.length > 0 || tArr.length > 0) {
+      const rArr = Array.isArray(parsed.regions)
+        ? parsed.regions
+        : (Array.isArray(parsed.regionsList) ? parsed.regionsList : []);
+      const mArr = Array.isArray(parsed.managers)
+        ? parsed.managers
+        : (Array.isArray(parsed.areaManagersList) ? parsed.areaManagersList : (Array.isArray(parsed.area_managers) ? parsed.area_managers : []));
+      const sArr = Array.isArray(parsed.staff)
+        ? parsed.staff
+        : (Array.isArray(parsed.staffList) ? parsed.staffList : []);
+      const shRaw = Array.isArray(parsed.shoppingItems)
+        ? parsed.shoppingItems
+        : (Array.isArray(parsed.shopping_items) ? parsed.shopping_items : []);
+      const tmRaw = (parsed.ticketMetaMap && typeof parsed.ticketMetaMap === 'object')
+        ? parsed.ticketMetaMap
+        : ((parsed.ticket_meta && typeof parsed.ticket_meta === 'object') ? parsed.ticket_meta : {});
+      const trRaw = Array.isArray(parsed.deletedTicketsTrash)
+        ? parsed.deletedTicketsTrash
+        : (Array.isArray(parsed.deleted_tickets_trash) ? parsed.deleted_tickets_trash : []);
+      const usRaw = Array.isArray(parsed.upcomingSchedule)
+        ? parsed.upcomingSchedule
+        : (Array.isArray(parsed.upcoming_schedule) ? parsed.upcoming_schedule : []);
+      const mdRaw = Array.isArray(parsed.materialsDictionary)
+        ? parsed.materialsDictionary
+        : (Array.isArray(parsed.materials_dictionary) ? parsed.materials_dictionary : []);
+      const cmRaw = Array.isArray(parsed.customMaterialsList)
+        ? parsed.customMaterialsList
+        : (Array.isArray(parsed.custom_materials) ? parsed.custom_materials : []);
+
+      if (gArr.length > 0 || tArr.length > 0 || rArr.length > 0 || usRaw.length > 0 || shRaw.length > 0) {
         return {
           label: fileName || 'גיבוי JSON',
           exported_at: parsed.exported_at || parsed.timestamp || '',
+          organization: (parsed.organization && typeof parsed.organization === 'object') ? parsed.organization : null,
           gardens: gArr.map((g, i) => normalizeGarden(g, i)),
-          regions: Array.isArray(parsed.regions) ? parsed.regions : (Array.isArray(parsed.regionsList) ? parsed.regionsList : []),
-          managers: Array.isArray(parsed.managers) ? parsed.managers : (Array.isArray(parsed.areaManagersList) ? parsed.areaManagersList : []),
-          staff: Array.isArray(parsed.staff) ? parsed.staff : (Array.isArray(parsed.staffList) ? parsed.staffList : []),
+          regions: rArr,
+          managers: mArr,
+          staff: sArr,
           tickets: tArr,
-          shoppingItems: Array.isArray(parsed.shoppingItems) ? parsed.shoppingItems.map(normalizeShoppingItem).filter(x => x.name) : [],
-          ticketMetaMap: (parsed.ticketMetaMap && typeof parsed.ticketMetaMap === 'object') ? parsed.ticketMetaMap : {},
-          deletedTicketsTrash: Array.isArray(parsed.deletedTicketsTrash) ? pruneDeletedTicketsTrash(parsed.deletedTicketsTrash) : []
+          shoppingItems: shRaw.map(normalizeShoppingItem).filter(x => x.name),
+          ticketMetaMap: tmRaw,
+          deletedTicketsTrash: pruneDeletedTicketsTrash(trRaw),
+          upcomingSchedule: usRaw.map((u, i) => normalizeUpcomingScheduleItem(u, i)).filter(Boolean),
+          materialsDictionary: mdRaw.map((r, i) => normalizeMaterialDictRule(r, i)),
+          customMaterialsList: splitMaterialsArray(cmRaw)
         };
       }
     }
   } catch (e) {}
 
-  // 2. Try parsing an exported JS sites backup file
+  // 2. Try parsing an exported JS sites backup file (e.g. institutions-data.js)
   const extractJsJsonArray = (varName) => {
     const rx = new RegExp(`window\\.${varName}\\s*=\\s*(\\[[\\s\\S]*?\\]);`);
     const m = txt.match(rx);
@@ -1332,6 +1368,7 @@ function parseImportedBackupText(rawText, fileName = '') {
   if (jsGardens.length > 0) {
     return {
       label: fileName || `${window.TenantEngine ? window.TenantEngine.getSafeSlug() : 'multiorder'}-sites-data.js`,
+      organization: null,
       gardens: jsGardens.map((g, i) => normalizeGarden(g, i)),
       regions: extractJsJsonArray('PERACH_SEED_REGIONS'),
       managers: extractJsJsonArray('PERACH_SEED_MANAGERS'),
@@ -1339,7 +1376,10 @@ function parseImportedBackupText(rawText, fileName = '') {
       tickets: [],
       shoppingItems: [],
       ticketMetaMap: {},
-      deletedTicketsTrash: []
+      deletedTicketsTrash: [],
+      upcomingSchedule: [],
+      materialsDictionary: [],
+      customMaterialsList: []
     };
   }
 
@@ -1354,7 +1394,13 @@ function handleBackupFileImport(event) {
   const reader = new FileReader();
   reader.onload = async function(e) {
     const parsed = parseImportedBackupText(e.target.result, file.name);
-    if (!parsed || ((!parsed.gardens || !parsed.gardens.length) && (!parsed.tickets || !parsed.tickets.length))) {
+    if (!parsed || (
+      !(parsed.gardens && parsed.gardens.length) &&
+      !(parsed.tickets && parsed.tickets.length) &&
+      !(parsed.regions && parsed.regions.length) &&
+      !(parsed.upcomingSchedule && parsed.upcomingSchedule.length) &&
+      !(parsed.shoppingItems && parsed.shoppingItems.length)
+    )) {
       alert(`לא זוהתה רשימת ${moLbl('sites', 'אתרים')} או ${moLbl('tasks', 'משימות')} תקינה בקובץ שנבחר. נא לבחור קובץ JSON או JS שיוצא מהאפליקציה.`);
       return;
     }
@@ -1373,17 +1419,29 @@ function handleBackupFileImport(event) {
     const missBtn = document.getElementById('brImportMissingBtn');
 
     const summaryParts = [];
+    if (parsed.regions && parsed.regions.length > 0) {
+      summaryParts.push(`<b>${parsed.regions.length} אזורים</b>`);
+    }
     if (parsed.gardens && parsed.gardens.length > 0) {
       summaryParts.push(
-        `<b>${parsed.gardens.length} מוסדות</b>` +
+        `<b>${parsed.gardens.length} ${escapeHtml(moLbl('sites', 'אתרים'))}</b>` +
         (missingGardens > 0 ? ` (<b class="text-emerald-700">${missingGardens} חסרים</b>)` : ' (כולם קיימים)')
       );
     }
     if (parsed.tickets && parsed.tickets.length > 0) {
       summaryParts.push(
-        `<b>${parsed.tickets.length} קריאות</b>` +
+        `<b>${parsed.tickets.length} ${escapeHtml(moLbl('tasks', 'משימות'))}</b>` +
         (missingTickets > 0 ? ` (<b class="text-emerald-700">${missingTickets} חסרות</b>)` : ' (כולן קיימות)')
       );
+    }
+    if (parsed.staff && parsed.staff.length > 0) {
+      summaryParts.push(`<b>${parsed.staff.length} צוות</b>`);
+    }
+    if (parsed.upcomingSchedule && parsed.upcomingSchedule.length > 0) {
+      summaryParts.push(`<b>${parsed.upcomingSchedule.length} בלו״ז</b>`);
+    }
+    if (parsed.shoppingItems && parsed.shoppingItems.length > 0) {
+      summaryParts.push(`<b>${parsed.shoppingItems.length} בקניות</b>`);
     }
 
     if (txtEl) {
@@ -1392,8 +1450,8 @@ function handleBackupFileImport(event) {
     if (missBtn) {
       if (totalMissing > 0) {
         const partsLbl = [];
-        if (missingGardens > 0) partsLbl.push(`${missingGardens} מוסדות`);
-        if (missingTickets > 0) partsLbl.push(`${missingTickets} קריאות`);
+        if (missingGardens > 0) partsLbl.push(`${missingGardens} ${moLbl('sites', 'אתרים')}`);
+        if (missingTickets > 0) partsLbl.push(`${missingTickets} ${moLbl('tasks', 'משימות')}`);
         missBtn.textContent = `➕ השלם חסרים (${partsLbl.join(' + ')})`;
       } else {
         missBtn.textContent = '➕ השלם חסרים (0)';
@@ -1415,6 +1473,9 @@ async function applyFullBackupRestore(data, mode = 'missing') {
   const srcShopping = Array.isArray(data.shoppingItems) ? data.shoppingItems.map(normalizeShoppingItem).filter(x => x.name) : [];
   const srcMeta = (data.ticketMetaMap && typeof data.ticketMetaMap === 'object') ? data.ticketMetaMap : {};
   const srcTrash = Array.isArray(data.deletedTicketsTrash) ? pruneDeletedTicketsTrash(data.deletedTicketsTrash) : [];
+  const srcSchedule = Array.isArray(data.upcomingSchedule) ? data.upcomingSchedule.map((u, i) => normalizeUpcomingScheduleItem(u, i)).filter(Boolean) : [];
+  const srcMatDict = Array.isArray(data.materialsDictionary) ? data.materialsDictionary.map((r, i) => normalizeMaterialDictRule(r, i)) : [];
+  const srcCustomMats = Array.isArray(data.customMaterialsList) ? splitMaterialsArray(data.customMaterialsList) : [];
   const sourceLabel = `הקובץ ${data.label}`;
 
   if (srcTickets.length > 0 && !archiveLoaded) {
@@ -1443,15 +1504,33 @@ async function applyFullBackupRestore(data, mode = 'missing') {
     const existingShopIds = new Set(shoppingItems.map(s => s.id).filter(Boolean));
     const shopToAdd = srcShopping.filter(s => !existingShopIds.has(s.id));
 
-    if (!gardensToAdd.length && !ticketsToAdd.length && !shopToAdd.length) {
-      alert('כל המוסדות, הקריאות ופריטי הקניות מהקובץ כבר קיימים במערכת — אין חסרים להשלים.');
+    const existingSchedIds = new Set(upcomingSchedule.map(u => u.id).filter(Boolean));
+    const schedToAdd = srcSchedule.filter(u => !existingSchedIds.has(u.id));
+
+    const existingStaffSet = new Set(staffList);
+    const staffToAdd = srcStaff.filter(s => !existingStaffSet.has(s));
+
+    const existingMgrNames = new Set(areaManagersList.map(m => m.name));
+    const mgrsToAdd = srcManagers.filter(m => m.name && !existingMgrNames.has(m.name));
+
+    const existingRegSet = new Set(regionsList);
+    const regsToAdd = srcRegions.filter(r => !existingRegSet.has(r));
+
+    const existingCustomSet = new Set(customMaterialsList.map(normalizeMaterialKey));
+    const customMatsToAdd = srcCustomMats.filter(m => !existingCustomSet.has(normalizeMaterialKey(m)));
+
+    if (!gardensToAdd.length && !ticketsToAdd.length && !shopToAdd.length && !schedToAdd.length && !staffToAdd.length && !mgrsToAdd.length && !regsToAdd.length && !customMatsToAdd.length) {
+      alert('כל הנתונים מהקובץ כבר קיימים במערכת — אין חסרים להשלים.');
       return;
     }
 
     const confirmParts = [];
-    if (gardensToAdd.length) confirmParts.push(`${gardensToAdd.length} מוסדות חסרים`);
-    if (ticketsToAdd.length) confirmParts.push(`${ticketsToAdd.length} קריאות חסרות`);
-    if (shopToAdd.length) confirmParts.push(`${shopToAdd.length} פריטי קנייה חסרים`);
+    if (regsToAdd.length) confirmParts.push(`${regsToAdd.length} אזורים`);
+    if (gardensToAdd.length) confirmParts.push(`${gardensToAdd.length} ${moLbl('sites', 'אתרים')}`);
+    if (ticketsToAdd.length) confirmParts.push(`${ticketsToAdd.length} ${moLbl('tasks', 'משימות')}`);
+    if (schedToAdd.length) confirmParts.push(`${schedToAdd.length} בלו״ז`);
+    if (shopToAdd.length) confirmParts.push(`${shopToAdd.length} פריטי קנייה`);
+    if (staffToAdd.length || mgrsToAdd.length) confirmParts.push('צוות ומנהלים');
 
     if (!confirm(`להשלים ${confirmParts.join(', ')} מתוך "${sourceLabel}"?
 הנתונים הקיימים שלך לא יימחקו.`)) {
@@ -1461,18 +1540,22 @@ async function applyFullBackupRestore(data, mode = 'missing') {
     await flushPreviousUndoIfPending();
     const actionLabel = `הושלמו ${confirmParts.join(' + ')}`;
     const undoSnap = cloneStateSnapshot(actionLabel);
+    const nowIso = new Date().toISOString();
 
     if (gardensToAdd.length) {
-      recordGardensHistorySnapshot(`לפני השלמת ${gardensToAdd.length} מוסדות מ-${sourceLabel}`, { force: true });
+      recordGardensHistorySnapshot(`לפני השלמת ${gardensToAdd.length} ${moLbl('sites', 'אתרים')} מ-${sourceLabel}`, { force: true });
       gardensList = [...gardensToAdd, ...gardensList];
     }
 
-    if (gardensToAdd.length || srcRegions.length) {
+    if (gardensToAdd.length || regsToAdd.length) {
       const regSet = new Set(regionsList);
       gardensToAdd.forEach(g => { if (g.region) regSet.add(g.region); });
-      srcRegions.forEach(r => { if (r) regSet.add(r); });
+      regsToAdd.forEach(r => { if (r) regSet.add(r); });
       regionsList = Array.from(regSet);
     }
+
+    if (mgrsToAdd.length) areaManagersList = [...areaManagersList, ...mgrsToAdd];
+    if (staffToAdd.length) staffList = [...staffList, ...staffToAdd];
 
     if (ticketsToAdd.length) {
       tickets = [...ticketsToAdd, ...tickets].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
@@ -1495,7 +1578,7 @@ async function applyFullBackupRestore(data, mode = 'missing') {
       enqueueOfflineOp({
         type: 'upsert_directory',
         key: 'ticket_meta',
-        payload: [{ key: 'ticket_meta', value: ticketMetaMap, updated_at: new Date().toISOString() }]
+        payload: [{ key: 'ticket_meta', value: ticketMetaMap, updated_at: nowIso }]
       });
     }
 
@@ -1504,7 +1587,27 @@ async function applyFullBackupRestore(data, mode = 'missing') {
       enqueueOfflineOp({
         type: 'upsert_directory',
         key: 'shopping_items',
-        payload: [{ key: 'shopping_items', value: shoppingItems, updated_at: new Date().toISOString() }]
+        payload: [{ key: 'shopping_items', value: shoppingItems, updated_at: nowIso }]
+      });
+    }
+
+    if (schedToAdd.length) {
+      upcomingSchedule = [...schedToAdd, ...upcomingSchedule];
+      saveUpcomingScheduleLocal();
+      enqueueOfflineOp({
+        type: 'upsert_directory',
+        key: 'upcoming_schedule',
+        payload: [{ key: 'upcoming_schedule', value: upcomingSchedule, updated_at: nowIso }]
+      });
+    }
+
+    if (customMatsToAdd.length) {
+      customMaterialsList = splitMaterialsArray([...customMaterialsList, ...customMatsToAdd]);
+      saveCustomMaterialsLocal();
+      enqueueOfflineOp({
+        type: 'upsert_directory',
+        key: 'custom_materials',
+        payload: [{ key: 'custom_materials', value: customMaterialsList, updated_at: nowIso }]
       });
     }
 
@@ -1514,7 +1617,7 @@ async function applyFullBackupRestore(data, mode = 'missing') {
       queueDeletedTicketsTrashCloudSync();
     }
 
-    if (gardensToAdd.length || srcRegions.length) {
+    if (gardensToAdd.length || regsToAdd.length || mgrsToAdd.length || staffToAdd.length) {
       await persistDirectoryState(undoSnap, `✅ ${actionLabel}`);
     } else {
       invalidatePerfCaches();
@@ -1530,15 +1633,18 @@ async function applyFullBackupRestore(data, mode = 'missing') {
     return;
   }
 
-  // FULL RESTORE MODE (Institutions + Regions + Managers + Staff + ALL Tickets from backup)
+  // FULL RESTORE MODE (Regions + Sites + Managers + Staff + ALL Tickets + Schedule + Shopping + Materials + Trash)
   const fullSummaryParts = [];
-  if (srcGardens.length) fullSummaryParts.push(`${srcGardens.length} מוסדות (במקום ${gardensList.length})`);
-  if (srcTickets.length) fullSummaryParts.push(`שחזור ועדכון של ${srcTickets.length} קריאות`);
-  if (srcShopping.length) fullSummaryParts.push(`${srcShopping.length} פריטי הצטיידות`);
+  if (srcRegions.length) fullSummaryParts.push(`${srcRegions.length} אזורים`);
+  if (srcGardens.length) fullSummaryParts.push(`${srcGardens.length} ${moLbl('sites', 'אתרים')}`);
+  if (srcTickets.length) fullSummaryParts.push(`${srcTickets.length} ${moLbl('tasks', 'משימות')}`);
+  if (srcManagers.length || srcStaff.length) fullSummaryParts.push(`${srcManagers.length} מנהלים / ${srcStaff.length} צוות`);
+  if (srcSchedule.length) fullSummaryParts.push(`${srcSchedule.length} בלו״ז`);
+  if (srcShopping.length) fullSummaryParts.push(`${srcShopping.length} בקניות`);
 
   if (!confirm(`⚠️ שחזור מלא מתוך "${sourceLabel}"?
 
-הפעולה תבצע: ${fullSummaryParts.join(' • ')}.
+הפעולה תעביר ותסנכרן לענן: ${fullSummaryParts.join(' • ')}.
 (המצב הנוכחי יישמר אוטומטית כנקודת שחזור לפני הפעולה, ויש גם 5 שניות לביטול)`)) {
     return;
   }
@@ -1546,6 +1652,7 @@ async function applyFullBackupRestore(data, mode = 'missing') {
   await flushPreviousUndoIfPending();
   const actionLabel = `שחזור מלא מ-${sourceLabel}`;
   const undoSnap = cloneStateSnapshot(actionLabel);
+  const nowIso = new Date().toISOString();
 
   if (srcGardens.length) {
     recordGardensHistorySnapshot(`לפני שחזור מלא מ-${sourceLabel}`, { pinned: true, force: true });
@@ -1554,9 +1661,9 @@ async function applyFullBackupRestore(data, mode = 'missing') {
   if (srcRegions.length) {
     regionsList = [...srcRegions];
   } else if (srcGardens.length) {
-    const regSet = new Set(regionsList);
+    const regSet = new Set();
     gardensList.forEach(g => { if (g.region) regSet.add(g.region); });
-    regionsList = Array.from(regSet);
+    if (regSet.size) regionsList = Array.from(regSet);
   }
   if (srcManagers.length) areaManagersList = srcManagers;
   if (srcStaff.length) staffList = srcStaff;
@@ -1567,6 +1674,7 @@ async function applyFullBackupRestore(data, mode = 'missing') {
     srcTickets.forEach(t => byId.set(String(t.id), t));
     tickets = Array.from(byId.values()).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
     archiveClosedCount = Math.max(archiveClosedCount, tickets.filter(t => t.status === 'טופלה').length);
+    archiveLoaded = true;
     enqueueOfflineOp({
       type: 'upsert_tickets_batch',
       key: 'backup_import_full_' + Date.now(),
@@ -1579,7 +1687,7 @@ async function applyFullBackupRestore(data, mode = 'missing') {
     enqueueOfflineOp({
       type: 'upsert_directory',
       key: 'ticket_meta',
-      payload: [{ key: 'ticket_meta', value: ticketMetaMap, updated_at: new Date().toISOString() }]
+      payload: [{ key: 'ticket_meta', value: ticketMetaMap, updated_at: nowIso }]
     });
   }
 
@@ -1591,7 +1699,40 @@ async function applyFullBackupRestore(data, mode = 'missing') {
     enqueueOfflineOp({
       type: 'upsert_directory',
       key: 'shopping_items',
-      payload: [{ key: 'shopping_items', value: shoppingItems, updated_at: new Date().toISOString() }]
+      payload: [{ key: 'shopping_items', value: shoppingItems, updated_at: nowIso }]
+    });
+  }
+
+  if (srcSchedule.length) {
+    const schedById = new Map();
+    upcomingSchedule.forEach(u => schedById.set(u.id, u));
+    srcSchedule.forEach(u => schedById.set(u.id, u));
+    upcomingSchedule = Array.from(schedById.values());
+    saveUpcomingScheduleLocal();
+    enqueueOfflineOp({
+      type: 'upsert_directory',
+      key: 'upcoming_schedule',
+      payload: [{ key: 'upcoming_schedule', value: upcomingSchedule, updated_at: nowIso }]
+    });
+  }
+
+  if (srcMatDict.length) {
+    materialsDictionary = srcMatDict;
+    try { orgStorageSet(STORAGE_KEY_MATERIALS_DICT, JSON.stringify(materialsDictionary)); } catch (e) {}
+    enqueueOfflineOp({
+      type: 'upsert_directory',
+      key: 'materials_dictionary',
+      payload: [{ key: 'materials_dictionary', value: materialsDictionary, updated_at: nowIso }]
+    });
+  }
+
+  if (srcCustomMats.length) {
+    customMaterialsList = splitMaterialsArray([...customMaterialsList, ...srcCustomMats]);
+    saveCustomMaterialsLocal();
+    enqueueOfflineOp({
+      type: 'upsert_directory',
+      key: 'custom_materials',
+      payload: [{ key: 'custom_materials', value: customMaterialsList, updated_at: nowIso }]
     });
   }
 
@@ -1601,11 +1742,7 @@ async function applyFullBackupRestore(data, mode = 'missing') {
     queueDeletedTicketsTrashCloudSync();
   }
 
-  const doneMsg = `⏪ שוחזרו ${srcGardens.length ? srcGardens.length + ' מוסדות' : ''}${srcGardens.length && srcTickets.length ? ' + ' : ''}${srcTickets.length ? srcTickets.length + ' קריאות' : ''}`;
-  if (data.organization && window.TenantEngine) {
-    const curOrg = window.TenantEngine.getActiveOrg() || {};
-    window.TenantEngine.setActiveOrg({ ...curOrg, company_name: data.organization.company_name || curOrg.company_name, brand_color: data.organization.brand_color || curOrg.brand_color, logo_url: data.organization.logo_url || curOrg.logo_url, template_id: data.organization.template_id || curOrg.template_id });
-  }
+  const doneMsg = `⏪ הועברו ${srcGardens.length ? srcGardens.length + ' ' + moLbl('sites', 'אתרים') : ''}${srcGardens.length && srcTickets.length ? ' + ' : ''}${srcTickets.length ? srcTickets.length + ' ' + moLbl('tasks', 'משימות') : ''}`;
   if (srcGardens.length || srcRegions.length || srcManagers.length || srcStaff.length) {
     await persistDirectoryState(undoSnap, doneMsg);
   } else {
@@ -1624,7 +1761,16 @@ async function applyFullBackupRestore(data, mode = 'missing') {
 async function applyPendingImportedBackup(mode = 'missing') {
   if (!pendingImportedBackup) return;
   const data = pendingImportedBackup;
-  if (data.tickets && data.tickets.length > 0) {
+  const hasRichData = Boolean(
+    (data.tickets && data.tickets.length > 0) ||
+    (data.shoppingItems && data.shoppingItems.length > 0) ||
+    (data.upcomingSchedule && data.upcomingSchedule.length > 0) ||
+    (data.materialsDictionary && data.materialsDictionary.length > 0) ||
+    (data.customMaterialsList && data.customMaterialsList.length > 0) ||
+    (data.deletedTicketsTrash && data.deletedTicketsTrash.length > 0) ||
+    (data.ticketMetaMap && Object.keys(data.ticketMetaMap).length > 0)
+  );
+  if (hasRichData) {
     await applyFullBackupRestore(data, mode);
   } else {
     await applyInstitutionsRestore(data.gardens, data.regions, data.managers, data.staff, mode, `הקובץ ${data.label}`);
@@ -3672,26 +3818,48 @@ async function flushOfflineOutbox() {
         }
       } else if (op.type === 'upsert_tickets_batch' && Array.isArray(op.payload)) {
         const preparedBatch = [];
+        const replacedIds = new Map();
         for (const rawRow of op.payload) {
           const row = { ...rawRow };
+          let changed = false;
           if (row.photo_before) {
             const resBefore = await uploadPhotoFieldToCloudStorage(row.photo_before, row.id, 'before');
+            if (resBefore.changed) changed = true;
             row.photo_before = resBefore.value;
           }
           if (row.photo_after) {
             const resAfter = await uploadPhotoFieldToCloudStorage(row.photo_after, row.id, 'after');
+            if (resAfter.changed) changed = true;
             row.photo_after = resAfter.value;
           }
+          if (changed) replacedIds.set(row.id, { pb: row.photo_before, pa: row.photo_after });
           preparedBatch.push(row);
         }
-        const CHUNK_SIZE = 40;
+        const CHUNK_SIZE = 30;
         const failedRows = [];
         for (let c = 0; c < preparedBatch.length; c += CHUNK_SIZE) {
           const chunk = preparedBatch.slice(c, c + CHUNK_SIZE);
           const { error } = await sb.from('tickets').upsert(chunk.map(r => ({ ...r, organization_id: orgId })), { onConflict: 'organization_id,id' });
           if (error) {
+            if (String(error.message || '').includes('MO_SUBSCRIPTION_EXPIRED')) {
+              if (window.BillingEngine && window.BillingEngine.handleServerExpiredError) {
+                window.BillingEngine.handleServerExpiredError();
+              }
+              hadError = true;
+              break;
+            }
             failedRows.push(...chunk);
             hadError = true;
+          } else {
+            chunk.forEach(r => {
+              const rep = replacedIds.get(r.id);
+              if (rep) {
+                const tIdx = tickets.findIndex(x => x.id === r.id);
+                if (tIdx >= 0) {
+                  tickets[tIdx] = { ...tickets[tIdx], photo_before: rep.pb, photo_after: rep.pa };
+                }
+              }
+            });
           }
         }
         if (failedRows.length) {
