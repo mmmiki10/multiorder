@@ -5579,10 +5579,13 @@ function buildAdminMapPopupHtml(pt) {
   const nav = buildNavigationInfo(g, label, g.town);
   const inRoute = (!g._fromTicket && g.id) ? isGardenInDailyRoute(g.id) : false;
   const theme = pt.theme;
-  const canGeocodeSingle = Boolean(pt.precision !== 'gps' && !g._fromTicket && g.id && g.address && String(g.address).trim() && String(g.address).trim() !== 'בבנייה' && isManagerMode());
+  const hasGeoAddr = Boolean(!g._fromTicket && g.id && g.address && String(g.address).trim() && String(g.address).trim() !== 'בבנייה' && isManagerMode());
+  const isOutOfTownPin = Boolean(pt.precision === 'gps' && typeof isGardenPinOutOfTown === 'function' && isGardenPinOutOfTown(g));
   const precisionNote = pt.precision === 'gps'
-    ? '<span class="text-[10px] font-bold text-emerald-800">📡 מיקום GPS מדויק</span>'
-    : `<div class="flex items-center gap-1.5 flex-wrap"><span class="text-[10px] font-semibold text-slate-500">📍 מיקום לפי יישוב</span>${canGeocodeSingle ? `<button type="button" onclick="geocodeSingleGardenFromMap('${escapeAttr(g.id)}')" class="text-[10px] font-extrabold bg-white hover:bg-sky-50 text-sky-800 border border-sky-300 px-1.5 py-0.5 rounded-md shadow-2xs transition">🔍 דייק עכשיו</button>` : ''}</div>`;
+    ? (isOutOfTownPin
+        ? `<div class="flex items-center gap-1.5 flex-wrap"><span class="text-[10px] font-extrabold text-rose-700">⚠️ מיקום חורג מהיישוב!</span>${hasGeoAddr ? `<button type="button" onclick="geocodeSingleGardenFromMap('${escapeAttr(g.id)}')" class="text-[10px] font-extrabold bg-rose-600 hover:bg-rose-700 text-white px-1.5 py-0.5 rounded-md shadow-2xs transition">🔧 תקן מיקום</button>` : ''}</div>`
+        : `<div class="flex items-center gap-1.5 flex-wrap"><span class="text-[10px] font-bold text-emerald-800">📡 מיקום GPS מדויק</span>${hasGeoAddr ? `<button type="button" onclick="geocodeSingleGardenFromMap('${escapeAttr(g.id)}')" class="text-[10px] font-bold bg-white/80 hover:bg-sky-50 text-slate-600 border border-slate-300 px-1.5 py-0.5 rounded-md transition">🔄 דייק מחדש</button>` : ''}</div>`)
+    : `<div class="flex items-center gap-1.5 flex-wrap"><span class="text-[10px] font-semibold text-slate-500">📍 מיקום לפי יישוב</span>${hasGeoAddr ? `<button type="button" onclick="geocodeSingleGardenFromMap('${escapeAttr(g.id)}')" class="text-[10px] font-extrabold bg-white hover:bg-sky-50 text-sky-800 border border-sky-300 px-1.5 py-0.5 rounded-md shadow-2xs transition">🔍 דייק עכשיו</button>` : ''}</div>`;
 
   const ticketsHtml = pt.openCount > 0
     ? `
@@ -5691,18 +5694,28 @@ function renderAdminMapManagerLegend(allPoints) {
 
   legendEl.innerHTML = html;
 
-  // Also update geocode button visibility/counter
+  // Also update geocode button visibility/counter (includes missing GPS + misplaced out-of-town pins!)
   const geoBtn = document.getElementById('adminMapGeocodeBtn');
   if (geoBtn && !adminMapGeocodeRunning) {
-    const needGeo = gardensList.filter(g =>
+    const badPinsCount = gardensList.filter(g => typeof isGardenPinOutOfTown === 'function' && isGardenPinOutOfTown(g)).length;
+    const missingPinsCount = gardensList.filter(g =>
       typeof g.lat !== 'number' &&
       g.address && g.address.trim() && g.address.trim() !== 'בבנייה' && !g.address.trim().startsWith('http')
     ).length;
-    geoBtn.textContent = needGeo > 0 ? `📍 דייק כתובות (${needGeo})` : '✅ כל הכתובות מדויקות';
-    geoBtn.disabled = needGeo === 0;
-    geoBtn.className = needGeo > 0
-      ? 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-300 transition'
-      : 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 cursor-default';
+    const totalNeed = missingPinsCount + badPinsCount;
+    if (badPinsCount > 0) {
+      geoBtn.textContent = `🔧 תקן ודייק כתובות (${totalNeed} • ${badPinsCount} שגויים)`;
+      geoBtn.disabled = false;
+      geoBtn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-rose-600 hover:bg-rose-700 text-white border border-rose-700 shadow-2xs transition';
+    } else if (missingPinsCount > 0) {
+      geoBtn.textContent = `📍 דייק כתובות (${missingPinsCount})`;
+      geoBtn.disabled = false;
+      geoBtn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-300 transition';
+    } else {
+      geoBtn.textContent = '✅ כל הכתובות מדויקות';
+      geoBtn.disabled = true;
+      geoBtn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 cursor-default';
+    }
   }
 }
 
@@ -5976,6 +5989,7 @@ async function geocodeSingleGardenFromMap(gardenId) {
   if (!isManagerMode() || !gardenId) return;
   const g = gardensList.find(x => x.id === gardenId);
   if (!g || !g.address) return;
+  const wasBadPin = typeof isGardenPinOutOfTown === 'function' && isGardenPinOutOfTown(g);
   const progBox = document.getElementById('adminMapGeocodeProgress');
   const progTxt = document.getElementById('adminMapGeocodeProgressText');
   if (progBox) progBox.classList.remove('hidden');
@@ -5991,23 +6005,37 @@ async function geocodeSingleGardenFromMap(gardenId) {
     if (adminMapInstance) {
       adminMapInstance.flyTo([g.lat, g.lng], 16, { duration: 0.7 });
     }
-    setTimeout(() => { if (!adminMapGeocodeRunning && progBox) progBox.classList.add('hidden'); }, 3200);
+    setTimeout(() => { if (!adminMapGeocodeRunning && progBox) progBox.classList.add('hidden'); }, 3500);
+  } else if (wasBadPin) {
+    // Wipe wrong out-of-town pin so site immediately jumps back to its real settlement
+    g.lat = null;
+    g.lng = null;
+    await persistDirectoryState(null, `אופס מיקום שגוי והוחזר ליישוב: ${gardenDisplayTitle(g)}`);
+    if (progTxt) progTxt.textContent = `✅ הוסר המיקום השגוי — ${gardenDisplayTitle(g)} הוחזר ליישוב ${g.town || ''}!`;
+    initOrUpdateAdminNationalMap(true);
+    setTimeout(() => { if (!adminMapGeocodeRunning && progBox) progBox.classList.add('hidden'); }, 4500);
   } else {
-    if (progTxt) progTxt.textContent = `⚠️ לא נמצאה כתובת מדויקת ל-"${g.address}" — ניתן לדייק ידנית בעריכת האתר.`;
+    if (progTxt) progTxt.textContent = `⚠️ הרחוב "${g.address}" לא מופה עדיין ביישוב זה — ניתן לדקור GPS כשנמצאים במקום.`;
     setTimeout(() => { if (!adminMapGeocodeRunning && progBox) progBox.classList.add('hidden'); }, 4500);
   }
 }
 
 async function geocodeMissingGardenAddresses() {
   if (!isManagerMode() || adminMapGeocodeRunning) return;
-  const targets = gardensList.filter(g =>
+  const badPinTargets = gardensList.filter(g => typeof isGardenPinOutOfTown === 'function' && isGardenPinOutOfTown(g));
+  const missingTargets = gardensList.filter(g =>
     typeof g.lat !== 'number' &&
     g.address && g.address.trim() && g.address.trim() !== 'בבנייה' && !g.address.trim().startsWith('http')
   );
+  // Process misplaced pins FIRST so any site stuck in the wrong city gets fixed immediately
+  const targets = [...badPinTargets, ...missingTargets];
   if (!targets.length) return;
 
-  const estSec = Math.max(3, Math.ceil(targets.length * 0.35));
-  if (!confirm(`לאתר קואורדינטות מדויקות ל-${targets.length} ${moLbl('sites', 'אתרים')} לפי כתובות הרחוב שלהם ולשמור בענן?\n(לוקח כ-${estSec} שניות — ניתן לעצור בכל רגע)`)) {
+  const estSec = Math.max(3, Math.ceil(targets.length * 0.45));
+  const badNote = badPinTargets.length > 0
+    ? `\n(כולל ${badPinTargets.length} ${moLbl('sites', 'אתרים')} שזוהו במיקום שגוי מחוץ ליישוב ויוחזרו ליישובם)`
+    : '';
+  if (!confirm(`לאתר קואורדינטות מדויקות ל-${targets.length} ${moLbl('sites', 'אתרים')} לפי כתובות הרחוב שלהם ולשמור בענן?${badNote}\n(לוקח כ-${estSec} שניות — ניתן לעצור בכל רגע)`)) {
     return;
   }
 
@@ -6020,17 +6048,20 @@ async function geocodeMissingGardenAddresses() {
   if (geoBtn) geoBtn.disabled = true;
 
   let updatedCount = 0;
+  let resetBadCount = 0;
   let unsavedCount = 0;
   const failedNames = [];
 
   for (let i = 0; i < targets.length; i++) {
     if (adminMapGeocodeCancelled) break;
     const g = targets[i];
+    const wasBadPin = typeof isGardenPinOutOfTown === 'function' && isGardenPinOutOfTown(g);
     if (progTxt) {
-      progTxt.textContent = `⏳ מאתר (${i + 1}/${targets.length}) • ✅ אותרו ${updatedCount} • ${gardenDisplayTitle(g)} — ${g.address}...`;
+      progTxt.textContent = `⏳ מאתר (${i + 1}/${targets.length}) • ✅ אותרו ${updatedCount}${resetBadCount ? ` • 🔧 תוקנו ${resetBadCount}` : ''} • ${gardenDisplayTitle(g)}...`;
     }
 
-    const hit = await geocodeAddressSmart(g.address, g.town, g.name);
+    const hasAddr = g.address && g.address.trim() && g.address.trim() !== 'בבנייה' && !g.address.trim().startsWith('http');
+    const hit = hasAddr ? await geocodeAddressSmart(g.address, g.town, g.name) : null;
     if (hit && isFinite(hit.lat) && isFinite(hit.lng)) {
       g.lat = hit.lat;
       g.lng = hit.lng;
@@ -6038,14 +6069,22 @@ async function geocodeMissingGardenAddresses() {
       unsavedCount++;
       invalidatePerfCaches();
       initOrUpdateAdminNationalMap(false);
-      // Checkpoint save every 15 sites so progress is never lost
-      if (unsavedCount >= 15) {
-        unsavedCount = 0;
-        saveLocalCache();
-        await persistDirectoryState(null, `עודכנו מיקומים מדויקים (${updatedCount})`);
-      }
+    } else if (wasBadPin) {
+      // Never leave a site pinned in the wrong city! Reset it back to its settlement
+      g.lat = null;
+      g.lng = null;
+      resetBadCount++;
+      unsavedCount++;
+      invalidatePerfCaches();
+      initOrUpdateAdminNationalMap(false);
     } else {
       failedNames.push(`${gardenDisplayTitle(g)} (${g.address})`);
+    }
+
+    if (unsavedCount >= 15) {
+      unsavedCount = 0;
+      saveLocalCache();
+      await persistDirectoryState(null, `עודכנו מיקומים מדויקים (${updatedCount + resetBadCount})`);
     }
 
     if (i < targets.length - 1 && !adminMapGeocodeCancelled) {
@@ -6054,20 +6093,22 @@ async function geocodeMissingGardenAddresses() {
   }
 
   adminMapGeocodeRunning = false;
-  if (updatedCount > 0) {
-    await persistDirectoryState(null, `עודכנו מיקומים מדויקים ל-${updatedCount} ${moLbl('sites', 'אתרים')}`);
+  const totalChanged = updatedCount + resetBadCount;
+  if (totalChanged > 0) {
+    await persistDirectoryState(null, `עודכנו מיקומים מדויקים ל-${updatedCount} ${moLbl('sites', 'אתרים')}${resetBadCount ? ` ותוקנו ${resetBadCount} מיקומים שגויים` : ''}`);
     initOrUpdateAdminNationalMap(true);
   } else {
     initOrUpdateAdminNationalMap(false);
   }
 
   if (progTxt && progBox) {
-    if (updatedCount > 0) {
-      progTxt.textContent = failedNames.length > 0
-        ? `✅ דוקרו ${updatedCount} מתוך ${targets.length} ${moLbl('sites', 'אתרים')} ונשמרו בענן! (${failedNames.length} כתובות לא זוהו — בדוק שם רחוב/עיר)`
-        : `✅ כל ${updatedCount} ה${moLbl('sites', 'אתרים')} דוקרו בהצלחה על המפה ונשמרו בענן!`;
+    if (totalChanged > 0) {
+      const parts = [];
+      if (updatedCount > 0) parts.push(`דוקרו ${updatedCount} כתובות מדויקות`);
+      if (resetBadCount > 0) parts.push(`הוחזרו ליישובם ${resetBadCount} מיקומים שגויים`);
+      progTxt.textContent = `✅ ${parts.join(' • ')} ונשמרו בענן!${failedNames.length > 0 ? ` (${failedNames.length} רחובות לא מופו עדיין)` : ''}`;
     } else {
-      progTxt.textContent = `⚠️ לא הצלחנו לאתר כתובות חדשות (בדוק חיבור אינטרנט או תקינות שם הרחוב והעיר).`;
+      progTxt.textContent = `⚠️ לא נמצאו רחובות חדשים במפה החינמית (הנקודות נשארות מוגנות בתוך היישוב שלהן).`;
     }
     setTimeout(() => { if (!adminMapGeocodeRunning) progBox.classList.add('hidden'); }, 6500);
   }
