@@ -1570,6 +1570,7 @@ window.TenantEngine = (function () {
       current_period_end: o.current_period_end || null,
       billing_provider: o.billing_provider || '',
       parent_org_id: o.parent_org_id || '',
+      is_guest: Boolean(o.is_guest),
       created_at: o.created_at || new Date().toISOString()
     };
   }
@@ -3269,12 +3270,226 @@ window.TenantEngine = (function () {
     }
   }
 
+
+  // ==================== GUEST FREE MODE (NO REGISTRATION REQUIRED) ====================
+  const GUEST_ORG_ID = 'guest-local-1';
+
+  function isGuestMode() {
+    return Boolean(activeOrg && activeOrg.is_guest);
+  }
+
+  function hasSavedGuestWorkspace() {
+    try {
+      const saved = getSavedOrgsList();
+      if (saved.some(o => o && (o.is_guest || o.id === GUEST_ORG_ID))) return true;
+      const gRaw = localStorage.getItem(`mo_${GUEST_ORG_ID}_mo_gardens_v1`);
+      const tRaw = localStorage.getItem(`mo_${GUEST_ORG_ID}_mo_tickets_v1`);
+      const gArr = gRaw ? JSON.parse(gRaw) : [];
+      const tArr = tRaw ? JSON.parse(tRaw) : [];
+      return (Array.isArray(gArr) && gArr.length > 0) || (Array.isArray(tArr) && tArr.length > 0);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function getGuestStatsSummary() {
+    try {
+      const gRaw = localStorage.getItem(`mo_${GUEST_ORG_ID}_mo_gardens_v1`);
+      const tRaw = localStorage.getItem(`mo_${GUEST_ORG_ID}_mo_tickets_v1`);
+      const gArr = gRaw ? JSON.parse(gRaw) : [];
+      const tArr = tRaw ? JSON.parse(tRaw) : [];
+      return {
+        sitesCount: Array.isArray(gArr) ? gArr.length : 0,
+        ticketsCount: Array.isArray(tArr) ? tArr.length : 0
+      };
+    } catch (e) {
+      return { sitesCount: 0, ticketsCount: 0 };
+    }
+  }
+
+  function enterGuestMode() {
+    const uiLang = getLang();
+    const en = uiLang === 'en';
+    const effectiveTplId = LOCKED_INDUSTRY || 'maintenance';
+    const tpl = BUILTIN_TEMPLATES[effectiveTplId] || BUILTIN_TEMPLATES.maintenance;
+    const saved = getSavedOrgsList();
+    const existingGuest = saved.find(o => o && (o.is_guest || o.id === GUEST_ORG_ID));
+
+    const guestOrg = existingGuest ? {
+      ...existingGuest,
+      id: existingGuest.id || GUEST_ORG_ID,
+      template_id: effectiveTplId,
+      plan: 'free',
+      subscription_status: 'active',
+      is_guest: true
+    } : {
+      id: GUEST_ORG_ID,
+      invite_code: '',
+      company_name: en ? 'My Maintenance' : 'ניהול התחזוקה שלי',
+      logo_url: '',
+      brand_color: tpl.default_color || '#0f766e',
+      template_id: effectiveTplId,
+      lang: uiLang,
+      custom_labels: {},
+      custom_categories: [],
+      owner_user_id: null,
+      owner_email: '',
+      plan: 'free',
+      billing_cycle: 'monthly',
+      subscription_status: 'active',
+      is_guest: true,
+      created_at: new Date().toISOString()
+    };
+
+    saveActiveOrg(guestOrg);
+
+    const pfx = `mo_${guestOrg.id}_`;
+    const defaultRegion = en ? 'Service Region' : 'אזור פעילות';
+    const defaultMgr = en ? 'Manager' : 'מנהל';
+    try {
+      if (!localStorage.getItem(pfx + 'mo_regions_v1')) {
+        localStorage.setItem(pfx + 'mo_regions_v1', JSON.stringify([defaultRegion]));
+      }
+      if (!localStorage.getItem(pfx + 'mo_managers_v1')) {
+        localStorage.setItem(pfx + 'mo_managers_v1', JSON.stringify([{ id: 'am-1', name: defaultMgr, region: defaultRegion, phone: '', staff: [] }]));
+      }
+      if (!localStorage.getItem(pfx + 'mo_staff_v1')) {
+        localStorage.setItem(pfx + 'mo_staff_v1', JSON.stringify([defaultMgr]));
+      }
+      if (!localStorage.getItem(pfx + 'mo_gardens_v1')) {
+        localStorage.setItem(pfx + 'mo_gardens_v1', JSON.stringify([]));
+      }
+      if (!localStorage.getItem(pfx + 'mo_tickets_v1')) {
+        localStorage.setItem(pfx + 'mo_tickets_v1', JSON.stringify([]));
+      }
+      if (!localStorage.getItem(pfx + 'mo_materials_dict_v1')) {
+        localStorage.setItem(pfx + 'mo_materials_dict_v1', JSON.stringify(getDefaultMaterialsDict()));
+      }
+      if (!localStorage.getItem(pfx + 'mo_manager_pin_v1')) {
+        localStorage.setItem(pfx + 'mo_manager_pin_v1', '1234');
+      }
+      localStorage.setItem(pfx + 'mo_persistent_auth_v1', JSON.stringify({ mode: 'manager', pin: '1234', savedAt: new Date().toISOString() }));
+      localStorage.setItem(pfx + 'mo_unlocked_roles_v1', JSON.stringify({ manager: '1234' }));
+      sessionStorage.setItem(pfx + 'mo_authenticated_v1', '1');
+      sessionStorage.setItem(pfx + 'mo_edit_mode_v1', 'manager');
+    } catch (e) {}
+
+    window.location.reload();
+  }
+
+  function leaveGuestToWelcome() {
+    activeOrg = null;
+    try {
+      localStorage.removeItem(ACTIVE_ORG_KEY);
+    } catch (e) {}
+    window.location.reload();
+  }
+
+  async function migrateGuestLocalDataToOrg(sbClient, newOrg) {
+    if (!newOrg || !newOrg.id) return false;
+    const oldPfx = `mo_${GUEST_ORG_ID}_`;
+    const newPfx = `mo_${newOrg.id}_`;
+
+    const keysToCopy = [];
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(oldPfx)) keysToCopy.push(k);
+      }
+      keysToCopy.forEach(oldKey => {
+        const suffix = oldKey.slice(oldPfx.length);
+        const val = localStorage.getItem(oldKey);
+        if (val !== null) {
+          localStorage.setItem(newPfx + suffix, val);
+        }
+      });
+    } catch (e) {}
+
+    const safeReadJson = (suffix, fallback) => {
+      try {
+        const raw = localStorage.getItem(newPfx + suffix);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    };
+
+    const gardens = safeReadJson('mo_gardens_v1', []);
+    const ticketsArr = safeReadJson('mo_tickets_v1', []);
+    const regions = safeReadJson('mo_regions_v1', []);
+    const managers = safeReadJson('mo_managers_v1', []);
+    const staff = safeReadJson('mo_staff_v1', []);
+    const shopping = safeReadJson('mo_shopping_items_v1', []);
+    const schedule = safeReadJson('mo_upcoming_schedule_v1', []);
+    const ticketMeta = safeReadJson('mo_ticket_meta_v1', {});
+    const customMats = safeReadJson('mo_custom_materials_v1', []);
+    const matDict = safeReadJson('mo_materials_dict_v1', []);
+
+    if (sbClient) {
+      const nowIso = new Date().toISOString();
+      const configUpserts = [];
+      if (Array.isArray(regions) && regions.length) configUpserts.push({ organization_id: newOrg.id, key: 'regions', value: regions, updated_at: nowIso });
+      if (Array.isArray(managers) && managers.length) configUpserts.push({ organization_id: newOrg.id, key: 'area_managers', value: managers, updated_at: nowIso });
+      if (Array.isArray(gardens) && gardens.length) configUpserts.push({ organization_id: newOrg.id, key: 'gardens', value: gardens, updated_at: nowIso });
+      if (Array.isArray(staff) && staff.length) configUpserts.push({ organization_id: newOrg.id, key: 'staff', value: staff, updated_at: nowIso });
+      if (Array.isArray(shopping) && shopping.length) configUpserts.push({ organization_id: newOrg.id, key: 'shopping_items', value: shopping, updated_at: nowIso });
+      if (Array.isArray(schedule) && schedule.length) configUpserts.push({ organization_id: newOrg.id, key: 'upcoming_schedule', value: schedule, updated_at: nowIso });
+      if (ticketMeta && typeof ticketMeta === 'object' && Object.keys(ticketMeta).length) configUpserts.push({ organization_id: newOrg.id, key: 'ticket_meta', value: ticketMeta, updated_at: nowIso });
+      if (Array.isArray(customMats) && customMats.length) configUpserts.push({ organization_id: newOrg.id, key: 'custom_materials', value: customMats, updated_at: nowIso });
+      if (Array.isArray(matDict) && matDict.length) configUpserts.push({ organization_id: newOrg.id, key: 'materials_dictionary', value: matDict, updated_at: nowIso });
+
+      try {
+        if (configUpserts.length) {
+          await sbClient.from('app_config').upsert(configUpserts, { onConflict: 'organization_id,key' });
+        }
+        if (Array.isArray(ticketsArr) && ticketsArr.length) {
+          const rows = ticketsArr.map(t => ({
+            organization_id: newOrg.id,
+            id: t.id,
+            town: t.town || 'כללי',
+            kindergarten: t.kindergarten || 'כללי',
+            category: t.category || 'כללי',
+            title: t.title || 'קריאת תחזוקה',
+            description: t.description || '',
+            priority: t.priority || 'רגילה',
+            status: t.status || 'פתוחה',
+            assigned_to: t.assigned_to || 'לא משויך',
+            materials: Array.isArray(t.materials) ? t.materials : [],
+            photo_before: t.photo_before || '',
+            photo_after: t.photo_after || '',
+            notes: t.notes || '',
+            created_at: t.created_at || nowIso
+          }));
+          await sbClient.from('tickets').upsert(rows, { onConflict: 'organization_id,id' });
+        }
+      } catch (e) {}
+    }
+
+    // Remove old guest workspace & switch cleanly to new cloud workspace
+    purgeOrgLocalData(GUEST_ORG_ID);
+    try {
+      const cleanedSaved = getSavedOrgsList().filter(o => o && o.id !== GUEST_ORG_ID && !o.is_guest);
+      localStorage.setItem(SAVED_ORGS_KEY, JSON.stringify(cleanedSaved));
+    } catch (e) {}
+    saveActiveOrg({ ...newOrg, is_guest: false });
+    return true;
+  }
+
   loadActiveOrg();
 
   return {
     BACKUP_SCHEMA_VERSION,
     getLockedIndustry: () => LOCKED_INDUSTRY,
     isSingleIndustryMode: () => Boolean(LOCKED_INDUSTRY),
+    isGuestMode,
+    hasSavedGuestWorkspace,
+    getGuestStatsSummary,
+    enterGuestMode,
+    leaveGuestToWelcome,
+    generateOrgId,
+    generateInviteCode,
+    createNewOrgInCloud,
+    migrateGuestLocalDataToOrg,
     getConfig,
     hasCloudConfig,
     getActiveOrg: () => activeOrg,

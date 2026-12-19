@@ -171,6 +171,10 @@ window.BillingEngine = (function () {
     return Boolean(window.TenantEngine && window.TenantEngine.isSingleIndustryMode && window.TenantEngine.isSingleIndustryMode());
   }
 
+  function isGuestActive() {
+    return Boolean(window.TenantEngine && window.TenantEngine.isGuestMode && window.TenantEngine.isGuestMode());
+  }
+
   function escHtml(str) {
     return String(str || '').replace(/[&<>"']/g, (c) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -686,17 +690,52 @@ window.BillingEngine = (function () {
       : 'שדרג לחבילת ארגון ורשתות (Enterprise) כדי לפתוח עד 3 עסקים או מחלקות נפרדות תחת אותו חשבון.');
   }
 
-  function showAccountAuthGate() {
+  function showGateWelcomePanel() {
+    document.getElementById('gateWelcomePanel')?.classList.remove('hidden');
+    document.getElementById('gateLoginPanel')?.classList.add('hidden');
+    const resumeHint = document.getElementById('gateResumeGuestHint');
+    if (resumeHint) {
+      const hasSaved = Boolean(window.TenantEngine && window.TenantEngine.hasSavedGuestWorkspace && window.TenantEngine.hasSavedGuestWorkspace());
+      if (hasSaved) {
+        const stats = window.TenantEngine.getGuestStatsSummary ? window.TenantEngine.getGuestStatsSummary() : { sitesCount: 0, ticketsCount: 0 };
+        const en = isEn();
+        resumeHint.textContent = en
+          ? `💾 Saved on this device: ${stats.sitesCount} sites • ${stats.ticketsCount} work orders`
+          : `💾 שמור במכשיר זה: ${stats.sitesCount} אתרים • ${stats.ticketsCount} קריאות — ממשיכים מאיפה שהפסקת`;
+        resumeHint.classList.remove('hidden');
+      } else {
+        resumeHint.classList.add('hidden');
+      }
+    }
+  }
+
+  function showGateLoginPanel(defaultTab = 'signin') {
+    document.getElementById('gateWelcomePanel')?.classList.add('hidden');
+    document.getElementById('gateLoginPanel')?.classList.remove('hidden');
+    switchGateAuthTab(defaultTab);
+    setTimeout(() => {
+      document.getElementById('gateAuthEmailInput')?.focus();
+    }, 60);
+  }
+
+  function startGuestFreeMode() {
+    if (window.TenantEngine && window.TenantEngine.enterGuestMode) {
+      window.TenantEngine.enterGuestMode();
+    }
+  }
+
+  function showAccountAuthGate(initialView = 'welcome') {
     ['orgSetupScreen', 'loginGateScreen', 'lockedAppShell', 'bottomQuickBar', 'mainRoleNav', 'syncBadge', 'headerRefreshBtn', 'headerMenuBtn'].forEach((id) => {
       document.getElementById(id)?.classList.add('hidden');
     });
     const gate = document.getElementById('accountAuthGateScreen');
     if (gate) gate.classList.remove('hidden');
 
+    let pendingJoin = '';
+    try { pendingJoin = sessionStorage.getItem('mo_pending_join_code_v1') || ''; } catch (e) {}
+
     const joinNotice = document.getElementById('gateAuthJoinNotice');
     if (joinNotice) {
-      let pendingJoin = '';
-      try { pendingJoin = sessionStorage.getItem('mo_pending_join_code_v1') || ''; } catch (e) {}
       if (pendingJoin) {
         joinNotice.textContent = isEn()
           ? `🤝 Sign in or create an account to join team code: ${pendingJoin}`
@@ -706,11 +745,65 @@ window.BillingEngine = (function () {
         joinNotice.classList.add('hidden');
       }
     }
-    switchGateAuthTab(gateAuthModeUi);
+
+    if (pendingJoin || initialView === 'signin' || initialView === 'signup') {
+      showGateLoginPanel(initialView === 'signup' ? 'signup' : 'signin');
+    } else {
+      showGateWelcomePanel();
+    }
   }
 
   function hideAccountAuthGate() {
     document.getElementById('accountAuthGateScreen')?.classList.add('hidden');
+  }
+
+  async function migrateGuestWorkspaceToCloud() {
+    if (!sbClient || !currentAuthUser || !window.TenantEngine || !window.TenantEngine.isGuestMode()) {
+      return false;
+    }
+    const owned = await pullOwnerOrganizations();
+    const guestStats = window.TenantEngine.getGuestStatsSummary ? window.TenantEngine.getGuestStatsSummary() : { sitesCount: 0, ticketsCount: 0 };
+
+    // If user ALREADY owns a cloud workspace, switch smoothly into their existing cloud workspace
+    if (owned && owned.length > 0) {
+      window.TenantEngine.setActiveOrg({ ...owned[0], is_guest: false });
+      return true;
+    }
+
+    // New cloud account: create real workspace in Supabase and migrate all local guest sites/tickets into it!
+    const activeGuest = window.TenantEngine.getActiveOrg();
+    const tplId = (window.TenantEngine.getLockedIndustry && window.TenantEngine.getLockedIndustry()) || (activeGuest && activeGuest.template_id) || 'maintenance';
+    const newOrg = {
+      id: window.TenantEngine.generateOrgId(),
+      invite_code: window.TenantEngine.generateInviteCode(),
+      company_name: (activeGuest && activeGuest.company_name) || (isEn() ? 'My Maintenance' : 'ניהול התחזוקה שלי'),
+      logo_url: (activeGuest && activeGuest.logo_url) || '',
+      brand_color: (activeGuest && activeGuest.brand_color) || '#0f766e',
+      template_id: tplId,
+      lang: (activeGuest && activeGuest.lang) || (isEn() ? 'en' : 'he'),
+      custom_labels: {},
+      custom_categories: [],
+      owner_user_id: currentAuthUser.id,
+      owner_email: currentAuthUser.email || '',
+      plan: 'free',
+      billing_cycle: 'monthly',
+      subscription_status: 'active',
+      created_at: new Date().toISOString()
+    };
+
+    const res = await window.TenantEngine.createNewOrgInCloud(sbClient, newOrg);
+    if (res && res.ok) {
+      const createdOrg = (res.data && res.data.id) ? { ...newOrg, ...res.data } : newOrg;
+      await window.TenantEngine.migrateGuestLocalDataToOrg(sbClient, createdOrg);
+      await pullOwnerOrganizations();
+      if (guestStats.sitesCount > 0 || guestStats.ticketsCount > 0) {
+        checkoutSuccessBannerMsg = isEn()
+          ? `Cloud account connected! ${guestStats.sitesCount} sites & ${guestStats.ticketsCount} work orders backed up automatically.`
+          : `החשבון חובר לענן בהצלחה! ${guestStats.sitesCount} אתרים ו-${guestStats.ticketsCount} קריאות גובו אוטומטית.`;
+      }
+      return true;
+    }
+    return false;
   }
 
   function switchGateAuthTab(mode) {
@@ -880,10 +973,26 @@ window.BillingEngine = (function () {
     return false;
   }
 
-  function openOwnerAuthModal(defaultTab = 'signin') {
+  function openOwnerAuthModal(defaultTab = 'signin', forUpgrade = false) {
     authModeUi = defaultTab === 'signup' ? 'signup' : 'signin';
     const modal = document.getElementById('ownerAuthModal');
     if (!modal) return;
+    const guestNotice = document.getElementById('ownerGuestMigrationNotice');
+    if (guestNotice) {
+      if (isGuestActive() && !currentAuthUser) {
+        const en = isEn();
+        guestNotice.textContent = forUpgrade
+          ? (en
+              ? '☁️ Create a quick account (Google or Email) to activate your subscription & back up all your local data to the cloud automatically.'
+              : '☁️ כדי להפעיל מנוי ולגבות את הנתונים שלך בענן, צור חשבון קצר (Google או אימייל) — כל האתרים והקריאות שכבר הזנת במכשיר יועלו אוטומטית!')
+          : (en
+              ? '☁️ Sign up or sign in to back up all your local sites & work orders to the cloud and access them from any device.'
+              : '☁️ הירשם או התחבר כדי לגבות אוטומטית לענן את כל האתרים והקריאות שכבר הזנת במכשיר זה ולגשת מכל מכשיר.');
+        guestNotice.classList.remove('hidden');
+      } else {
+        guestNotice.classList.add('hidden');
+      }
+    }
     renderOwnerAuthModal();
     modal.classList.remove('hidden');
   }
@@ -1019,6 +1128,12 @@ window.BillingEngine = (function () {
 
       await syncAuthSession();
 
+      // If upgrading/signing in from Guest mode, reload so initApp migrates local guest data cleanly to the cloud workspace
+      if (isGuestActive()) {
+        window.location.reload();
+        return;
+      }
+
       // Auto-link active org if not yet owned
       const activeOrg = getActiveOrgSafe();
       if (activeOrg && !activeOrg.owner_user_id) {
@@ -1078,6 +1193,12 @@ window.BillingEngine = (function () {
   async function startPlanCheckout(planId) {
     const plan = PLANS[planId];
     if (!plan) return;
+    if (isGuestActive() && !currentAuthUser) {
+      try { sessionStorage.setItem('mo_post_auth_open_billing_v1', planId); } catch (e) {}
+      closeBillingModal();
+      openOwnerAuthModal('signup', true);
+      return;
+    }
     const org = getActiveOrgSafe();
     const cfg = getBillingConfig();
     const en = isEn();
@@ -1195,6 +1316,12 @@ window.BillingEngine = (function () {
 
   async function submitActivationCode(e) {
     if (e) e.preventDefault();
+    if (isGuestActive() && !currentAuthUser) {
+      try { sessionStorage.setItem('mo_post_auth_open_billing_v1', 'code'); } catch (e) {}
+      closeBillingModal();
+      openOwnerAuthModal('signup', true);
+      return;
+    }
     const org = getActiveOrgSafe();
     const inp = document.getElementById('billingActivationCodeInput');
     const msgEl = document.getElementById('billingActivationCodeMsg');
@@ -1538,20 +1665,42 @@ window.BillingEngine = (function () {
 
     if (st.isFree && mgr) {
       const nearLimit = st.usage.sitesCount >= 8;
+      const guest = isGuestActive();
       el.classList.remove('hidden');
-      el.innerHTML = `
-        <div class="bg-gradient-to-l ${nearLimit ? 'from-amber-50 via-orange-50 to-amber-50 border-amber-300' : 'from-teal-50/90 via-white to-amber-50/80 border-teal-200'} border rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
-          <div class="text-[11px] sm:text-xs font-bold text-slate-800 flex items-center gap-1.5 min-w-0">
-            <span class="shrink-0">✨</span>
-            <span class="truncate">${en
-              ? `<b>Free Plan</b> • ${st.usage.sitesCount}/10 sites • 1-day schedule — unlock team, WhatsApp cards &amp; more`
-              : `<b>גרסה חינמית</b> • ${st.usage.sitesCount}/10 אתרים • לו״ז ליום 1 — רוצה צוות, עוד אתרים וכרטיסי וואטסאפ?`}</span>
+      if (guest) {
+        el.innerHTML = `
+          <div class="bg-gradient-to-l ${nearLimit ? 'from-amber-50 via-orange-50 to-amber-50 border-amber-300' : 'from-sky-50/90 via-white to-amber-50/80 border-sky-200'} border rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+            <div class="text-[11px] sm:text-xs font-bold text-slate-800 flex items-center gap-1.5 min-w-0">
+              <span class="shrink-0">💾</span>
+              <span class="truncate">${en
+                ? `<b>Free Local Mode</b> (this device only) • ${st.usage.sitesCount}/10 sites • 1-day schedule`
+                : `<b>חינמי ללא הרשמה</b> (שמור במכשיר זה בלבד) • ${st.usage.sitesCount}/10 אתרים • לו״ז ליום 1`}</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="BillingEngine.openOwnerAuthModal('signup', false)" class="bg-white hover:bg-sky-50 border border-sky-300 text-sky-900 text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl transition">
+                ☁️ ${en ? 'Cloud Backup' : 'גבה בענן'}
+              </button>
+              <button type="button" onclick="BillingEngine.openBillingModal()" class="bg-gradient-to-l from-amber-400 to-amber-300 hover:brightness-95 active:scale-95 text-slate-950 text-[11px] font-extrabold px-3 py-1.5 rounded-xl shadow-xs transition">
+                👑 ${en ? 'Upgrade (50% OFF)' : 'שדרג (50% הנחה)'}
+              </button>
+            </div>
           </div>
-          <button type="button" onclick="BillingEngine.openBillingModal()" class="shrink-0 bg-gradient-to-l from-amber-400 to-amber-300 hover:brightness-95 active:scale-95 text-slate-950 text-[11px] font-extrabold px-3 py-1.5 rounded-xl shadow-xs transition">
-            👑 ${en ? 'Upgrade (50% OFF)' : 'שדרג חבילה (50% הנחה)'}
-          </button>
-        </div>
-      `;
+        `;
+      } else {
+        el.innerHTML = `
+          <div class="bg-gradient-to-l ${nearLimit ? 'from-amber-50 via-orange-50 to-amber-50 border-amber-300' : 'from-teal-50/90 via-white to-amber-50/80 border-teal-200'} border rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+            <div class="text-[11px] sm:text-xs font-bold text-slate-800 flex items-center gap-1.5 min-w-0">
+              <span class="shrink-0">✨</span>
+              <span class="truncate">${en
+                ? `<b>Free Plan</b> • ${st.usage.sitesCount}/10 sites • 1-day schedule — unlock team, WhatsApp cards &amp; more`
+                : `<b>גרסה חינמית</b> • ${st.usage.sitesCount}/10 אתרים • לו״ז ליום 1 — רוצה צוות, עוד אתרים וכרטיסי וואטסאפ?`}</span>
+            </div>
+            <button type="button" onclick="BillingEngine.openBillingModal()" class="shrink-0 bg-gradient-to-l from-amber-400 to-amber-300 hover:brightness-95 active:scale-95 text-slate-950 text-[11px] font-extrabold px-3 py-1.5 rounded-xl shadow-xs transition">
+              👑 ${en ? 'Upgrade (50% OFF)' : 'שדרג חבילה (50% הנחה)'}
+            </button>
+          </div>
+        `;
+      }
       return;
     }
 
@@ -1586,7 +1735,9 @@ window.BillingEngine = (function () {
         menuAccBadge.textContent = en ? 'Synced ✓' : 'מסונכרן ✓';
         menuAccBadge.className = 'shrink-0 bg-emerald-600 text-white text-[10px] px-2 py-0.5 rounded-full';
       } else {
-        menuAccLbl.textContent = en ? 'Cloud Account' : 'חשבון ענן';
+        menuAccLbl.textContent = isGuestActive()
+          ? (en ? 'Sign In & Enable Cloud Backup' : 'התחבר וגבה נתונים בענן')
+          : (en ? 'Cloud Account' : 'חשבון ענן');
         menuAccBadge.textContent = en ? 'Sign In' : 'התחבר';
         menuAccBadge.className = 'shrink-0 bg-slate-800 text-white text-[10px] px-2 py-0.5 rounded-full';
       }
@@ -1823,6 +1974,35 @@ window.BillingEngine = (function () {
 
     // 12. Enterprise Quick Department Switcher in Menu
     renderEnterpriseMenuQuickSwitcher();
+
+    // 13. Guest Free Mode Menu Polish (clear Sign-In / Cloud Backup CTA, hide PINs)
+    const guest = isGuestActive();
+    document.getElementById('menuChangePinBtn')?.classList.toggle('hidden', guest);
+    const lockBtn = document.getElementById('menuLockBtn');
+    const signOutBtn = document.getElementById('menuSignOutBtn');
+    const roleTitle = document.getElementById('menuRoleTitle');
+    const roleSub = document.getElementById('menuRoleSub');
+    if (guest) {
+      if (roleTitle) roleTitle.textContent = en ? 'Free Guest Mode' : 'מצב חינמי (ללא הרשמה)';
+      if (roleSub) roleSub.textContent = en ? 'Saved on this device only' : 'שמור במכשיר זה בלבד';
+      if (lockBtn) {
+        lockBtn.textContent = en ? '🔑 Sign In' : '🔑 התחבר';
+        lockBtn.setAttribute('onclick', "closeAppMenuModal(); BillingEngine.openOwnerAuthModal('signin', false);");
+      }
+      if (signOutBtn) {
+        signOutBtn.textContent = en ? '🏠 Welcome Screen' : '🏠 מסך פתיחה';
+        signOutBtn.setAttribute('onclick', 'closeAppMenuModal(); TenantEngine.leaveGuestToWelcome();');
+      }
+    } else {
+      if (lockBtn) {
+        lockBtn.textContent = en ? '🔒 Lock' : '🔒 נעל';
+        lockBtn.setAttribute('onclick', 'closeAppMenuModal(); lockEditMode();');
+      }
+      if (signOutBtn) {
+        signOutBtn.textContent = en ? '🚪 Sign Out Account' : '🚪 התנתק מהחשבון';
+        signOutBtn.setAttribute('onclick', 'closeAppMenuModal(); BillingEngine.signOutOwnerAccount(false);');
+      }
+    }
   }
 
   function refreshUi() {
@@ -1927,6 +2107,11 @@ window.BillingEngine = (function () {
     openUpgradeFromSetup,
     showAccountAuthGate,
     hideAccountAuthGate,
+    showGateWelcomePanel,
+    showGateLoginPanel,
+    startGuestFreeMode,
+    migrateGuestWorkspaceToCloud,
+    isGuestActive,
     switchGateAuthTab,
     submitGateAuthForm,
     signInWithGoogle,

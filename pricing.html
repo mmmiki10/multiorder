@@ -236,11 +236,11 @@
   <main class="pricing-container">
     <!-- HERO -->
     <section class="hero">
-      <span class="hero-pill" data-i18n-he="✨ גרסה חינמית לתמיד (עד 10 אתרים) • ללא כרטיס אשראי" data-i18n-en="✨ Free Forever Plan (Up to 10 Sites) • No Credit Card Required">✨ גרסה חינמית לתמיד (עד 10 אתרים) • ללא כרטיס אשראי</span>
+      <span class="hero-pill" data-i18n-he="✨ גרסה חינמית לתמיד (עד 10 אתרים) • ללא הרשמה וללא אשראי" data-i18n-en="✨ Free Forever Plan (Up to 10 Sites) • No Sign-Up or Credit Card">✨ גרסה חינמית לתמיד (עד 10 אתרים) • ללא הרשמה וללא אשראי</span>
       <h1 data-i18n-he="MultiOrder — ניהול תחזוקת מבנים וצוותי שטח בלי בלגן" data-i18n-en="MultiOrder — Facility Maintenance &amp; Field Ops SaaS">MultiOrder — ניהול תחזוקת מבנים וצוותי שטח בלי בלגן</h1>
       <p data-i18n-he="מערכת אחת מסודרת לניהול קריאות שירות, טכנאי שטח, תיקי מבנה, סבב יומי וצ׳ק-ליסט העמסה לרכב, תמונות לפני/אחרי, כרטיסי סגירה ממותגים לוואטסאפ וסורק דוחות בטיחות — במחשב ובנייד." data-i18n-en="One clean workspace for work orders, field technicians, building profiles, daily service routes, van load checklists, before/after photos, branded WhatsApp completion cards, and inspection scanning — on Desktop &amp; Mobile.">מערכת אחת מסודרת לניהול קריאות שירות, טכנאי שטח, תיקי מבנה, סבב יומי וצ׳ק-ליסט העמסה לרכב, תמונות לפני/אחרי, כרטיסי סגירה ממותגים לוואטסאפ וסורק דוחות בטיחות — במחשב ובנייד.</p>
       <div class="hero-actions">
-        <a class="btn-primary" href="./index.html" data-i18n-he="🚀 התחל בחינם עכשיו" data-i18n-en="🚀 Start Free Now">🚀 התחל בחינם עכשיו</a>
+        <a class="btn-primary" href="./index.html" data-i18n-he="🚀 התחל בחינם ללא הרשמה" data-i18n-en="🚀 Start Free Without Sign-Up">🚀 התחל בחינם ללא הרשמה</a>
         <a class="btn-ghost" href="#plans" data-i18n-he="צפה בחבילות ומחירים" data-i18n-en="View Plans &amp; Pricing">צפה בחבילות ומחירים</a>
       </div>
     </section>
@@ -448,7 +448,7 @@
         var dispCur = yr ? Math.round(curYr / 12) : curMo;
         var dispReg = yr ? Math.round(regYr / 12) : regMo;
         var note = p.isFree
-          ? (en ? 'Free forever • No credit card required' : 'חינם לתמיד • ללא כרטיס אשראי')
+          ? (en ? 'Free forever • No sign-up • Saved on device' : 'חינם לתמיד • ללא הרשמה • שמור במכשיר')
           : (yr
               ? (en
                   ? 'Billed ' + sym + fmtNum(curYr) + '/yr (regular ' + sym + fmtNum(regYr) + ') • 2 months free'
@@ -467,7 +467,7 @@
               '<span class="price-unit">' + (en ? '/ month' : 'לחודש') + '</span>' +
             '</div>';
         var ctaLbl = p.isFree
-          ? (en ? 'Start Free Now →' : 'התחל בחינם עכשיו ◀')
+          ? (en ? 'Start Free Without Sign-Up →' : 'התחל בחינם ללא הרשמה ◀')
           : (en ? 'Start Free & Upgrade Anytime →' : 'התחל חינם ושדרג בכל עת ◀');
 
         return (

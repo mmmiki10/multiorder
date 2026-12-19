@@ -1452,18 +1452,25 @@ async function initApp() {
     await window.BillingEngine.init(typeof sb !== 'undefined' ? sb : null);
   }
 
-  // 0. MANDATORY ACCOUNT AUTH GATE (Email+Password or Google) — zero anonymous access!
+  // 0. WELCOME / AUTH GATE (Allows Guest Free Local Mode OR Cloud Account Sign-In)
   const _signedInUser = (window.BillingEngine && window.BillingEngine.getCurrentAuthUser)
     ? window.BillingEngine.getCurrentAuthUser()
     : null;
-  if (!_signedInUser) {
+  const _isGuestOrg = Boolean(window.TenantEngine && window.TenantEngine.isGuestMode && window.TenantEngine.isGuestMode());
+
+  if (!_signedInUser && !_isGuestOrg) {
     if (window.BillingEngine && window.BillingEngine.showAccountAuthGate) {
-      window.BillingEngine.showAccountAuthGate();
+      window.BillingEngine.showAccountAuthGate('welcome');
     }
     return;
   }
   if (window.BillingEngine && window.BillingEngine.hideAccountAuthGate) {
     window.BillingEngine.hideAccountAuthGate();
+  }
+
+  // 0b. If user just signed in/up from Guest Mode -> migrate local guest data cleanly to cloud!
+  if (_signedInUser && _isGuestOrg && window.BillingEngine && window.BillingEngine.migrateGuestWorkspaceToCloud) {
+    await window.BillingEngine.migrateGuestWorkspaceToCloud();
   }
 
   // 1. Handle pending ?join=INVITE_CODE after user is authenticated
@@ -1517,6 +1524,15 @@ async function initApp() {
     restoreDailyRouteIfPinned();
   }
   await handleIncomingUrlParams();
+
+  // If user just signed in/up from Guest Mode to upgrade -> open Billing modal automatically
+  try {
+    const _postAuthPlan = sessionStorage.getItem('mo_post_auth_open_billing_v1');
+    if (_postAuthPlan && _signedInUser && window.BillingEngine && window.BillingEngine.openBillingModal) {
+      sessionStorage.removeItem('mo_post_auth_open_billing_v1');
+      setTimeout(() => window.BillingEngine.openBillingModal(), 250);
+    }
+  } catch (e) {}
 
   setInterval(() => {
     if (!document.hidden) requestBackgroundSync();

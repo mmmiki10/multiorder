@@ -7,7 +7,8 @@ const sb = (window.supabase && SUPABASE_URL && SUPABASE_ANON_KEY)
   : null;
 
 function hasCloudBackend() {
-  return Boolean(sb && window.TenantEngine && window.TenantEngine.getActiveOrg());
+  const org = window.TenantEngine && window.TenantEngine.getActiveOrg();
+  return Boolean(sb && org && !org.is_guest);
 }
 
 function getCurrentOrgId() {
@@ -1944,9 +1945,10 @@ function canOpenTickets() {
 
 function applyGateVisibility() {
   const hasAccount = Boolean(window.BillingEngine && window.BillingEngine.getCurrentAuthUser && window.BillingEngine.getCurrentAuthUser());
-  if (!hasAccount) {
+  const isGuest = Boolean(window.TenantEngine && window.TenantEngine.isGuestMode && window.TenantEngine.isGuestMode());
+  if (!hasAccount && !isGuest) {
     if (window.BillingEngine && window.BillingEngine.showAccountAuthGate) {
-      window.BillingEngine.showAccountAuthGate();
+      window.BillingEngine.showAccountAuthGate('welcome');
     }
     return;
   }
@@ -2272,6 +2274,14 @@ function completeGateLogin(targetMode, enteredPin = '') {
 }
 
 function initEditModeState() {
+  if (window.TenantEngine && window.TenantEngine.isGuestMode && window.TenantEngine.isGuestMode()) {
+    isAuthenticatedSession = true;
+    editMode = 'manager';
+    scheduleEditUnlocked = true;
+    applyGateVisibility();
+    updateEditModeUi();
+    return;
+  }
   try {
     const savedMgrPin = orgStorageGet(STORAGE_KEY_MANAGER_PIN);
     if (savedMgrPin && String(savedMgrPin).trim().length >= 4) {
@@ -2334,6 +2344,12 @@ function initEditModeState() {
 }
 
 function handleSyncBadgeClick() {
+  if (window.TenantEngine && window.TenantEngine.isGuestMode && window.TenantEngine.isGuestMode()) {
+    if (window.BillingEngine && window.BillingEngine.openOwnerAuthModal) {
+      window.BillingEngine.openOwnerAuthModal('signup', false);
+    }
+    return;
+  }
   if (isManagerMode()) {
     openSqlModal();
   } else {
@@ -2790,6 +2806,10 @@ function completePinUnlock(targetMode, enteredPin = '', rememberDirect = true) {
 }
 
 function lockEditMode() {
+  if (window.TenantEngine && window.TenantEngine.isGuestMode && window.TenantEngine.isGuestMode()) {
+    window.TenantEngine.leaveGuestToWelcome();
+    return;
+  }
   resetAllCollapsibleStatesToMinimized();
   isAuthenticatedSession = false;
   editMode = 'view';
@@ -3972,8 +3992,9 @@ function setSyncState(state, detailMsg = '') {
   }
 
   if (state === 'local') {
+    const isGuest = Boolean(window.TenantEngine && window.TenantEngine.isGuestMode && window.TenantEngine.isGuestMode());
     if (dot) dot.className = 'w-2 h-2 rounded-full bg-sky-300';
-    if (txt) txt.textContent = isEnUi() ? 'Local Mode' : 'מצב מקומי';
+    if (txt) txt.textContent = isGuest ? (isEnUi() ? 'Saved on Device' : 'שמור במכשיר') : (isEnUi() ? 'Local Mode' : 'מצב מקומי');
     if (banner) banner.classList.add('hidden');
     if (modalStatus) modalStatus.textContent = '💾 ' + (detailMsg || (isEnUi() ? 'Local mode active — data saved on this device' : 'מצב מקומי פעיל — הנתונים שמורים במכשיר זה'));
   } else if (state === 'online') {
