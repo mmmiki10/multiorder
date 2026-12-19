@@ -8,6 +8,8 @@ window.BillingEngine = (function () {
     badge_en: 'Launch Offer • 50% OFF'
   };
 
+  const PLAN_RANK = { free: 0, starter: 1, business: 2, enterprise: 3 };
+
   const PLANS = {
     free: {
       id: 'free',
@@ -1429,9 +1431,31 @@ window.BillingEngine = (function () {
     window.open('https://play.google.com/store/account/subscriptions', '_blank', 'noopener,noreferrer');
   }
 
+  function showBillingInlineFeedback(msg, tone = 'error') {
+    const box = document.getElementById('billingReasonAlert');
+    if (!box) return;
+    if (!msg) {
+      if (!lastBlockedReason) box.classList.add('hidden');
+      return;
+    }
+    const clsMap = {
+      error: 'bg-rose-50 border-2 border-rose-300 text-rose-900 rounded-2xl p-3 text-xs font-extrabold leading-relaxed',
+      info: 'bg-sky-50 border-2 border-sky-300 text-sky-950 rounded-2xl p-3 text-xs font-extrabold leading-relaxed',
+      success: 'bg-emerald-50 border-2 border-emerald-300 text-emerald-950 rounded-2xl p-3 text-xs font-extrabold leading-relaxed'
+    };
+    box.className = clsMap[tone] || clsMap.error;
+    box.textContent = msg;
+    box.classList.remove('hidden');
+    try { box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+  }
+
   async function startPlanCheckout(planId) {
     const plan = PLANS[planId];
     if (!plan) return;
+    const st = getStatus();
+    if (st.isPaid && (PLAN_RANK[planId] || 0) <= (PLAN_RANK[st.planId] || 0)) {
+      return;
+    }
     if (isGuestActive() && !currentAuthUser) {
       try { sessionStorage.setItem('mo_post_auth_open_billing_v1', planId); } catch (e) {}
       closeBillingModal();
@@ -1446,14 +1470,41 @@ window.BillingEngine = (function () {
     // 1. Inside Google Play TWA (Android Store app) — MUST use Google Play Billing ONLY (no external payment links!)
     if (isRunningInPlayTwa()) {
       const sku = cfg.GOOGLE_PLAY_SKUS[key];
+      showBillingInlineFeedback(
+        en ? '⏳ Opening Google Play checkout...' : '⏳ פותח את מסך התשלום של Google Play...',
+        'info'
+      );
       try {
         const svc = await initPlayBillingService();
         if (!svc || !sku || typeof window.PaymentRequest !== 'function') {
-          alert(en
-            ? 'Google Play Billing is currently unavailable on this device. Please make sure Google Play Services is up to date and try again.'
-            : 'שירות התשלומים של Google Play אינו זמין כרגע במכשיר זה. ודא שהאפליקציה הותקנה מ-Google Play ונסה שוב.');
+          const msg = en
+            ? '⚠️ Google Play Billing is unavailable in this app build. Make sure Play Billing is enabled in the app package and installed from Google Play.'
+            : '⚠️ שירות התשלומים של Google Play אינו פעיל בגרסה זו. ודא ש-Google Play Billing הופעל בבניית האפליקציה ושהיא הותקנה מ-Google Play.';
+          showBillingInlineFeedback(msg, 'error');
+          alert(msg);
           return;
         }
+
+        // Verify the requested SKU exists and is active in Google Play Console before opening PaymentRequest
+        if (!playSkuDetailsMap[sku] && typeof svc.getDetails === 'function') {
+          try {
+            const details = await svc.getDetails([sku]);
+            if (Array.isArray(details)) {
+              details.forEach((item) => {
+                if (item && item.itemId) playSkuDetailsMap[item.itemId] = item;
+              });
+            }
+          } catch (e) {}
+        }
+        if (!playSkuDetailsMap[sku]) {
+          const msg = en
+            ? `⚠️ Subscription product (${sku}) is not active in Google Play Console yet.`
+            : `⚠️ מוצר המנוי (${sku}) עדיין לא הוגדר או לא הופעל ב-Google Play Console (מונטיזציה ← מינויים).`;
+          showBillingInlineFeedback(msg, 'error');
+          alert(msg);
+          return;
+        }
+
         const request = new PaymentRequest([{
           supportedMethods: 'https://play.google.com/billing',
           data: { sku }
@@ -1462,7 +1513,9 @@ window.BillingEngine = (function () {
         const { purchaseToken } = paymentResponse.details || {};
         if (!purchaseToken || !org || !org.id) {
           await paymentResponse.complete('fail');
-          alert(en ? 'Purchase could not be completed. Please try again.' : 'הרכישה לא הושלמה. נסה שוב.');
+          const msg = en ? 'Purchase could not be completed. Please try again.' : 'הרכישה לא הושלמה. נסה שוב.';
+          showBillingInlineFeedback('⚠️ ' + msg, 'error');
+          alert(msg);
           return;
         }
 
@@ -1482,20 +1535,32 @@ window.BillingEngine = (function () {
           await loadChildDepartments();
           refreshUi();
           renderBillingModalContent();
-          alert(en ? '🎉 Subscription activated! All features are now unlocked.' : '🎉 המנוי הופעל בהצלחה! כל הכלים נפתחו.');
+          const okMsg = en ? '🎉 Subscription activated! All features are now unlocked.' : '🎉 המנוי הופעל בהצלחה! כל הכלים נפתחו.';
+          showBillingInlineFeedback(okMsg, 'success');
+          alert(okMsg);
           return;
         }
 
         await paymentResponse.complete('fail');
-        alert(en
+        const vMsg = en
           ? `Payment verification failed (${(verifyRes && verifyRes.error) || 'server error'}). Tap "Restore Purchases" below to retry.`
-          : `אימות הרכישה מול השרת נכשל (${(verifyRes && verifyRes.error) || 'שגיאת שרת'}). לחץ על "שחזר רכישות" למטה כדי לנסות שוב.`);
+          : `אימות הרכישה מול השרת נכשל (${(verifyRes && verifyRes.error) || 'שגיאת שרת'}). לחץ על "שחזר רכישות" למטה כדי לנסות שוב.`;
+        showBillingInlineFeedback('⚠️ ' + vMsg, 'error');
+        alert(vMsg);
         return;
       } catch (err) {
-        if (err && (err.name === 'AbortError' || String(err.message || '').toLowerCase().includes('cancel'))) return;
-        alert(en
-          ? 'Could not open Google Play checkout. Make sure the subscription SKU is active in Google Play Console.'
-          : 'לא ניתן לפתוח את מסך התשלום של Google Play. ודא שמוצרי המנוי פעילים בחנות ושהאפליקציה הותקנה דרך Google Play.');
+        const rawErrMsg = String((err && err.message) || '');
+        const lowErrMsg = rawErrMsg.toLowerCase();
+        if (lowErrMsg.includes('cancel') || lowErrMsg.includes('dismiss')) {
+          showBillingInlineFeedback('', 'info');
+          return;
+        }
+        const errDetail = [err && err.name, rawErrMsg].filter(Boolean).join(': ');
+        const msg = en
+          ? `⚠️ Could not open Google Play checkout${errDetail ? ' (' + errDetail + ')' : ''}. Make sure SKU (${sku}) is active in Google Play Console.`
+          : `⚠️ לא ניתן לפתוח את מסך התשלום של Google Play${errDetail ? ' (' + errDetail + ')' : ''}. ודא שמוצר המנוי (${sku}) פעיל ב-Google Play Console.`;
+        showBillingInlineFeedback(msg, 'error');
+        alert(msg);
         return;
       }
     }
@@ -1549,17 +1614,19 @@ window.BillingEngine = (function () {
       const body = en
         ? `Plan: ${plan.name_en} (${priceStr})\nWorkspace: ${org ? org.company_name : ''}\nInvite Code: ${org ? org.invite_code : ''}`
         : `חבילה: ${plan.name_he} (${priceStr})\nשם העסק: ${org ? org.company_name : ''}\nקוד חברה: ${org ? org.invite_code : ''}`;
-      window.open(`mailto:${encodeURIComponent(cfg.SUPPORT_EMAIL)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`, '_blank');
+      window.location.href = `mailto:${encodeURIComponent(cfg.SUPPORT_EMAIL)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
       return;
     }
 
     // Focus activation code input with clean user-facing guidance
+    const fallbackMsg = en
+      ? `✨ Selected ${plan.name_en} (${priceStr}). Online checkout is not configured on Web yet — enter a license activation code below.`
+      : `✨ נבחרה חבילת ${plan.name_he} (${priceStr}). תשלום אונליין באתר עדיין לא מחובר — ניתן להזין קוד הפעלה למטה או לשדרג דרך אפליקציית Google Play.`;
+    showBillingInlineFeedback(fallbackMsg, 'info');
     const codeInp = document.getElementById('billingActivationCodeInput');
     const codeMsg = document.getElementById('billingActivationCodeMsg');
     if (codeMsg) {
-      codeMsg.textContent = en
-        ? `✨ Selected ${plan.name_en} (${priceStr}). Enter your license activation code below to activate immediately.`
-        : `✨ נבחרה חבילת ${plan.name_he} (${priceStr}). הזן קוד הפעלה בתיבה למטה להפעלה מיידית.`;
+      codeMsg.textContent = fallbackMsg;
       codeMsg.className = 'text-xs font-extrabold text-teal-800 mt-1.5';
       codeMsg.classList.remove('hidden');
     }
@@ -1815,8 +1882,11 @@ window.BillingEngine = (function () {
 
       const inPlayApp = isRunningInPlayTwa();
       const billingCfgNow = getBillingConfig();
+      const currentPlanRank = st.isPaid ? (PLAN_RANK[st.planId] || 0) : 0;
       const cardsHtml = tiers.map(({ plan, highlight, bullets_he, bullets_en }) => {
         const isCurrent = st.isPaid && st.planId === plan.id;
+        const isLowerTier = st.isPaid && (PLAN_RANK[plan.id] || 0) < currentPlanRank;
+        const isBtnDisabled = isCurrent || isLowerTier;
         const pr = getPlanPricing(plan, billingCycleUi, en);
         const skuKey = `${plan.id}_${billingCycleUi}`;
         const playItem = inPlayApp && billingCfgNow.GOOGLE_PLAY_SKUS[skuKey]
@@ -1859,8 +1929,24 @@ window.BillingEngine = (function () {
             </div>
           `;
 
+        const cardBorderCls = isCurrent
+          ? 'border-emerald-500 bg-emerald-50/35 shadow-sm'
+          : (isLowerTier
+              ? 'border-slate-200 bg-slate-50/80 opacity-85'
+              : (highlight ? 'border-teal-600 bg-teal-50/40 shadow-sm' : 'border-slate-200 bg-white'));
+        const btnCls = isCurrent
+          ? 'bg-emerald-100 text-emerald-800 cursor-default'
+          : (isLowerTier
+              ? 'bg-slate-200/80 text-slate-600 cursor-default'
+              : (highlight ? 'bg-teal-700 hover:bg-teal-800 text-white shadow-sm' : 'bg-slate-900 hover:bg-slate-800 text-white'));
+        const btnLabel = isCurrent
+          ? (en ? '✓ Current Plan' : '✓ החבילה הפעילה שלך')
+          : (isLowerTier
+              ? (en ? '✓ Included in Your Plan' : '✓ כלול בחבילה הפעילה שלך')
+              : (en ? `Upgrade to ${plan.name_en}` : `שדרג לחבילת ${plan.name_he}`));
+
         return `
-          <div class="rounded-2xl p-3.5 border-2 flex flex-col justify-between gap-3 ${highlight ? 'border-teal-600 bg-teal-50/40 shadow-sm' : 'border-slate-200 bg-white'}">
+          <div class="rounded-2xl p-3.5 border-2 flex flex-col justify-between gap-3 ${cardBorderCls}">
             <div class="space-y-2">
               <div class="flex items-center justify-between gap-1.5">
                 <span class="text-sm font-extrabold text-slate-900">${escHtml(en ? plan.name_en : plan.name_he)}</span>
@@ -1874,10 +1960,8 @@ window.BillingEngine = (function () {
                 ${bullets.map((b) => `<li>${b}</li>`).join('')}
               </ul>
             </div>
-            <button type="button" onclick="BillingEngine.startPlanCheckout('${plan.id}')" ${isCurrent ? 'disabled' : ''} class="w-full py-2.5 rounded-xl text-xs font-extrabold transition ${isCurrent ? 'bg-emerald-100 text-emerald-800 cursor-default' : (highlight ? 'bg-teal-700 hover:bg-teal-800 text-white shadow-sm' : 'bg-slate-900 hover:bg-slate-800 text-white')}">
-              ${isCurrent
-                ? (en ? '✓ Current Plan' : '✓ החבילה הפעילה שלך')
-                : (en ? `Upgrade to ${plan.name_en}` : `שדרג לחבילת ${plan.name_he}`)}
+            <button type="button" onclick="BillingEngine.startPlanCheckout('${plan.id}')" ${isBtnDisabled ? 'disabled' : ''} class="w-full py-2.5 rounded-xl text-xs font-extrabold transition ${btnCls}">
+              ${btnLabel}
             </button>
           </div>
         `;
