@@ -128,13 +128,13 @@
 
   <!-- Top App Bar -->
   <header id="appMainHeader" class="sticky top-0 z-30 bg-gradient-to-l from-teal-800 via-teal-700 to-emerald-700 text-white shadow-md">
-    <div class="max-w-4xl mx-auto px-4 pt-3 pb-2.5">
-      <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5 shrink-0">
-          <div class="w-10 h-10 sm:w-11 sm:h-11 shrink-0 rounded-xl bg-white p-0.5 border border-white/40 flex items-center justify-center shadow-sm overflow-hidden">
+    <div class="max-w-4xl mx-auto px-3 sm:px-4 pt-3 pb-2.5">
+      <div class="flex items-center justify-between gap-2 min-w-0">
+        <div class="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
+          <div class="w-9 h-9 sm:w-11 sm:h-11 shrink-0 rounded-xl bg-white p-0.5 border border-white/40 flex items-center justify-center shadow-sm overflow-hidden">
             <img data-brand-logo src="./icon.svg" alt="MultiOrder" class="w-full h-full object-contain rounded-lg" />
           </div>
-          <div class="min-w-0">
+          <div class="min-w-0 flex-1">
             <h1 data-brand-name class="text-sm sm:text-lg font-extrabold leading-tight tracking-tight truncate">MultiOrder</h1>
             <p class="text-[11px] sm:text-xs text-white/90 font-medium truncate">
               <span id="headerRegionCountWrap"><span id="headerRegionCount">1</span> אזורים • </span><span id="headerGardenCount">0</span> <span data-lbl-sites>אתרים</span>
@@ -142,29 +142,29 @@
           </div>
         </div>
 
-        <div class="flex items-center gap-1.5 shrink-0">
+        <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <!-- 1-Tap Language Switcher (HE / EN) -->
-          <button type="button" data-lang-toggle-btn data-no-i18n onclick="I18n.toggleLang()" title="Switch to English (US)" class="shrink-0 px-2.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-extrabold active:scale-95 transition">
+          <button type="button" data-lang-toggle-btn data-no-i18n onclick="I18n.toggleLang()" title="Switch to English (US)" class="shrink-0 px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-[11px] sm:text-xs font-extrabold active:scale-95 transition whitespace-nowrap">
             🇺🇸 EN
           </button>
 
           <!-- Compact Sync Dot -->
-          <button onclick="handleSyncBadgeClick()" id="syncBadge" title="סטטוס סנכרון ענן" class="shrink-0 flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-black/25 border border-white/15 text-xs font-medium active:scale-95 transition">
+          <button onclick="handleSyncBadgeClick()" id="syncBadge" title="סטטוס סנכרון ענן" class="shrink-0 flex items-center justify-center gap-1.5 px-2 sm:px-2.5 py-2 rounded-xl bg-black/25 border border-white/15 text-xs font-medium active:scale-95 transition">
             <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span>
             <span id="syncText" class="hidden sm:inline">מתחבר...</span>
           </button>
 
           <!-- Refresh -->
-          <button id="headerRefreshBtn" onclick="manualRefresh()" title="רענן וסנכרן נתונים" class="shrink-0 p-2 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 transition">
+          <button id="headerRefreshBtn" onclick="manualRefresh()" title="רענן וסנכרן נתונים" class="shrink-0 p-1.5 sm:p-2 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 transition">
             <svg id="refreshIcon" class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
             </svg>
           </button>
 
           <!-- Organized Menu Button -->
-          <button onclick="openAppMenuModal()" id="headerMenuBtn" title="תפריט כלים, הגדרות ותפקיד" class="relative shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white text-teal-950 hover:bg-teal-50 text-xs font-extrabold shadow-sm active:scale-95 transition">
+          <button onclick="openAppMenuModal()" id="headerMenuBtn" title="תפריט כלים, הגדרות ותפקיד" aria-label="תפריט" class="relative shrink-0 flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-white text-teal-950 hover:bg-teal-50 text-xs font-extrabold shadow-sm active:scale-95 transition">
             <span class="text-sm leading-none">☰</span>
-            <span>תפריט</span>
+            <span class="hidden sm:inline">תפריט</span>
             <span id="headerMenuAlertDot" class="hidden absolute -top-1 -left-1 w-2.5 h-2.5 rounded-full bg-amber-400 border border-teal-900"></span>
           </button>
         </div>
