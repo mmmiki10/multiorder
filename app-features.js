@@ -4958,6 +4958,33 @@ const ISRAEL_TOWN_COORDS = {
   'אלון מורה': [32.2383, 35.3292],
   'יצהר': [32.1683, 35.2383],
   'הר ברכה': [32.1931, 35.2650],
+  'קריית נטפים': [32.1047, 35.1211],
+  'כפר תפוח': [32.1097, 35.2492],
+  'מגדלים': [32.0942, 35.3514],
+  'מעלה אפרים': [32.0750, 35.4025],
+  'אבני חפץ': [32.2789, 35.0608],
+  'עינב': [32.2839, 35.1192],
+  'שקד': [32.4694, 35.1714],
+  'חיננית': [32.4733, 35.1900],
+  'טל מנשה': [32.4744, 35.1783],
+  'ריחן': [32.4800, 35.1583],
+  'טלמון': [31.9369, 35.1342],
+  'דולב': [31.9261, 35.1306],
+  'נריה': [31.9467, 35.1267],
+  'נווה צוף': [32.0006, 35.1233],
+  'חלמיש': [32.0006, 35.1233],
+  'עטרת': [32.0006, 35.1931],
+  'כוכב השחר': [31.9597, 35.3497],
+  'רימונים': [31.9347, 35.3358],
+  'מעלה מכמש': [31.8742, 35.2994],
+  'כפר אדומים': [31.8253, 35.3364],
+  'אלון': [31.8292, 35.3556],
+  'מצפה יריחו': [31.8161, 35.3983],
+  'נווה דניאל': [31.6819, 35.1467],
+  'אלעזר': [31.6639, 35.1419],
+  'כפר עציון': [31.6514, 35.1156],
+  'בת עין': [31.6606, 35.0956],
+  'קריית ארבע': [31.5297, 35.1181],
   'שילה': [32.0558, 35.2894],
   'עלי': [32.0706, 35.2658],
   'עפרה': [31.9567, 35.2581],
@@ -5697,11 +5724,9 @@ function renderAdminMapManagerLegend(allPoints) {
   // Also update geocode button visibility/counter (includes missing GPS + misplaced out-of-town pins!)
   const geoBtn = document.getElementById('adminMapGeocodeBtn');
   if (geoBtn && !adminMapGeocodeRunning) {
-    const badPinsCount = gardensList.filter(g => typeof isGardenPinOutOfTown === 'function' && isGardenPinOutOfTown(g)).length;
-    const missingPinsCount = gardensList.filter(g =>
-      typeof g.lat !== 'number' &&
-      g.address && g.address.trim() && g.address.trim() !== 'בבנייה' && !g.address.trim().startsWith('http')
-    ).length;
+    const { badPinIds, missingIds } = getGeocodeTargetIdsForMap();
+    const badPinsCount = badPinIds.length;
+    const missingPinsCount = missingIds.length;
     const totalNeed = missingPinsCount + badPinsCount;
     if (badPinsCount > 0) {
       geoBtn.textContent = `🔧 תקן ודייק כתובות (${totalNeed} • ${badPinsCount} שגויים)`;
@@ -6020,22 +6045,84 @@ async function geocodeSingleGardenFromMap(gardenId) {
   }
 }
 
+function isGardenAddressGeocodeable(g) {
+  if (!g || !g.address) return false;
+  const addr = String(g.address).trim();
+  if (!addr || addr === 'בבנייה') return false;
+  if (addr.startsWith('http://') || addr.startsWith('https://')) {
+    return Boolean(typeof parseDirectCoordsFromAddress === 'function' && parseDirectCoordsFromAddress(addr));
+  }
+  return true;
+}
+
+function hasValidGardenGps(g) {
+  return Boolean(g && typeof g.lat === 'number' && typeof g.lng === 'number' && isFinite(g.lat) && isFinite(g.lng));
+}
+
+function getGeocodeTargetIdsForMap() {
+  const isVisibleInCurrentFilter = (g) => {
+    if (adminMapManagerFilter === 'ALL') return true;
+    const mgr = getPrimaryManagerForRegionOnMap(g.region);
+    const mId = mgr ? mgr.id : '__UNASSIGNED__';
+    return mId === adminMapManagerFilter;
+  };
+
+  const badPinVisible = [];
+  const badPinOther = [];
+  const missingVisible = [];
+  const missingOther = [];
+
+  for (let i = 0; i < gardensList.length; i++) {
+    const g = gardensList[i];
+    if (!g || !g.id) continue;
+    const vis = isVisibleInCurrentFilter(g);
+    const isBad = typeof isGardenPinOutOfTown === 'function' && isGardenPinOutOfTown(g);
+    if (isBad) {
+      if (vis) badPinVisible.push(g.id);
+      else badPinOther.push(g.id);
+      continue;
+    }
+    if (!hasValidGardenGps(g) && isGardenAddressGeocodeable(g)) {
+      if (vis) missingVisible.push(g.id);
+      else missingOther.push(g.id);
+    }
+  }
+
+  // Prioritize currently visible filtered sites FIRST, and misplaced pins before missing pins
+  const badPinIds = [...badPinVisible, ...badPinOther];
+  const missingIds = [...missingVisible, ...missingOther];
+  return {
+    badPinIds,
+    missingIds,
+    orderedTargetIds: [...badPinVisible, ...missingVisible, ...badPinOther, ...missingOther]
+  };
+}
+
+async function saveGeocodedDirectoryQuietly() {
+  const nowIso = new Date().toISOString();
+  const payload = [
+    { key: 'regions', value: regionsList, updated_at: nowIso },
+    { key: 'area_managers', value: areaManagersList, updated_at: nowIso },
+    { key: 'gardens', value: gardensList, updated_at: nowIso },
+    { key: 'staff', value: staffList, updated_at: nowIso },
+    { key: 'gardens_history', value: gardensHistory, updated_at: nowIso }
+  ];
+  invalidatePerfCaches();
+  enqueueOfflineOp({ type: 'upsert_directory', key: 'directory_bundle', payload });
+  saveLocalCache();
+  await commitOutboxNow();
+}
+
 async function geocodeMissingGardenAddresses() {
   if (!isManagerMode() || adminMapGeocodeRunning) return;
-  const badPinTargets = gardensList.filter(g => typeof isGardenPinOutOfTown === 'function' && isGardenPinOutOfTown(g));
-  const missingTargets = gardensList.filter(g =>
-    typeof g.lat !== 'number' &&
-    g.address && g.address.trim() && g.address.trim() !== 'בבנייה' && !g.address.trim().startsWith('http')
-  );
-  // Process misplaced pins FIRST so any site stuck in the wrong city gets fixed immediately
-  const targets = [...badPinTargets, ...missingTargets];
-  if (!targets.length) return;
+  const { badPinIds, missingIds, orderedTargetIds } = getGeocodeTargetIdsForMap();
+  if (!orderedTargetIds.length) return;
 
-  const estSec = Math.max(3, Math.ceil(targets.length * 0.45));
-  const badNote = badPinTargets.length > 0
-    ? `\n(כולל ${badPinTargets.length} ${moLbl('sites', 'אתרים')} שזוהו במיקום שגוי מחוץ ליישוב ויוחזרו ליישובם)`
+  const estSec = Math.max(3, Math.ceil(orderedTargetIds.length * 0.6));
+  const badNote = badPinIds.length > 0
+    ? `\n(כולל ${badPinIds.length} ${moLbl('sites', 'אתרים')} שזוהו במיקום שגוי מחוץ ליישוב ויוחזרו ליישובם)`
     : '';
-  if (!confirm(`לאתר קואורדינטות מדויקות ל-${targets.length} ${moLbl('sites', 'אתרים')} לפי כתובות הרחוב שלהם ולשמור בענן?${badNote}\n(לוקח כ-${estSec} שניות — ניתן לעצור בכל רגע)`)) {
+  if (!confirm(`לאתר קואורדינטות מדויקות ל-${orderedTargetIds.length} ${moLbl('sites', 'אתרים')} לפי כתובות הרחוב שלהם ולשמור בענן?${badNote}\n(לוקח כ-${estSec} שניות — ניתן לעצור בכל רגע)`)) {
     return;
   }
 
@@ -6045,72 +6132,93 @@ async function geocodeMissingGardenAddresses() {
   const progTxt = document.getElementById('adminMapGeocodeProgressText');
   const geoBtn = document.getElementById('adminMapGeocodeBtn');
   if (progBox) progBox.classList.remove('hidden');
-  if (geoBtn) geoBtn.disabled = true;
+  if (geoBtn) {
+    geoBtn.disabled = true;
+    geoBtn.textContent = '⏳ מדייק כתובות...';
+  }
 
   let updatedCount = 0;
   let resetBadCount = 0;
   let unsavedCount = 0;
   const failedNames = [];
 
-  for (let i = 0; i < targets.length; i++) {
-    if (adminMapGeocodeCancelled) break;
-    const g = targets[i];
-    const wasBadPin = typeof isGardenPinOutOfTown === 'function' && isGardenPinOutOfTown(g);
-    if (progTxt) {
-      progTxt.textContent = `⏳ מאתר (${i + 1}/${targets.length}) • ✅ אותרו ${updatedCount}${resetBadCount ? ` • 🔧 תוקנו ${resetBadCount}` : ''} • ${gardenDisplayTitle(g)}...`;
+  try {
+    for (let i = 0; i < orderedTargetIds.length; i++) {
+      if (adminMapGeocodeCancelled) break;
+      const gId = orderedTargetIds[i];
+      // Always fetch the LIVE record from gardensList by ID (never a stale detached reference!)
+      const g = gardensList.find(x => x.id === gId);
+      if (!g) continue;
+
+      const wasBadPin = typeof isGardenPinOutOfTown === 'function' && isGardenPinOutOfTown(g);
+      if (progTxt) {
+        progTxt.textContent = `⏳ מאתר (${i + 1}/${orderedTargetIds.length}) • ✅ דוקרו ${updatedCount}${resetBadCount ? ` • 🔧 תוקנו ${resetBadCount}` : ''} • ${gardenDisplayTitle(g)}...`;
+      }
+
+      const hit = isGardenAddressGeocodeable(g)
+        ? await geocodeAddressSmart(g.address, g.town, g.name, { batchMode: true })
+        : null;
+
+      // Re-fetch live reference after async await
+      const liveG = gardensList.find(x => x.id === gId);
+      if (!liveG) continue;
+
+      if (hit && isFinite(hit.lat) && isFinite(hit.lng)) {
+        liveG.lat = hit.lat;
+        liveG.lng = hit.lng;
+        updatedCount++;
+        unsavedCount++;
+        invalidatePerfCaches();
+        saveLocalCache();
+        await initOrUpdateAdminNationalMap(false);
+      } else if (wasBadPin) {
+        // Never leave a site pinned in the wrong city! Reset it back to its settlement
+        liveG.lat = null;
+        liveG.lng = null;
+        resetBadCount++;
+        unsavedCount++;
+        invalidatePerfCaches();
+        saveLocalCache();
+        await initOrUpdateAdminNationalMap(false);
+      } else {
+        failedNames.push(`${gardenDisplayTitle(liveG)} (${liveG.address || ''})`);
+      }
+
+      // Checkpoint save every 5 changes without triggering full renderAll/syncFromCloud overwrite
+      if (unsavedCount >= 5) {
+        unsavedCount = 0;
+        await saveGeocodedDirectoryQuietly();
+      }
+
+      if (i < orderedTargetIds.length - 1 && !adminMapGeocodeCancelled) {
+        await new Promise(r => setTimeout(r, 180));
+      }
     }
 
-    const hasAddr = g.address && g.address.trim() && g.address.trim() !== 'בבנייה' && !g.address.trim().startsWith('http');
-    const hit = hasAddr ? await geocodeAddressSmart(g.address, g.town, g.name) : null;
-    if (hit && isFinite(hit.lat) && isFinite(hit.lng)) {
-      g.lat = hit.lat;
-      g.lng = hit.lng;
-      updatedCount++;
-      unsavedCount++;
-      invalidatePerfCaches();
-      initOrUpdateAdminNationalMap(false);
-    } else if (wasBadPin) {
-      // Never leave a site pinned in the wrong city! Reset it back to its settlement
-      g.lat = null;
-      g.lng = null;
-      resetBadCount++;
-      unsavedCount++;
-      invalidatePerfCaches();
-      initOrUpdateAdminNationalMap(false);
-    } else {
-      failedNames.push(`${gardenDisplayTitle(g)} (${g.address})`);
+    const totalChanged = updatedCount + resetBadCount;
+    if (unsavedCount > 0 || totalChanged > 0) {
+      await saveGeocodedDirectoryQuietly();
     }
+  } catch (err) {
+    console.error('Batch geocoding error:', err);
+  } finally {
+    adminMapGeocodeRunning = false;
+    const totalChanged = updatedCount + resetBadCount;
+    await initOrUpdateAdminNationalMap(totalChanged > 0);
+    syncDirectoryControls();
+    flushPendingSyncIfIdle();
 
-    if (unsavedCount >= 15) {
-      unsavedCount = 0;
-      saveLocalCache();
-      await persistDirectoryState(null, `עודכנו מיקומים מדויקים (${updatedCount + resetBadCount})`);
+    if (progTxt && progBox) {
+      if (totalChanged > 0) {
+        const parts = [];
+        if (updatedCount > 0) parts.push(`דוקרו ${updatedCount} כתובות מדויקות`);
+        if (resetBadCount > 0) parts.push(`הוחזרו ליישובם ${resetBadCount} מיקומים שגויים`);
+        progTxt.textContent = `✅ ${parts.join(' • ')} ונשמרו בענן!${failedNames.length > 0 ? ` (${failedNames.length} רחובות לא מופו עדיין)` : ''}`;
+      } else {
+        progTxt.textContent = `⚠️ לא נמצאו רחובות חדשים במפה החינמית (הנקודות נשארות מוגנות בתוך היישוב שלהן).`;
+      }
+      setTimeout(() => { if (!adminMapGeocodeRunning) progBox.classList.add('hidden'); }, 6500);
     }
-
-    if (i < targets.length - 1 && !adminMapGeocodeCancelled) {
-      await new Promise(r => setTimeout(r, (hit && hit.usedNominatim) ? 1050 : 220));
-    }
-  }
-
-  adminMapGeocodeRunning = false;
-  const totalChanged = updatedCount + resetBadCount;
-  if (totalChanged > 0) {
-    await persistDirectoryState(null, `עודכנו מיקומים מדויקים ל-${updatedCount} ${moLbl('sites', 'אתרים')}${resetBadCount ? ` ותוקנו ${resetBadCount} מיקומים שגויים` : ''}`);
-    initOrUpdateAdminNationalMap(true);
-  } else {
-    initOrUpdateAdminNationalMap(false);
-  }
-
-  if (progTxt && progBox) {
-    if (totalChanged > 0) {
-      const parts = [];
-      if (updatedCount > 0) parts.push(`דוקרו ${updatedCount} כתובות מדויקות`);
-      if (resetBadCount > 0) parts.push(`הוחזרו ליישובם ${resetBadCount} מיקומים שגויים`);
-      progTxt.textContent = `✅ ${parts.join(' • ')} ונשמרו בענן!${failedNames.length > 0 ? ` (${failedNames.length} רחובות לא מופו עדיין)` : ''}`;
-    } else {
-      progTxt.textContent = `⚠️ לא נמצאו רחובות חדשים במפה החינמית (הנקודות נשארות מוגנות בתוך היישוב שלהן).`;
-    }
-    setTimeout(() => { if (!adminMapGeocodeRunning) progBox.classList.add('hidden'); }, 6500);
   }
 }
 

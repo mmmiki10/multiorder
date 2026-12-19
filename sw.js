@@ -1,5 +1,5 @@
 // MultiOrder Service Worker v1.4 (Network-First + Offline Shell for PWA & Google Play TWA)
-const CACHE_NAME = 'multiorder-shell-v14j';
+const CACHE_NAME = 'multiorder-shell-v14k';
 const SHELL_ASSETS = [
   './',
   './index.html',

@@ -3746,8 +3746,12 @@ function isAnyModalOpen() {
   });
 }
 
+function isGeocodeBatchActive() {
+  return Boolean((typeof adminMapGeocodeRunning !== 'undefined' && adminMapGeocodeRunning) || _bgGeocodeActive);
+}
+
 function requestBackgroundSync() {
-  if (isAnyModalOpen()) {
+  if (isAnyModalOpen() || isGeocodeBatchActive()) {
     pendingBackgroundSync = true;
     return;
   }
@@ -3756,7 +3760,7 @@ function requestBackgroundSync() {
 }
 
 function flushPendingSyncIfIdle() {
-  if (pendingBackgroundSync && !isAnyModalOpen()) {
+  if (pendingBackgroundSync && !isAnyModalOpen() && !isGeocodeBatchActive()) {
     pendingBackgroundSync = false;
     syncFromCloud(false);
   }
@@ -4783,6 +4787,10 @@ async function syncFromCloud(seedIfEmpty = false) {
       setSyncState('local', isEnUi() ? 'Free Plan — data saved locally on this device. Cloud sync unlocks on paid plans.' : 'גרסה חינמית — הנתונים נשמרים במכשיר זה בלבד. סנכרון ענן נפתח למנויים.');
       return;
     }
+  }
+  if (!seedIfEmpty && isGeocodeBatchActive()) {
+    pendingBackgroundSync = true;
+    return;
   }
   if (isSyncingNow) return;
   isSyncingNow = true;
@@ -8527,7 +8535,22 @@ async function fetchGeocodeArcGis(queryStr, cleaned) {
   return null;
 }
 
-async function fetchGeocodeNominatim(cleaned) {
+let _lastNominatimRequestMs = 0;
+let _nominatimBackoffUntilMs = 0;
+
+async function waitNominatimThrottle() {
+  const now = Date.now();
+  if (_nominatimBackoffUntilMs > now) return false;
+  const elapsed = now - _lastNominatimRequestMs;
+  if (elapsed < 1100) {
+    await new Promise(r => setTimeout(r, 1100 - elapsed));
+  }
+  _lastNominatimRequestMs = Date.now();
+  return true;
+}
+
+async function fetchGeocodeNominatim(cleaned, batchMode = false) {
+  if (Date.now() < _nominatimBackoffUntilMs) return null;
   // Include BOTH il and ps so OpenStreetMap returns streets in Judea & Samaria / Shomron settlements too!
   const ccParam = cleaned.hasHe ? '&countrycodes=il,ps' : '';
   const langParam = cleaned.hasHe ? '&accept-language=he' : '&accept-language=en';
@@ -8540,18 +8563,18 @@ async function fetchGeocodeNominatim(cleaned) {
   if (cleaned.queryNoCountry) {
     urls.push(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=4${ccParam}${langParam}${vbParam}&q=${encodeURIComponent(cleaned.queryNoCountry)}`);
   }
-  if (cleaned.streetPart && cleaned.town) {
-    urls.push(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=4${ccParam}${langParam}${vbParam}&street=${encodeURIComponent(cleaned.streetPart)}&city=${encodeURIComponent(cleaned.town)}`);
-  }
-  if (cleaned.streetOnlyPart && cleaned.town) {
+  if (cleaned.anchor && cleaned.streetOnlyPart) {
+    urls.push(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=4${ccParam}${langParam}${vbParam}&q=${encodeURIComponent(cleaned.streetOnlyPart)}`);
+  } else if (cleaned.streetOnlyPart && cleaned.town) {
     const streetOnlyQ = `${cleaned.streetOnlyPart}, ${cleaned.town}`;
     urls.push(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=4${ccParam}${langParam}${vbParam}&q=${encodeURIComponent(streetOnlyQ)}`);
   }
-  if (cleaned.anchor && cleaned.streetPart && cleaned.streetPart !== cleaned.queryNoCountry) {
-    // Inside tight town viewbox, searching just the street name works even if OSM stores town name slightly differently
-    urls.push(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=4${ccParam}${langParam}${vbParam}&q=${encodeURIComponent(cleaned.streetPart)}`);
-    if (cleaned.streetOnlyPart) {
-      urls.push(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=4${ccParam}${langParam}${vbParam}&q=${encodeURIComponent(cleaned.streetOnlyPart)}`);
+  if (!batchMode) {
+    if (cleaned.streetPart && cleaned.town) {
+      urls.push(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=4${ccParam}${langParam}${vbParam}&street=${encodeURIComponent(cleaned.streetPart)}&city=${encodeURIComponent(cleaned.town)}`);
+    }
+    if (cleaned.anchor && cleaned.streetPart && cleaned.streetPart !== cleaned.queryNoCountry) {
+      urls.push(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=4${ccParam}${langParam}${vbParam}&q=${encodeURIComponent(cleaned.streetPart)}`);
     }
   }
 
@@ -8559,8 +8582,15 @@ async function fetchGeocodeNominatim(cleaned) {
   for (const url of urls) {
     if (seenUrls.has(url)) continue;
     seenUrls.add(url);
+    const allowed = await waitNominatimThrottle();
+    if (!allowed) return null;
     try {
       const resp = await fetch(url);
+      if (resp.status === 429 || resp.status === 403) {
+        // Respect Nominatim rate limit gracefully instead of spamming
+        _nominatimBackoffUntilMs = Date.now() + 15000;
+        return null;
+      }
       if (!resp.ok) continue;
       const arr = await resp.json();
       if (!Array.isArray(arr) || !arr.length) continue;
@@ -8587,13 +8617,18 @@ async function fetchGeocodePhoton(cleaned) {
   if (cleaned.streetOnlyPart && cleaned.town) {
     queries.push(`${cleaned.streetOnlyPart}, ${cleaned.town}`);
   }
+  if (cleaned.anchor && cleaned.streetPart && cleaned.streetPart !== cleaned.queryNoCountry) {
+    queries.push(cleaned.streetPart);
+  }
   const biasParam = cleaned.anchor
     ? `&lat=${cleaned.anchor.lat.toFixed(5)}&lon=${cleaned.anchor.lng.toFixed(5)}&bbox=${cleaned.anchor.minLng.toFixed(5)},${cleaned.anchor.minLat.toFixed(5)},${cleaned.anchor.maxLng.toFixed(5)},${cleaned.anchor.maxLat.toFixed(5)}`
     : '';
   const badVals = new Set(['city', 'town', 'village', 'county', 'state', 'country', 'suburb']);
+  const seen = new Set();
 
   for (const qStr of queries) {
-    if (!qStr) continue;
+    if (!qStr || seen.has(qStr)) continue;
+    seen.add(qStr);
     try {
       const resp = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(qStr)}&limit=5${biasParam}`);
       if (!resp.ok) continue;
@@ -8617,7 +8652,7 @@ async function fetchGeocodePhoton(cleaned) {
   return null;
 }
 
-async function geocodeAddressSmart(rawAddress, rawTown = '', rawName = '') {
+async function geocodeAddressSmart(rawAddress, rawTown = '', rawName = '', options = {}) {
   const direct = parseDirectCoordsFromAddress(rawAddress);
   if (direct) return direct;
 
@@ -8625,8 +8660,9 @@ async function geocodeAddressSmart(rawAddress, rawTown = '', rawName = '') {
   if (!cleaned.queryNoCountry || cleaned.raw === 'בבנייה' || cleaned.raw.startsWith('http://') || cleaned.raw.startsWith('https://')) {
     return null;
   }
+  const batchMode = Boolean(options && options.batchMode);
 
-  // Tier 1: ArcGIS World Geocoding (bounded to town + ISR,PSE)
+  // Tier 1: ArcGIS World Geocoding (fast, bounded to town, ISR+PSE)
   try {
     const arcHit = await fetchGeocodeArcGis(cleaned.fullQuery, cleaned);
     if (arcHit) return arcHit;
@@ -8637,16 +8673,16 @@ async function geocodeAddressSmart(rawAddress, rawTown = '', rawName = '') {
     }
   } catch (e) {}
 
-  // Tier 2: OpenStreetMap Nominatim (bounded viewbox + countrycodes=il,ps — great for Shomron & smaller settlements)
-  try {
-    const nomHit = await fetchGeocodeNominatim(cleaned);
-    if (nomHit) return nomHit;
-  } catch (e) {}
-
-  // Tier 3: Komoot Photon fallback (bounded bbox)
+  // Tier 2: Komoot Photon (OpenStreetMap street database, fast & batch-friendly, bounded bbox)
   try {
     const phHit = await fetchGeocodePhoton(cleaned);
     if (phHit) return phHit;
+  } catch (e) {}
+
+  // Tier 3: OpenStreetMap Nominatim (politely throttled at >=1.1s so batch NEVER gets 429-blocked!)
+  try {
+    const nomHit = await fetchGeocodeNominatim(cleaned, batchMode);
+    if (nomHit) return nomHit;
   } catch (e) {}
 
   return null;
@@ -8728,6 +8764,7 @@ async function processBgGeocodeQueue() {
     }
   } finally {
     _bgGeocodeActive = false;
+    flushPendingSyncIfIdle();
   }
 }
 
