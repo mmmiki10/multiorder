@@ -15,7 +15,7 @@ window.I18n = (function () {
   // ==================== CORE EXPLICIT DICTIONARY (KEY -> { he, en }) ====================
   const DICT = {
     // App & Onboarding
-    appTitle: { he: 'MultiOrder • סדר וארגון רב-תחומי', en: 'MultiOrder • All-in-One Field Operations' },
+    appTitle: { he: 'MultiOrder • ניהול תחזוקת מבנים וצוותי שטח', en: 'MultiOrder • Facility Maintenance & Field Ops' },
     welcomeTitle: { he: 'ברוכים הבאים ל-MultiOrder', en: 'Welcome to MultiOrder' },
     welcomeSub: { he: 'הקם סביבת עבודה ממותגת לעסק שלך או הצטרף לצוות קיים', en: 'Set up your branded workspace or join an existing team' },
     createBizTab: { he: '🚀 הקמת עסק חדש', en: '🚀 Create Workspace' },
@@ -23,7 +23,7 @@ window.I18n = (function () {
     step1Industry: { he: '1. בחר את תחום הפעילות של העסק:', en: '1. Choose your industry:' },
     step2Branding: { he: '2. מיתוג אישי (שם חברה, לוגו וצבע):', en: '2. Brand your workspace (name, logo & color):' },
     companyNameLbl: { he: 'שם החברה / העסק *', en: 'Company / Business Name *' },
-    companyNamePh: { he: 'למשל: א.א. תחזוקה / סופר-קלין / משלוחים אקספרס', en: 'e.g. Empire Logistics / Metro Clean / Apex Facility Services' },
+    companyNamePh: { he: 'למשל: א.א. אחזקת מבנים / ניהול נכסים השומרון', en: 'e.g. Apex Facility Services / Metro Building Maintenance' },
     managerNamePh: { he: 'השם שלך', en: 'Your name (e.g. Arnold)' },
     regionNamePh: { he: 'למשל: מרכז / כל הארץ', en: 'e.g. Manhattan / Tri-State Area' },
     createWorkspaceBtn: { he: '✅ צור סביבת עבודה והתחל לעבוד', en: '✅ Launch Workspace' },
@@ -88,7 +88,7 @@ window.I18n = (function () {
   // ==================== EXACT HEBREW -> NATIVE US ENGLISH PHRASE MAP ====================
   const EXACT_EN = {
     // Header, Navigation & Tabs
-    'MultiOrder • סדר וארגון רב-תחומי': 'MultiOrder • All-in-One Field Operations',
+    'MultiOrder • ניהול תחזוקת מבנים וצוותי שטח': 'MultiOrder • Facility Maintenance & Field Ops',
     'תפריט': 'Menu',
     'מתחבר...': 'Connecting...',
     'מסונכרן אונליין': 'Cloud Synced',
@@ -113,7 +113,7 @@ window.I18n = (function () {
     '🚀 הקמת עסק חדש': '🚀 Create Workspace',
     '🤝 הצטרפות לצוות קיים': '🤝 Join Existing Team',
     '1. בחר את תחום הפעילות של העסק:': '1. Select your industry:',
-    '2. מיתוג אישי (שם חברה, לוגו וצבע):': '2. Customize your brand (name, logo & color):',
+    'מיתוג אישי (שם חברה, לוגו וצבע):': 'Customize your brand (name, logo & color):',
     'שם החברה / העסק *': 'Company / Business Name *',
     'לוגו החברה (יופיע בכותרת ובכרטיסי העבודה):': 'Company Logo (shown in header & branded job cards):',
     '📷 העלה לוגו מהמכשיר': '📷 Upload Logo',
@@ -651,7 +651,7 @@ window.I18n = (function () {
     '💬 שלח לו״ז בוואטסאפ': '💬 Share Schedule on WhatsApp',
 
     // Branding Modal & Toasts
-    'מיתוג חברה, תחום וסנכרון צוות': 'Workspace Branding, Industry & Team Sync',
+    'מיתוג חברה וסנכרון צוות': 'Workspace Branding & Team Sync',
     'לוגו אישי, שם חברה, צבע מותג וקוד הזמנה לחיבור אנשי הצוות': 'Custom logo, business name, brand colors & team invite code',
     '🤝 קוד הזמנה לסנכרון כל צוות החברה:': '🤝 Team Invite Code (live sync across crew):',
     '💬 שלח הזמנת צוות בוואטסאפ': '💬 Send Team Invite on WhatsApp',
@@ -704,8 +704,8 @@ window.I18n = (function () {
     'ניסיון חינם (חבילת עסקים)': 'Free Trial (Business)',
     'חודשי': 'Monthly',
     'שנתי (חודשיים חינם)': 'Yearly (2 Months Free)',
-    '🏢 מחלקות ותחומים בארגון (עד 3 תחומים תחת אותו מנוי Enterprise)': '🏢 Organization Departments (up to 3 industries on Enterprise)',
-    'נהל תחזוקה, ניקיון ושליחויות בנפרד עם מעבר בלחיצה אחת': 'Manage separate departments with 1-tap switching',
+    '🏢 מחלקות וחברות בארגון (עד 3 מחלקות תחת אותו מנוי Enterprise)': '🏢 Organization Branches (up to 3 departments on Enterprise)',
+    'נהל עד 3 חברות או אגפי אחזקה בנפרד עם מעבר בלחיצה אחת': 'Manage up to 3 maintenance branches with 1-tap switching',
     '+ פתח מחלקה': '+ Add Department',
     '🔑 יש לך קוד הפעלה / רישיון?': '🔑 Have an Activation / License Code?',
     'הפעל קוד': 'Activate',
@@ -838,7 +838,7 @@ window.I18n = (function () {
 
   // ==================== PLACEHOLDER / TITLE EXACT MAP ====================
   const ATTR_EN = {
-    'למשל: א.א. תחזוקה / סופר-קלין / משלוחים אקספרס': 'e.g. Empire Logistics / Metro Clean / Apex Maintenance',
+    'למשל: א.א. אחזקת מבנים / ניהול נכסים השומרון': 'e.g. Apex Facility Services / Metro Building Maintenance',
     'השם שלך': 'Your name (e.g. Arnold)',
     'למשל: מרכז / כל הארץ': 'e.g. Manhattan / Tri-State Area',
     'חיפוש מהיר...': 'Quick filter...',
@@ -907,7 +907,7 @@ window.I18n = (function () {
     'הצמדה לפתיחה ישירה': 'Pin for instant access',
     'העבר ליעד אחר': 'Transfer to another destination',
     'ערוך פרטים וכתובת': 'Edit details & address',
-    'שם המחלקה החדשה (למשל: מחלקת ניקיון)...': 'New department name (e.g. Cleaning Division)...',
+    'שם המחלקה / החברה החדשה (למשל: אחזקת מבנים צפון)...': 'New branch name (e.g. North Facilities)...',
     'הזן שם מלא או שם עסק': 'Enter your name or business name',
     'הקלד את תחום העסק שלך': 'Enter your business industry',
     'טלפון או אימייל': 'Phone or email',

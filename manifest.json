@@ -1,8 +1,8 @@
 {
   "id": "./index.html?v=multiorder-v1",
-  "name": "MultiOrder • All-in-One Field Organization",
+  "name": "MultiOrder • ניהול תחזוקת מבנים וצוותי שטח",
   "short_name": "MultiOrder",
-  "description": "מערכת רב-תחומית לניהול משימות, תחזוקה, ניקיון, שליחויות וצוותי שטח בהתאמה אישית לכל עסק",
+  "description": "מערכת חכמה לניהול תחזוקת מבנים, קריאות שירות, טכנאי שטח, סבב יומי וכרטיסי סגירה ממותגים",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

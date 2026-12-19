@@ -163,6 +163,10 @@ window.BillingEngine = (function () {
     return Boolean(window.I18n && window.I18n.isEn && window.I18n.isEn());
   }
 
+  function isSingleIndustry() {
+    return Boolean(window.TenantEngine && window.TenantEngine.isSingleIndustryMode && window.TenantEngine.isSingleIndustryMode());
+  }
+
   function escHtml(str) {
     return String(str || '').replace(/[&<>"']/g, (c) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -500,7 +504,7 @@ window.BillingEngine = (function () {
     const nameInp = document.getElementById('entDeptNameInput');
     const tplSel = document.getElementById('entDeptTemplateSelect');
     const deptName = (nameInp ? nameInp.value : '').trim();
-    const tplId = (tplSel ? tplSel.value : 'cleaning') || 'cleaning';
+    const tplId = (isSingleIndustry() && window.TenantEngine.getLockedIndustry()) || (tplSel ? tplSel.value : 'maintenance') || 'maintenance';
     if (!deptName) {
       alert(isEn() ? 'Please enter a department name.' : 'נא להזין שם למחלקה החדשה.');
       if (nameInp) nameInp.focus();
@@ -1315,7 +1319,7 @@ window.BillingEngine = (function () {
         meter(en ? 'Sites' : 'אתרים', st.usage.sitesCount, st.plan.maxSites) +
         meter(en ? 'Team' : 'צוות', st.usage.staffCount, st.plan.maxStaff) +
         meter(en ? 'Regions' : 'אזורים', st.usage.regionsCount, st.plan.maxRegions) +
-        meter(en ? 'Fields' : 'תחומים', st.usage.deptsCount, st.plan.maxDepartments);
+        meter(isSingleIndustry() ? (en ? 'Branches' : 'מחלקות') : (en ? 'Fields' : 'תחומים'), st.usage.deptsCount, st.plan.maxDepartments);
     }
 
     // Cycle Toggle UI
@@ -1352,13 +1356,23 @@ window.BillingEngine = (function () {
         {
           plan: PLANS.business,
           highlight: true,
-          bullets_he: [
+          bullets_he: isSingleIndustry() ? [
+            '👥 עד 8 טכנאים ואנשי צוות + פורטל אחראי אתרים',
+            '📍 עד 60 אתרים / מבנים • עד 5 אזורים',
+            '🎨 מיתוג אישי (לוגו + צבעים) וכרטיסי סגירה לוואטסאפ',
+            '🚐 סבב יומי, צ׳ק-ליסט העמסה, לו״ז, סורק דוחות ו-CSV'
+          ] : [
             '👥 עד 8 אנשי צוות + פורטל מזמיני עבודה',
             '📍 עד 60 אתרים • עד 5 אזורים • תחום 1',
             '🎨 מיתוג אישי (לוגו + צבעים) וכרטיסי וואטסאפ',
             '🚐 מסלול יומי, צ׳ק-ליסט העמסה, לו״ז, סורק דוחות ו-CSV'
           ],
-          bullets_en: [
+          bullets_en: isSingleIndustry() ? [
+            '👥 Up to 8 Field Techs + Site Contact Portal',
+            '📍 Up to 60 Sites / Buildings • 5 Regions',
+            '🎨 Custom Logo/Colors & WhatsApp Completion Cards',
+            '🚐 Daily Route, Load Checklist, Schedule, Scanner & CSV'
+          ] : [
             '👥 Up to 8 Team Members + Client Portal',
             '📍 Up to 60 Sites • 5 Regions • 1 Industry',
             '🎨 Custom Logo/Colors & WhatsApp Cards',
@@ -1367,12 +1381,20 @@ window.BillingEngine = (function () {
         },
         {
           plan: PLANS.enterprise,
-          bullets_he: [
+          bullets_he: isSingleIndustry() ? [
+            '♾️ ללא הגבלת אתרים, מבנים, טכנאים ואזורים',
+            '🏢 עד 3 חברות / אגפי אחזקה נפרדים תחת אותו מנוי',
+            '🗺️ מפת שליטה ארצית מלאה ומנהלי אזורים'
+          ] : [
             '♾️ ללא הגבלת אתרים, עובדים ואזורים',
             '🏢 עד 3 תחומים / מחלקות תחת אותו מנוי (למשל תחזוקה + ניקיון + שליחויות)',
             '🗺️ מפת שליטה ארצית מלאה ומנהלי אזורים'
           ],
-          bullets_en: [
+          bullets_en: isSingleIndustry() ? [
+            '♾️ Unlimited Sites, Field Techs & Regions',
+            '🏢 Up to 3 Maintenance Branches / Companies on 1 Plan',
+            '🗺️ Full Multi-Region Command Map & Area Managers'
+          ] : [
             '♾️ Unlimited Sites, Crew & Regions',
             '🏢 Up to 3 Industries / Departments on 1 Subscription',
             '🗺️ Full Multi-Region Command Map & Area Managers'
@@ -1431,7 +1453,7 @@ window.BillingEngine = (function () {
             <div class="space-y-2">
               <div class="flex items-center justify-between gap-1.5">
                 <span class="text-sm font-extrabold text-slate-900">${escHtml(en ? plan.name_en : plan.name_he)}</span>
-                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full text-white" style="background:${plan.color};">${escHtml(en ? plan.badge_en : plan.badge_he)}</span>
+                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full text-white" style="background:${plan.color};">${escHtml((plan.id === 'enterprise' && isSingleIndustry()) ? (en ? 'Unlimited + 3 Branches' : 'ללא הגבלה + 3 מחלקות') : (en ? plan.badge_en : plan.badge_he))}</span>
               </div>
               <div>
                 ${priceBlockHtml}
@@ -1477,6 +1499,10 @@ window.BillingEngine = (function () {
         if (entForm) {
           entForm.classList.toggle('hidden', allDepts.length >= PLANS.enterprise.maxDepartments);
         }
+        const entTplSel = document.getElementById('entDeptTemplateSelect');
+        if (entTplSel) entTplSel.classList.toggle('hidden', isSingleIndustry());
+        const entCustomBtn = document.getElementById('entDeptCustomIndustryBtn');
+        if (entCustomBtn) entCustomBtn.classList.toggle('hidden', isSingleIndustry());
       }
     }
   }
@@ -1591,7 +1617,7 @@ window.BillingEngine = (function () {
         menuPlanBadge.textContent = en ? `${st.daysLeft}d` : `${st.daysLeft} יום`;
         menuPlanBadge.className = 'shrink-0 bg-amber-500 text-slate-950 text-[10px] px-1.5 py-0.5 rounded-full';
       } else {
-        menuPlanBadge.textContent = en ? st.plan.badge_en : st.plan.badge_he;
+        menuPlanBadge.textContent = (st.planId === 'enterprise' && isSingleIndustry()) ? (en ? 'Enterprise' : 'ארגון') : (en ? st.plan.badge_en : st.plan.badge_he);
         menuPlanBadge.className = 'shrink-0 bg-emerald-600 text-white text-[10px] px-1.5 py-0.5 rounded-full';
       }
     }

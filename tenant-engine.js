@@ -3,6 +3,8 @@ window.TenantEngine = (function () {
   const ACTIVE_ORG_KEY = 'multiorder_active_org_v1';
   const SAVED_ORGS_KEY = 'multiorder_saved_orgs_v1';
   const BACKUP_SCHEMA_VERSION = 2;
+  // מתג נעילת תחום לתצוגה החיצונית — שנה ל-'' (מחרוזת ריקה) כדי לפתוח מחדש את כל 5 התחומים
+  const LOCKED_INDUSTRY = 'maintenance';
 
   const BRAND_COLOR_PRESETS = [
     { name: 'טורקיז', hex: '#0f766e' },
@@ -1703,6 +1705,7 @@ window.TenantEngine = (function () {
   }
 
   function getTemplateId() {
+    if (LOCKED_INDUSTRY) return LOCKED_INDUSTRY;
     return (activeOrg && activeOrg.template_id) || 'maintenance';
   }
 
@@ -2464,6 +2467,12 @@ window.TenantEngine = (function () {
       inp.setAttribute('aria-autocomplete', 'none');
     });
 
+    // Toggle multi-industry UI sections based on LOCKED_INDUSTRY switch
+    const hideMulti = Boolean(LOCKED_INDUSTRY);
+    document.querySelectorAll('[data-multi-industry-only]').forEach(el => {
+      el.classList.toggle('hidden', hideMulti);
+    });
+
     applyCategoriesToSelects();
     applyStatusLabelsToDom();
     applyScannerUiToDom();
@@ -2717,7 +2726,11 @@ window.TenantEngine = (function () {
     setupDraftTemplate = tid;
     const tpl = templatesMap[tid];
     if (tpl && tpl.default_color) setupDraftColor = tpl.default_color;
-    renderTemplateCards('setupTemplatesGrid', setupDraftTemplate, 'selectSetupTemplate');
+    const setupTplSec = document.getElementById('setupTemplatesSection');
+    if (setupTplSec) setupTplSec.classList.toggle('hidden', Boolean(LOCKED_INDUSTRY));
+    if (!LOCKED_INDUSTRY) {
+      renderTemplateCards('setupTemplatesGrid', setupDraftTemplate, 'selectSetupTemplate');
+    }
     renderColorSwatches('setupColorSwatches', setupDraftColor, 'selectSetupColor');
     const cp = document.getElementById('setupBrandColorInput');
     if (cp) cp.value = setupDraftColor;
@@ -2769,7 +2782,9 @@ window.TenantEngine = (function () {
       return;
     }
 
-    setupDraftTemplate = (activeOrg && activeOrg.template_id && activeOrg.template_id !== 'custom') ? activeOrg.template_id : 'delivery';
+    setupDraftTemplate = LOCKED_INDUSTRY
+      ? LOCKED_INDUSTRY
+      : ((activeOrg && activeOrg.template_id && activeOrg.template_id !== 'custom') ? activeOrg.template_id : 'maintenance');
     setupDraftColor = (activeOrg && activeOrg.brand_color) || (templatesMap[setupDraftTemplate] && templatesMap[setupDraftTemplate].default_color) || '#0f766e';
     setupDraftLogo = '';
 
@@ -2810,7 +2825,7 @@ window.TenantEngine = (function () {
                 <img src="${o.logo_url || './icon.svg'}" class="w-8 h-8 rounded-lg object-contain bg-slate-50 border border-slate-200 p-0.5 shrink-0" />
                 <div class="min-w-0">
                   <div class="text-xs font-extrabold text-slate-900 truncate">${o.company_name}</div>
-                  <div class="text-[10px] font-bold text-slate-500">${tpl.icon} ${tplName} • ${en ? 'Code' : 'קוד'}: ${o.invite_code || '—'}</div>
+                  <div class="text-[10px] font-bold text-slate-500">${LOCKED_INDUSTRY ? '🛠️' : (tpl.icon + ' ' + tplName + ' •')} ${en ? 'Code' : 'קוד'}: ${o.invite_code || '—'}</div>
                 </div>
               </button>
               <div class="flex items-center gap-1 shrink-0">
@@ -2843,7 +2858,7 @@ window.TenantEngine = (function () {
                 <img src="${o.logo_url || './icon.svg'}" class="w-8 h-8 rounded-lg object-contain bg-slate-50 border border-slate-200 p-0.5 shrink-0" />
                 <div class="min-w-0">
                   <div class="text-xs font-extrabold text-slate-900 truncate">${o.company_name}</div>
-                  <div class="text-[10px] font-bold text-indigo-700">${tpl.icon} ${tplName} • ${en ? 'Cloud Account' : 'שמור בחשבון הענן'}</div>
+                  <div class="text-[10px] font-bold text-indigo-700">${LOCKED_INDUSTRY ? '🛠️' : (tpl.icon + ' ' + tplName + ' •')} ${en ? 'Cloud Account' : 'שמור בחשבון הענן'}</div>
                 </div>
               </div>
               <span class="text-[11px] font-extrabold bg-indigo-700 text-white px-2.5 py-1 rounded-lg shrink-0">${en ? 'Open' : 'פתח במכשיר'}</span>
@@ -2937,8 +2952,9 @@ window.TenantEngine = (function () {
     }
 
     const uiLang = getLang();
-    const enOv = uiLang === 'en' ? (EN_TEMPLATE_PROFILES[setupDraftTemplate] || EN_TEMPLATE_PROFILES.custom) : null;
-    const tpl = BUILTIN_TEMPLATES[setupDraftTemplate] || BUILTIN_TEMPLATES.custom;
+    const effectiveTplId = LOCKED_INDUSTRY || setupDraftTemplate || 'maintenance';
+    const enOv = uiLang === 'en' ? (EN_TEMPLATE_PROFILES[effectiveTplId] || EN_TEMPLATE_PROFILES.custom) : null;
+    const tpl = BUILTIN_TEMPLATES[effectiveTplId] || BUILTIN_TEMPLATES.custom;
     const defaultMgr = enOv ? enOv.labels.manager : ((tpl.labels && tpl.labels.manager) || 'מנהל');
     const defaultReg = enOv ? enOv.labels.regionDefault : ((tpl.labels && tpl.labels.regionDefault) || 'אזור פעילות');
     const mgrName = (mgrInp ? mgrInp.value : '').trim() || defaultMgr;
@@ -2956,7 +2972,7 @@ window.TenantEngine = (function () {
       company_name: companyName,
       logo_url: setupDraftLogo || '',
       brand_color: setupDraftColor || tpl.default_color || '#0f766e',
-      template_id: setupDraftTemplate || 'maintenance',
+      template_id: effectiveTplId,
       lang: uiLang,
       custom_labels: {},
       custom_categories: [],
@@ -3053,7 +3069,11 @@ window.TenantEngine = (function () {
     editDraftTemplate = tid;
     const tpl = templatesMap[tid];
     if (tpl && tpl.default_color) editDraftColor = tpl.default_color;
-    renderTemplateCards('brandEditTemplatesGrid', editDraftTemplate, 'selectEditTemplate');
+    const brandTplSec = document.getElementById('brandEditTemplatesSection');
+    if (brandTplSec) brandTplSec.classList.toggle('hidden', Boolean(LOCKED_INDUSTRY));
+    if (!LOCKED_INDUSTRY) {
+      renderTemplateCards('brandEditTemplatesGrid', editDraftTemplate, 'selectEditTemplate');
+    }
     renderColorSwatches('brandEditColorSwatches', editDraftColor, 'selectEditColor');
     const cp = document.getElementById('brandEditColorInput');
     if (cp) cp.value = editDraftColor;
@@ -3088,7 +3108,7 @@ window.TenantEngine = (function () {
       openSetupScreen('create');
       return;
     }
-    editDraftTemplate = activeOrg.template_id || 'maintenance';
+    editDraftTemplate = LOCKED_INDUSTRY || activeOrg.template_id || 'maintenance';
     editDraftColor = activeOrg.brand_color || '#0f766e';
     editDraftLogo = activeOrg.logo_url || '';
 
@@ -3114,7 +3134,7 @@ window.TenantEngine = (function () {
   }
 
   async function createSubDepartment(sbClient, opts) {
-    const tplId = (opts && opts.templateId) || 'cleaning';
+    const tplId = LOCKED_INDUSTRY || (opts && opts.templateId) || 'maintenance';
     const tpl = BUILTIN_TEMPLATES[tplId] || BUILTIN_TEMPLATES.custom;
     const subOrg = {
       id: generateOrgId(),
@@ -3175,7 +3195,7 @@ window.TenantEngine = (function () {
       company_name: nameVal,
       logo_url: editDraftLogo,
       brand_color: editDraftColor,
-      template_id: editDraftTemplate,
+      template_id: LOCKED_INDUSTRY || editDraftTemplate,
       lang: langSelVal === 'en' ? 'en' : 'he'
     };
     saveActiveOrg(activeOrg);
@@ -3235,6 +3255,7 @@ window.TenantEngine = (function () {
   }
 
   function refreshVisibleSetupOrBranding() {
+    if (LOCKED_INDUSTRY) return;
     const setupEl = document.getElementById('orgSetupScreen');
     if (setupEl && !setupEl.classList.contains('hidden')) {
       renderTemplateCards('setupTemplatesGrid', setupDraftTemplate, 'selectSetupTemplate');
@@ -3249,6 +3270,8 @@ window.TenantEngine = (function () {
 
   return {
     BACKUP_SCHEMA_VERSION,
+    getLockedIndustry: () => LOCKED_INDUSTRY,
+    isSingleIndustryMode: () => Boolean(LOCKED_INDUSTRY),
     getConfig,
     hasCloudConfig,
     getActiveOrg: () => activeOrg,
