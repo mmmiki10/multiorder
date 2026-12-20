@@ -1949,14 +1949,14 @@ window.BillingEngine = (function () {
             '♾️ ללא הגבלת אתרים, מבנים, טכנאים ואזורים',
             '📅 תכנון לו״ז ללא הגבלת ימים קדימה',
             '🗺️ מפת שליטה ארצית מלאה ומנהלי אזורים',
-            '🤖 העוזר האישי בוריס (פקודות קול וטקסט בשטח — שם מותאם אישית)',
+            '👷 העוזר האישי בוריס (פקודות קול וטקסט בשטח — שם מותאם אישית)',
             '⚡ כל כלי הפרו, גיבויים ומיתוג מלא ללא תקרה'
           ],
           bullets_en: [
             '♾️ Unlimited Sites, Buildings, Techs & Regions',
             '📅 Unlimited schedule horizon (plan weeks & months ahead)',
             '🗺️ Full Multi-Region Command Map & Area Managers',
-            '🤖 Boris Smart Assistant (Voice & text field commands — custom name)',
+            '👷 Boris Field Assistant (Voice & text field commands — custom name)',
             '⚡ All Pro Tools, Backups & Custom Branding with zero caps'
           ]
         }

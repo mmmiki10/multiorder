@@ -1,5 +1,5 @@
-// MultiOrder Local Command Assistant ("Boris" / Customizable Name) v1.0
-// 100% Local, Zero External AI Cost, Offline-Ready, Role-Aware & Premium-Gated
+// MultiOrder Local Command Assistant ("Boris" - Veteran Field Hand) v2.0
+// 100% Local, Zero External AI Cost, Offline-Ready, Rich Hebrew/English NLP, Role-Aware & Premium-Gated
 window.BorisAssistant = (function () {
   const NAME_STORAGE_KEY = 'mo_boris_name_v1';
   const HISTORY_STORAGE_KEY = 'mo_boris_history_v1';
@@ -7,10 +7,91 @@ window.BorisAssistant = (function () {
 
   let recognition = null;
   let isListening = false;
-  let currentDraft = null; // Parsed draft currently shown in confirmation card
+  let currentDraft = null;
   let modalInjected = false;
   let visibilityInterval = null;
-  let lastActionFeedback = '';
+  let archiveLoadingForBoris = false;
+  let svgUidSeq = 0;
+
+  // ==================== GRITTY HARD-WORKING PERSONA AVATAR (INLINE SVG) ====================
+  function getBorisAvatarSvg(size = 36) {
+    const uid = 'ba' + (++svgUidSeq);
+    return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:block;flex-shrink:0;">
+      <defs>
+        <linearGradient id="${uid}Bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#44403c"/>
+          <stop offset="100%" stop-color="#1c1917"/>
+        </linearGradient>
+        <linearGradient id="${uid}Cap" x1="16" y1="6" x2="48" y2="28" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#334155"/>
+          <stop offset="100%" stop-color="#0f172a"/>
+        </linearGradient>
+        <linearGradient id="${uid}Skin" x1="20" y1="20" x2="44" y2="52" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#e2b08a"/>
+          <stop offset="100%" stop-color="#c98e64"/>
+        </linearGradient>
+      </defs>
+      <!-- Workshop backdrop circle -->
+      <circle cx="32" cy="32" r="31" fill="url(#${uid}Bg)" stroke="#d97706" stroke-width="2"/>
+      <!-- Rugged shoulders & dark work shirt -->
+      <path d="M9 61 C10 49 18 45 32 45 C46 45 54 49 55 61 Z" fill="#292524"/>
+      <!-- Heavy-duty amber/rust work vest straps & buckles -->
+      <path d="M18 47 L23 61 L14 61 L12 52 Z" fill="#b45309"/>
+      <path d="M46 47 L41 61 L50 61 L52 52 Z" fill="#b45309"/>
+      <rect x="16.5" y="51" width="4.5" height="3" rx="0.8" fill="#fbbf24"/>
+      <rect x="43" y="51" width="4.5" height="3" rx="0.8" fill="#fbbf24"/>
+      <!-- Tanned weathered neck -->
+      <path d="M26 42 L38 42 L39 51 C36 53 28 53 25 51 Z" fill="#b97d54"/>
+      <path d="M26 45 Q32 48 38 45" stroke="#8c5838" stroke-width="1.3" fill="none" opacity="0.55"/>
+      <!-- Carpenter's pencil tucked behind ear -->
+      <g transform="rotate(-18 47 28)">
+        <rect x="44" y="24" width="13" height="3.2" rx="0.7" fill="#f59e0b" stroke="#78350f" stroke-width="0.6"/>
+        <polygon points="44,24 41,25.6 44,27.2" fill="#fde68a"/>
+        <polygon points="42.2,25 41,25.6 42.2,26.2" fill="#1c1917"/>
+        <rect x="55" y="24" width="2.4" height="3.2" rx="0.4" fill="#ef4444"/>
+      </g>
+      <!-- Ears -->
+      <ellipse cx="18.5" cy="33" rx="3.2" ry="4.6" fill="#c98e64"/>
+      <ellipse cx="45.5" cy="33" rx="3.2" ry="4.6" fill="#c98e64"/>
+      <!-- Square weathered face -->
+      <path d="M19 25 C19 17 24 14 32 14 C40 14 45 17 45 25 L44.5 36 C44 43 39 47.5 32 47.5 C25 47.5 20 43 19.5 36 Z" fill="url(#${uid}Skin)"/>
+      <!-- Heavy 3-day stubble shadow -->
+      <path d="M20 35 C20.5 42.5 25.5 47 32 47 C38.5 47 43.5 42.5 44 35 C42.5 37.8 39 38.5 36 38.2 C34 38 30 38 28 38.2 C25 38.5 21.5 37.8 20 35 Z" fill="#44403c" opacity="0.44"/>
+      <g fill="#292524" opacity="0.48">
+        <circle cx="24" cy="40" r="0.65"/><circle cx="27" cy="42.5" r="0.65"/><circle cx="30" cy="44" r="0.65"/>
+        <circle cx="34" cy="44" r="0.65"/><circle cx="37" cy="42.5" r="0.65"/><circle cx="40" cy="40" r="0.65"/>
+        <circle cx="26" cy="44.2" r="0.6"/><circle cx="38" cy="44.2" r="0.6"/><circle cx="32" cy="45.2" r="0.65"/>
+      </g>
+      <!-- Subtle workshop dust/grease smudge on cheek -->
+      <ellipse cx="24.5" cy="36.2" rx="2.5" ry="1.15" transform="rotate(-12 24.5 36.2)" fill="#57534e" opacity="0.4"/>
+      <!-- Forehead work lines -->
+      <path d="M25 24.5 Q32 23.6 39 24.5" stroke="#9a6440" stroke-width="0.95" fill="none" opacity="0.55"/>
+      <!-- Thick furrowed eyebrows -->
+      <path d="M22.5 27.6 Q26.5 25.8 30 27.4" stroke="#292524" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+      <path d="M41.5 27.6 Q37.5 25.8 34 27.4" stroke="#292524" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+      <!-- Tired-but-sharp eyes + under-eye creases -->
+      <ellipse cx="26.5" cy="30.5" rx="2.2" ry="1.55" fill="#ffffff"/>
+      <circle cx="26.7" cy="30.5" r="1.15" fill="#1c1917"/>
+      <ellipse cx="37.5" cy="30.5" rx="2.2" ry="1.55" fill="#ffffff"/>
+      <circle cx="37.3" cy="30.5" r="1.15" fill="#1c1917"/>
+      <path d="M24 32.8 Q26.5 33.7 29 32.7" stroke="#8c5838" stroke-width="0.95" fill="none" opacity="0.65"/>
+      <path d="M35 32.7 Q37.5 33.7 40 32.8" stroke="#8c5838" stroke-width="0.95" fill="none" opacity="0.65"/>
+      <!-- Strong nose -->
+      <path d="M32 29 L31 35.2 Q32.5 36.4 34 35.2" stroke="#9a6440" stroke-width="1.35" stroke-linecap="round" fill="none"/>
+      <!-- Rugged salt-and-pepper mustache -->
+      <path d="M25.6 39.2 C27.8 36.8 30.8 37.2 32 38 C33.2 37.2 36.2 36.8 38.4 39.2 C36.5 40.3 33.8 39.7 32 39.3 C30.2 39.7 27.5 40.3 25.6 39.2 Z" fill="#292524"/>
+      <path d="M28 38.6 L29.5 38.4 M34.5 38.4 L36 38.6" stroke="#a8a29e" stroke-width="0.7" opacity="0.65"/>
+      <!-- Determined slight half-smirk -->
+      <path d="M28.5 41.8 Q32.5 42.9 36.2 41.2" stroke="#5c2d16" stroke-width="1.4" stroke-linecap="round" fill="none"/>
+      <!-- Worn workman baseball cap -->
+      <path d="M17.5 22.5 C18 13.5 24 9.5 32 9.5 C40 9.5 46 13.5 46.5 22.5 Z" fill="url(#${uid}Cap)"/>
+      <!-- Cap worn amber patch -->
+      <rect x="28.5" y="13.5" width="7" height="4.5" rx="1.2" fill="#d97706" opacity="0.92"/>
+      <path d="M30.5 15.8 L33.5 15.8" stroke="#1c1917" stroke-width="1.2" stroke-linecap="round"/>
+      <!-- Curved cap brim -->
+      <path d="M15.5 23.2 Q32 18.8 49.5 23.2 Q47 26.2 32 24.4 Q17.5 25.8 15.5 23.2 Z" fill="#1e293b" stroke="#0f172a" stroke-width="0.9"/>
+    </svg>`;
+  }
 
   // ==================== HELPERS & I18N ====================
   function isEn() {
@@ -54,7 +135,6 @@ window.BorisAssistant = (function () {
         else localStorage.removeItem(NAME_STORAGE_KEY);
       }
     } catch (e) {}
-    // Best-effort sync to cloud app_config for manager
     try {
       if (typeof hasCloudBackend === 'function' && hasCloudBackend() && typeof isManagerMode === 'function' && isManagerMode() && typeof sb !== 'undefined' && sb) {
         const orgId = typeof getCurrentOrgId === 'function' ? getCurrentOrgId() : 'default';
@@ -127,7 +207,7 @@ window.BorisAssistant = (function () {
         key: 'manager',
         icon: '👔',
         label: en ? 'Area Manager' : (typeof moLbl === 'function' ? moLbl('manager', 'מנהל אזור') : 'מנהל אזור'),
-        cls: 'bg-amber-100 text-amber-950 border-amber-300'
+        cls: 'bg-amber-400/20 text-amber-200 border-amber-400/40'
       };
     }
     if (role === 'teacher') {
@@ -135,14 +215,14 @@ window.BorisAssistant = (function () {
         key: 'teacher',
         icon: '📋',
         label: en ? 'Site Contact' : (typeof moLbl === 'function' ? moLbl('requester', 'אחראית מבנה') : 'אחראית מבנה'),
-        cls: 'bg-sky-100 text-sky-950 border-sky-300'
+        cls: 'bg-sky-400/20 text-sky-100 border-sky-300/40'
       };
     }
     return {
       key: 'tech',
       icon: '🛠️',
       label: en ? 'Field Tech' : (typeof moLbl === 'function' ? moLbl('worker', 'איש שטח') : 'איש שטח'),
-      cls: 'bg-teal-100 text-teal-950 border-teal-300'
+      cls: 'bg-emerald-400/20 text-emerald-100 border-emerald-300/40'
     };
   }
 
@@ -239,6 +319,17 @@ window.BorisAssistant = (function () {
     return 0;
   }
 
+  function hasAnyPhrase(normStr, finStr, phrases) {
+    for (let i = 0; i < phrases.length; i++) {
+      const p = phrases[i];
+      if (!p) continue;
+      if (normStr.includes(p)) return true;
+      const pf = normHeFinals(p);
+      if (finStr.includes(pf)) return true;
+    }
+    return false;
+  }
+
   function getSiteTitle(g) {
     if (!g) return '';
     if (typeof gardenDisplayTitle === 'function') return gardenDisplayTitle(g);
@@ -246,7 +337,7 @@ window.BorisAssistant = (function () {
   }
 
   const GENERIC_SITE_WORDS = new Set([
-    'גנ', 'גני', 'מעונ', 'מוסד', 'מרכז', 'יומ', 'בית', 'ספר', 'רחוב', 'ברחוב', 'שכונת', 'אזור', 'מבנה', 'אתר'
+    'גנ', 'גני', 'מעונ', 'מוסד', 'מרכז', 'יומ', 'בית', 'ספר', 'רחוב', 'ברחוב', 'שכונת', 'אזור', 'מבנה', 'אתר', 'כל', 'הכל'
   ]);
 
   function getAllSitesPool() {
@@ -254,7 +345,6 @@ window.BorisAssistant = (function () {
     return [];
   }
 
-  // Scores a single garden against a clause/sentence and returns { garden, score, matchedTokens }
   function scoreSiteAgainstTokens(g, clauseTokens) {
     if (!g || !clauseTokens.length) return { garden: g, score: 0, matchedIndices: [] };
     const titleStr = normForMatch(getSiteTitle(g));
@@ -269,11 +359,8 @@ window.BorisAssistant = (function () {
     const matchedIndices = new Set();
     let titleHits = 0;
     let nonGenericTitleHits = 0;
-    let addrHits = 0;
     let nonGenericAddrHits = 0;
-    let townHits = 0;
 
-    // 1. Match title tokens
     titleTokens.forEach(tt => {
       let bestSim = 0;
       let bestIdx = -1;
@@ -281,7 +368,7 @@ window.BorisAssistant = (function () {
         const sim = fuzzyTokenMatch(ct, tt);
         if (sim > bestSim) { bestSim = sim; bestIdx = idx; }
       });
-      if (bestSim >= 0.72 && bestIdx >= 0) {
+      if (bestSim >= 0.75 && bestIdx >= 0) {
         titleHits++;
         matchedIndices.add(bestIdx);
         const isGeneric = GENERIC_SITE_WORDS.has(tt) || tt.length <= 2;
@@ -294,12 +381,10 @@ window.BorisAssistant = (function () {
       }
     });
 
-    // Bonus if ALL title tokens matched!
     if (titleTokens.length > 0 && titleHits === titleTokens.length && nonGenericTitleHits > 0) {
       score += 45;
     }
 
-    // 2. Match street/address tokens (crucial for "המעון ברחוב הערבה"!)
     addrTokens.forEach(at => {
       let bestSim = 0;
       let bestIdx = -1;
@@ -307,8 +392,7 @@ window.BorisAssistant = (function () {
         const sim = fuzzyTokenMatch(ct, at);
         if (sim > bestSim) { bestSim = sim; bestIdx = idx; }
       });
-      if (bestSim >= 0.78 && bestIdx >= 0) {
-        addrHits++;
+      if (bestSim >= 0.8 && bestIdx >= 0) {
         matchedIndices.add(bestIdx);
         const isNum = /^\d+$/.test(at);
         if (!isNum && !GENERIC_SITE_WORDS.has(at) && at.length >= 3) {
@@ -320,7 +404,6 @@ window.BorisAssistant = (function () {
       }
     });
 
-    // 3. Match town tokens (boosts accuracy when multiple sites share a name)
     townTokens.forEach(wt => {
       let bestSim = 0;
       let bestIdx = -1;
@@ -328,20 +411,17 @@ window.BorisAssistant = (function () {
         const sim = fuzzyTokenMatch(ct, wt);
         if (sim > bestSim) { bestSim = sim; bestIdx = idx; }
       });
-      if (bestSim >= 0.8 && bestIdx >= 0) {
-        townHits++;
+      if (bestSim >= 0.82 && bestIdx >= 0) {
         matchedIndices.add(bestIdx);
         score += Math.round(bestSim * 24);
       }
     });
 
-    // Require at least one distinctive match (either non-generic title token OR non-generic street address token)
     const hasDistinctiveMatch = (nonGenericTitleHits > 0) || (nonGenericAddrHits > 0) || (titleTokens.length === 1 && titleHits === 1 && titleTokens[0].length >= 2);
     if (!hasDistinctiveMatch) {
       score = 0;
     }
 
-    // Small boost for exact substring containment of full title
     const fullClause = clauseTokens.join(' ');
     if (titleStr.length >= 3 && fullClause.includes(titleStr)) {
       score += 35;
@@ -359,19 +439,51 @@ window.BorisAssistant = (function () {
     let best = null;
     for (let i = 0; i < pool.length; i++) {
       const res = scoreSiteAgainstTokens(pool[i], tokens);
-      if (res.score >= 38 && (!best || res.score > best.score)) {
+      if (res.score >= 42 && (!best || res.score > best.score)) {
         best = res;
       }
     }
     return best;
   }
 
+  function findRegionOrTownInText(rawText) {
+    const norm = normForMatch(rawText);
+    const tokens = norm.split(' ').filter(Boolean);
+    if (!tokens.length) return { region: '', town: '' };
+
+    const allRegions = (typeof getAllRegions === 'function') ? getAllRegions() : [];
+    for (let i = 0; i < allRegions.length; i++) {
+      const r = String(allRegions[i] || '').trim();
+      const rn = normForMatch(r);
+      if (!rn || rn.length < 2) continue;
+      if (norm.includes(rn) || tokens.some(t => fuzzyTokenMatch(t, rn) >= 0.85)) {
+        return { region: r, town: '' };
+      }
+    }
+
+    const allTowns = (typeof getTownsForRegion === 'function')
+      ? getTownsForRegion('ALL').filter(t => t && t !== 'כללי' && t !== 'ללא יישוב')
+      : [];
+    const sortedTowns = allTowns.slice().sort((a, b) => b.length - a.length);
+    for (let i = 0; i < sortedTowns.length; i++) {
+      const tw = String(sortedTowns[i] || '').trim();
+      const tn = normForMatch(tw);
+      if (!tn || tn.length < 2) continue;
+      if (norm.includes(tn)) {
+        return { region: '', town: tw };
+      }
+      if (!tn.includes(' ') && tokens.some(t => fuzzyTokenMatch(t, tn) >= 0.85)) {
+        return { region: '', town: tw };
+      }
+    }
+
+    return { region: '', town: '' };
+  }
+
   function findMultipleSitesInText(rawText, sitesPool = null) {
     const pool = sitesPool || getAllSitesPool();
     if (!pool.length) return [];
 
-    // Split by Hebrew/English connectors: " ו", ",", " וגם ", " and ", " + "
-    // Be careful not to break site names that naturally contain "ו" inside a word — only split on whitespace + "ו" (or comma)
     const cleaned = String(rawText || '')
       .replace(/\s+וגם\s+/g, ' | ')
       .replace(/\s+ו(?=[א-ת]{2,})/g, ' | ')
@@ -382,7 +494,6 @@ window.BorisAssistant = (function () {
     const found = [];
     const seenIds = new Set();
 
-    // First try matching each segment individually
     segments.forEach(seg => {
       const hit = findBestSiteInText(seg, pool);
       if (hit && hit.garden && !seenIds.has(hit.garden.id)) {
@@ -391,7 +502,6 @@ window.BorisAssistant = (function () {
       }
     });
 
-    // If nothing matched segment-by-segment (e.g. site name itself had a split word), try full text
     if (!found.length) {
       const whole = findBestSiteInText(rawText, pool);
       if (whole && whole.garden) found.push(whole.garden);
@@ -400,7 +510,7 @@ window.BorisAssistant = (function () {
     return found;
   }
 
-  // ==================== DATE PARSER FOR SCHEDULE / ROUTE ====================
+  // ==================== DATE & TIME PARSERS ====================
   function toIsoDate(d) {
     const y = d.getFullYear();
     const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -408,23 +518,41 @@ window.BorisAssistant = (function () {
     return `${y}-${m}-${day}`;
   }
 
+  function isoDateFromTimestamp(isoStr) {
+    if (!isoStr) return '';
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return '';
+    return toIsoDate(d);
+  }
+
   function extractTargetDateFromText(rawText) {
     const norm = normText(rawText);
     const now = new Date();
     now.setHours(12, 0, 0, 0);
 
-    if (/\bמחרתיים\b/.test(norm) || /\bday after tomorrow\b/.test(norm)) {
+    if (/(?:^|\s)(?:מחרתיים|למחרתיים|בעוד יומיים|עוד יומיים|day after tomorrow)(?:\s|$)/.test(norm)) {
       const d = new Date(now);
       d.setDate(d.getDate() + 2);
-      return { mode: 'schedule', dateIso: toIsoDate(d), label: isEn() ? 'In 2 Days' : 'מחרתיים', matchedWord: 'מחרתיים' };
+      return { mode: 'schedule', dateIso: toIsoDate(d), label: isEn() ? 'In 2 Days' : 'מחרתיים' };
     }
-    if (/\bמחר\b|\bלמחר\b|\btomorrow\b/.test(norm)) {
+
+    const inDaysMatch = norm.match(/(?:בעוד|עוד|בתוך)\s+(3|4|5|6|7|שלושה|שלוש|ארבעה|ארבע|חמישה|חמש)\s+ימים/);
+    if (inDaysMatch) {
+      const wordToNum = { 'שלושה': 3, 'שלוש': 3, 'ארבעה': 4, 'ארבע': 4, 'חמישה': 5, 'חמש': 5 };
+      const offset = wordToNum[inDaysMatch[1]] || parseInt(inDaysMatch[1], 10) || 3;
+      const d = new Date(now);
+      d.setDate(d.getDate() + offset);
+      return { mode: 'schedule', dateIso: toIsoDate(d), label: isEn() ? `In ${offset} days` : `בעוד ${offset} ימים` };
+    }
+
+    if (/(?:^|\s)(?:מחר|למחר|מחר בבוקר|tomorrow)(?:\s|$)/.test(norm)) {
       const d = new Date(now);
       d.setDate(d.getDate() + 1);
-      return { mode: 'schedule', dateIso: toIsoDate(d), label: isEn() ? 'Tomorrow' : 'מחר', matchedWord: 'מחר' };
+      return { mode: 'schedule', dateIso: toIsoDate(d), label: isEn() ? 'Tomorrow' : 'מחר' };
     }
-    if (/\bהיום\b|\bלהיום\b|\btoday\b/.test(norm)) {
-      return { mode: 'route', dateIso: toIsoDate(now), label: isEn() ? 'Today' : 'היום', matchedWord: 'היום' };
+
+    if (/(?:^|\s)(?:היום|להיום|עכשיו|today)(?:\s|$)/.test(norm)) {
+      return { mode: 'route', dateIso: toIsoDate(now), label: isEn() ? 'Today' : 'היום' };
     }
 
     const dayPatterns = [
@@ -438,19 +566,58 @@ window.BorisAssistant = (function () {
 
     for (let i = 0; i < dayPatterns.length; i++) {
       const dp = dayPatterns[i];
-      if (dp.rx.test(norm)) {
-        const d = new Date(now);
-        let diff = (dp.dow - d.getDay() + 7) % 7;
-        if (diff === 0) diff = 7; // next occurrence
-        d.setDate(d.getDate() + diff);
-        return { mode: 'schedule', dateIso: toIsoDate(d), label: isEn() ? dp.en : dp.he, matchedWord: dp.he };
-      }
+      if (!dp.rx.test(norm) && !(i === 0 && /(?:^|\s)יום א(?:\s|$)/.test(norm))) continue;
+      const d = new Date(now);
+      let diff = (dp.dow - d.getDay() + 7) % 7;
+      if (diff === 0) diff = 7;
+      d.setDate(d.getDate() + diff);
+      return { mode: 'schedule', dateIso: toIsoDate(d), label: isEn() ? dp.en : dp.he };
     }
 
-    return { mode: 'route', dateIso: toIsoDate(now), label: isEn() ? 'Today' : 'היום', matchedWord: '' };
+    if (/(?:שבוע הבא|בתחילת שבוע|next week)/.test(norm)) {
+      const d = new Date(now);
+      let diff = (0 - d.getDay() + 7) % 7;
+      if (diff === 0) diff = 7;
+      d.setDate(d.getDate() + diff);
+      return { mode: 'schedule', dateIso: toIsoDate(d), label: isEn() ? 'Next Week' : 'תחילת שבוע הבא' };
+    }
+
+    return { mode: 'route', dateIso: toIsoDate(now), label: isEn() ? 'Today' : 'היום' };
   }
 
-  // ==================== WAKE WORD & INTENT PARSER ====================
+  function extractTimeWindowFromText(rawText) {
+    const norm = normText(rawText);
+    const clockMatch = String(rawText || '').match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+    if (clockMatch) return `${clockMatch[1].padStart(2, '0')}:${clockMatch[2]}`;
+    const heClock = norm.match(/(?:בשעה|שעה|ב)\s*(\d{1,2})\s*(?:וחצי|ו30)/);
+    if (heClock) return `${heClock[1].padStart(2, '0')}:30`;
+    const heHour = norm.match(/(?:בשעה|שעה)\s*(\d{1,2})\b/);
+    if (heHour) return `${heHour[1].padStart(2, '0')}:00`;
+    if (/(?:בבוקר|בוקר|morning)/.test(norm)) return isEn() ? 'Morning' : 'בוקר';
+    if (/(?:בצהריים|צהריים|noon|midday)/.test(norm)) return isEn() ? 'Noon' : 'צהריים';
+    if (/(?:אחהצ|אחרי הצהריים|afternoon)/.test(norm)) return isEn() ? 'Afternoon' : 'אחה״צ';
+    return '';
+  }
+
+  function extractReportDateScope(rawText) {
+    const norm = normText(rawText);
+    const fin = normHeFinals(norm);
+    if (hasAnyPhrase(norm, fin, ['היום', 'מהיום', 'להיום', 'של היום', 'סוף יום', 'סיכום יום', 'דוח יומי', 'today', 'daily'])) {
+      return 'today';
+    }
+    if (hasAnyPhrase(norm, fin, ['אתמול', 'מאתמול', 'של אתמול', 'yesterday'])) {
+      return 'yesterday';
+    }
+    if (hasAnyPhrase(norm, fin, ['השבוע', 'בשבוע', 'שבוע אחרון', 'שבועיים', 'דוח שבועי', 'סיכום שבוע', '7 ימים', 'this week', 'weekly', 'last week'])) {
+      return 'week';
+    }
+    if (hasAnyPhrase(norm, fin, ['החודש', 'בחודש', 'חודש אחרון', 'דוח חודשי', 'סיכום חודש', '30 ימים', 'this month', 'monthly'])) {
+      return 'month';
+    }
+    return 'all';
+  }
+
+  // ==================== EXPANSIVE VOCABULARY & SMART INTENT ENGINE ====================
   function stripWakeWordAndFillers(rawText) {
     let s = String(rawText || '').trim();
     const customName = getAssistantName();
@@ -458,10 +625,12 @@ window.BorisAssistant = (function () {
     const escapedNames = wakeNames.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
 
     if (escapedNames) {
-      const wakeRx = new RegExp(`^(?:(?:היי|הי|שלום|תקשיב|תגיד|אחי|hey|hi|ok|okay)\\s+)?(?:${escapedNames})[,!:\\s\\-–]*`, 'i');
+      const wakeRx = new RegExp(`^(?:(?:היי|הי|שלום|אהלן|תקשיב|תשמע|שמע|תגיד|אחי|גבר|חבר|hey|hi|ok|okay|yo)\\s+)?(?:${escapedNames})[,!:\\s\\-–]*`, 'i');
       s = s.replace(wakeRx, '').trim();
     }
-    s = s.replace(/^(?:היי|שלום|בבקשה|תקשיב|תגיד|please|hey|hi)[,!:\s\-–]+/i, '').trim();
+    for (let pass = 0; pass < 3; pass++) {
+      s = s.replace(/^(?:היי|הי|שלום|אהלן|בבקשה|תקשיב|תשמע|שמע|תגיד|אחי|גבר|תעשה טובה|תעשה לי טובה|אם אפשר|אפשר|תוכל|יכול|צריך ש|אני צריך ש|רציתי ש|please|hey|hi|can you|could you)[,!:\s\-–]+/i, '').trim();
+    }
     return s;
   }
 
@@ -473,68 +642,109 @@ window.BorisAssistant = (function () {
       site_report: 0,
       close_ticket: 0,
       add_to_route: 0,
-      open_ticket: 0
+      open_ticket: 0,
+      add_shopping: 0
     };
 
-    // 1. Report intent
-    const reportStrong = [
-      'דוח', 'דוח מרוכז', 'תכין לי דוח', 'הכן דוח', 'תפיק דוח', 'סיכום ליקויים',
-      'דוח ליקויים', 'תעלה לשליחה', 'תעלה לי לשליחה', 'לשליחה', 'שלח דוח',
-      'דיווח מרוכז', 'כרטיס ממותג', 'report', 'summary', 'send report', 'defect report'
+    // --- 1. EXPLICIT REPORT / SUMMARY / QUERY ---
+    const reportExplicitNouns = [
+      'דוח', 'דוחות', 'דו ח', 'סיכום', 'תסכם', 'לסכם', 'ריכוז', 'תרכז', 'לרכז', 'מרוכז', 'מרוכזת',
+      'תעלה לשליחה', 'תעלה לי לשליחה', 'לשליחה', 'דיווח מרוכז', 'כרטיס ממותג', 'כרטיס סגירה',
+      'כרטיס עבודה', 'הספק', 'רשימת הליקויים', 'רשימת ליקויים', 'רשימת הקריאות', 'רשימת קריאות',
+      'מה עשיתי', 'מה טיפלתי', 'מה סגרתי', 'מה בוצע', 'מה פתוח', 'מה נשאר', 'כמה קריאות', 'כמה פתוחות', 'כמה טופלו',
+      'תוציא לי', 'הוצא לי', 'תפיק לי', 'הפק לי', 'תכין לי', 'הכן לי', 'תארגן לי', 'תראה לי', 'תן לי',
+      'שלח דוח', 'תשלח דוח', 'שלח סיכום', 'תשלח סיכום', 'דוח יומי', 'דוח שבועי', 'דוח חודשי', 'סוף יום',
+      'report', 'summary', 'digest', 'send report', 'defect report', 'daily summary', 'what did i', 'show me all', 'branded card'
     ];
-    reportStrong.forEach(kw => {
+    let hasHardReportWord = false;
+    reportExplicitNouns.forEach(kw => {
       if (low.includes(kw) || fin.includes(normHeFinals(kw))) {
-        scores.site_report += kw.includes(' ') ? 45 : 32;
+        const isHard = ['דוח', 'דוחות', 'דו ח', 'סיכום', 'תסכם', 'ריכוז', 'מרוכז', 'מרוכזת', 'לשליחה', 'כרטיס ממותג', 'הספק', 'מה עשיתי', 'מה טיפלתי', 'מה סגרתי', 'מה פתוח', 'כמה קריאות', 'report', 'summary'].includes(kw);
+        if (isHard) hasHardReportWord = true;
+        scores.site_report += isHard ? 55 : (kw.includes(' ') ? 36 : 26);
       }
     });
-    if (/(?:שלח|תשלח|הכן|תכין|הפק|תפיק).*(?:ליקויים|קריאות|דוח|סיכום|וואטסאפ)/.test(low)) {
-      scores.site_report += 35;
+    if (/(?:תכין|הכן|תוציא|הוצא|תפיק|הפק|תשלח|שלח|תרכז|רכז|תסכם|סכם|תעלה|תראה|תן).*(?:דוח|סיכום|ליקויים|קריאות|עבודות|תקלות|משימות|וואטסאפ|שליחה)/.test(low)) {
+      scores.site_report += 45;
+      hasHardReportWord = true;
     }
 
-    // 2. Close / Mark Done intent (guard against negations like "לא נסגר", "לא טופל")
-    const hasCloseNegation = /(?:לא נסגר|לא נסגרת|לא טופל|לא טופלה|טרם טופל|טרם טופלה|לא עובד|לא עובדת|not fixed|not working|won't close)/.test(low);
-    if (!hasCloseNegation) {
+    // --- 2. ADD TO SHOPPING / SUPPLIES LIST ---
+    const shoppingStrong = [
+      'רשימת קניות', 'לרשימת קניות', 'לרשימת הקניות', 'קניות', 'לקניות', 'לקנות', 'צריך לקנות',
+      'להצטייד', 'להצטיידות', 'הצטיידות', 'להזמין חלק', 'תזמין חלק', 'חסר חלק', 'חלק חסר',
+      'shopping list', 'add to shopping', 'need to buy', 'order part'
+    ];
+    shoppingStrong.forEach(kw => {
+      if (low.includes(kw) || fin.includes(normHeFinals(kw))) {
+        scores.add_shopping += kw.includes(' ') ? 55 : 40;
+      }
+    });
+
+    // --- 3. CLOSE / MARK COMPLETED ---
+    const hasCloseNegation = /(?:לא נסגר|לא נסגרת|לא טופל|לא טופלה|טרם טופל|טרם טופלה|לא עובד|לא עובדת|לא תוקן|עדיין לא|not fixed|not working|won t close)/.test(low);
+    if (!hasCloseNegation && !hasHardReportWord) {
       const closeStrong = [
-        'כטופלה', 'כטופל', 'טופלה', 'טופל', 'טופלו', 'סמן ש', 'תסמן ש', 'סמן את', 'תסמן את',
-        'סגור קריאה', 'תסגור קריאה', 'תסגור את הקריאה', 'סגירת קריאה', 'סיימתי', 'בוצעה', 'בוצע',
-        'הושלמה', 'הושלם', 'תוקנה', 'תוקן', 'mark done', 'mark as done', 'close ticket', 'completed', 'resolved'
+        'כטופלה', 'כטופל', 'טופלה', 'טופל', 'טופלו', 'טיפלתי', 'טיפלנו',
+        'סמן ש', 'תסמן ש', 'סמן את', 'תסמן את', 'סמן לי', 'תסמן לי', 'לסמן כ',
+        'סגור קריאה', 'תסגור קריאה', 'סגור את הקריאה', 'תסגור את הקריאה', 'סגור את', 'תסגור את', 'תסגור לי', 'סגרתי', 'סגירת קריאה',
+        'סיימתי', 'סיימנו', 'תסיים', 'בוצעה', 'בוצע', 'בוצעו', 'ביצעתי',
+        'הושלמה', 'הושלם', 'הושלמו', 'תוקנה', 'תוקן', 'תיקנתי', 'סודר', 'סודרה', 'סידרתי',
+        'גמרתי', 'פתרתי', 'נפתר', 'נפתרה', 'תוריד מהפתוחות', 'תעדכן שטופל', 'תעדכן שסודר', 'תעדכן שתיקנתי',
+        'mark done', 'mark as done', 'close ticket', 'completed', 'resolved', 'i fixed', 'finished'
       ];
       closeStrong.forEach(kw => {
         if (low.includes(kw) || fin.includes(normHeFinals(kw))) {
-          scores.close_ticket += kw.includes(' ') ? 45 : 30;
+          scores.close_ticket += kw.includes(' ') ? 48 : 34;
         }
       });
+      if (/\bmo\s*\d{4,}\b/i.test(low) && /(?:סגור|טופל|בוצע|סיימתי|סמן|close|done)/.test(low)) {
+        scores.close_ticket += 50;
+      }
     }
 
-    // 3. Add to Route / Schedule intent
+    // --- 4. ADD TO ROUTE / SCHEDULE ---
     const routeStrong = [
-      'לסבב', 'בסבב', 'סבב', 'למסלול', 'במסלול', 'מסלול',
-      'ללוז', 'בלוז', 'לוז', 'תוסיף לסבב', 'הוסף לסבב', 'תכניס לסבב',
-      'תוסיף ללוז', 'הוסף ללוז', 'תשבץ', 'שבץ',
-      'add to route', 'add to schedule', 'my route', 'schedule'
+      'לסבב', 'בסבב', 'סבב', 'הסבב', 'לסיבוב', 'בסיבוב', 'סיבוב',
+      'למסלול', 'במסלול', 'מסלול', 'המסלול', 'לקו', 'קו חלוקה',
+      'ללוז', 'בלוז', 'לוז', 'הלוז', 'ללו ז', 'בלו ז', 'לו ז',
+      'ליומן', 'ביומן', 'יומן', 'תשבץ', 'שבץ', 'לשבץ', 'תתזמן', 'תזמן', 'תקבע לי',
+      'תוסיף לסבב', 'הוסף לסבב', 'תכניס לסבב', 'תוסיף ללוז', 'הוסף ללוז', 'תשים בסבב', 'שים בסבב',
+      'אני עובר ב', 'צריך לעבור ב', 'לעבור ב', 'אני קופץ ל', 'לקפוץ ל', 'אני נוסע ל', 'ביקור ב',
+      'add to route', 'add to schedule', 'my route', 'schedule', 'stop at', 'visit'
     ];
     routeStrong.forEach(kw => {
       if (low.includes(kw) || fin.includes(normHeFinals(kw))) {
-        scores.add_to_route += kw.includes(' ') ? 45 : 34;
+        scores.add_to_route += kw.includes(' ') ? 50 : 38;
       }
     });
 
-    // 4. Open Ticket intent
+    // --- 5. OPEN NEW TICKET ---
     const openStrong = [
-      'תפתח לי קריאה', 'תפתח קריאה', 'פתח קריאה', 'פתיחת קריאה', 'קריאה חדשה', 'קריאת תחזוקה',
-      'תפתח תקלה', 'פתח תקלה', 'דווח על תקלה', 'תרשום קריאה', 'תוסיף קריאה',
-      'open ticket', 'new ticket', 'create ticket', 'report issue', 'new work order', 'open work order'
+      'תפתח לי קריאה', 'תפתח קריאה', 'פתח קריאה', 'לפתוח קריאה', 'פתיחת קריאה', 'קריאה חדשה', 'קריאת תחזוקה',
+      'תפתח תקלה', 'פתח תקלה', 'דווח על תקלה', 'תרשום קריאה', 'רשום קריאה', 'תוסיף קריאה', 'הוסף קריאה',
+      'תכניס קריאה', 'תפתח משימה', 'פתח משימה', 'משימה חדשה', 'תרשום תקלה', 'תרשום לי', 'תפתח לי',
+      'צריך לתקן', 'צריך להחליף', 'צריך להתקין', 'צריך לעשות', 'צריך לסדר', 'צריך לרתך', 'צריך לצבוע', 'צריך לבדוק', 'צריך לחזק', 'צריך לקבע',
+      'יש נזילה', 'יש קצר', 'יש סתימה', 'יש בעיה', 'יש תקלה', 'יש הצפה', 'יש עובש', 'יש רטיבות',
+      'open ticket', 'new ticket', 'create ticket', 'report issue', 'new work order', 'open work order', 'need to fix'
     ];
     openStrong.forEach(kw => {
       if (low.includes(kw) || fin.includes(normHeFinals(kw))) {
-        scores.open_ticket += kw.includes(' ') ? 45 : 28;
+        scores.open_ticket += kw.includes(' ') ? 46 : 30;
       }
     });
-    if (/(?:^|\s)(?:תפתח|פתח|תקלה|בעיה|נזילה|שבור|תקול|מקולקל|לעשות|לתקן|להחליף|להתקין)(?:\s|$)/.test(low)) {
-      scores.open_ticket += 22;
+
+    const faultIndicators = [
+      'תפתח', 'פתח', 'תקלה', 'בעיה', 'ליקוי', 'מפגע', 'נזילה', 'נוזל', 'נוזלת', 'מטפטף', 'דולף',
+      'סתימה', 'סתום', 'הצפה', 'שבור', 'שבורה', 'נשבר', 'תקול', 'תקולה', 'מקולקל', 'מקולקלת',
+      'קצר', 'לא עובד', 'לא עובדת', 'לא נדלק', 'לא נפתח', 'לא נסגר', 'לא ננעל', 'לא מקרר', 'לא מחמם',
+      'רופף', 'קרוע', 'נקרע', 'חלודה', 'עובש', 'רטיבות', 'קילוף',
+      'לעשות', 'לתקן', 'להחליף', 'להתקין', 'לסדר', 'לרתך', 'לצבוע', 'לאטום', 'לנקות', 'מפוח', 'גיזום'
+    ];
+    if (!hasHardReportWord && hasAnyPhrase(low, fin, faultIndicators)) {
+      scores.open_ticket += 24;
     }
 
-    // Pick winner
     let bestIntent = 'unknown';
     let bestScore = 0;
     Object.keys(scores).forEach(k => {
@@ -549,32 +759,30 @@ window.BorisAssistant = (function () {
 
   function extractCleanTicketTitle(cleanedText, matchedSiteObj) {
     let s = String(cleanedText || '').trim();
+    s = s.replace(/\bבבקשה\b/g, ' ').trim();
 
-    // Remove common opening command prefixes
     const cmdPatterns = [
-      /^(?:בבקשה\s+)?(?:תפתח|פתח|תרשום|רשום|תוסיף|הוסף|תדווח|דווח|תכניס|הכניס)\s+(?:לי\s+)?(?:בבקשה\s+)?(?:קריאת\s+תחזוקה|קריאה\s+חדשה|קריאה|תקלה\s+חדשה|תקלה|משימה\s+חדשה|משימה|בעיה)\s*(?:חדשה\s+)?(?:ב|ל|על|עבור|של)?/i,
-      /^(?:please\s+)?(?:open|create|add|new|report)\s+(?:a\s+)?(?:new\s+)?(?:work\s+order|ticket|issue|task)\s*(?:at|for|in)?/i,
-      /^(?:קריאה|תקלה|משימה)\s+(?:חדשה\s+)?(?:ב|ל)?/i
+      /^(?:תפתח|פתח|לפתוח|תרשום|רשום|תוסיף|הוסף|תדווח|דווח|תכניס|הכנס|תזין|הזן)\s+(?:לי\s+)?(?:קריאת\s+תחזוקה|קריאה\s+חדשה|קריאה|תקלה\s+חדשה|תקלה|משימה\s+חדשה|משימה|בעיה|עבודה)\s*(?:חדשה\s+)?(?:ב|ל|על|עבור|של)?/i,
+      /^(?:open|create|add|new|report)\s+(?:a\s+)?(?:new\s+)?(?:work\s+order|ticket|issue|task)\s*(?:at|for|in)?/i,
+      /^(?:קריאה|תקלה|משימה)\s+(?:חדשה\s+)?(?:ב|ל)?/i,
+      /^(?:הגננת\s+התקשרה\s+ש|דיווחו\s+מ|הודיעו\s+מ)/i
     ];
     cmdPatterns.forEach(rx => { s = s.replace(rx, ' ').trim(); });
 
-    // Strip matched site words (name, town, address) from original string cleanly using token-level matching
     if (matchedSiteObj) {
       const rawWords = s.split(/\s+/).filter(Boolean);
       const siteTokens = normForMatch(`${getSiteTitle(matchedSiteObj)} ${matchedSiteObj.town || ''} ${matchedSiteObj.address || ''}`)
         .split(' ')
         .filter(w => w.length >= 2);
 
-      // Find contiguous or near-contiguous site span to remove
       const keepWords = [];
       for (let i = 0; i < rawWords.length; i++) {
         const wNorm = normForMatch(rawWords[i]);
-        const isPrepOnly = /^(?:ב|ל|מ|של|את|ברחוב|בגן|לגן|במעון|למעון|באתר|במוסד|at|in|for|the)$/.test(wNorm);
+        const isPrepOnly = /^(?:ב|ל|מ|של|את|ברחוב|בגנ|לגנ|במעונ|למעונ|באתר|במוסד|במרכז|למרכז|at|in|for|the)$/.test(wNorm);
         const matchesSite = siteTokens.some(st => fuzzyTokenMatch(wNorm, st) >= 0.78);
 
         if (matchesSite) {
-          // Also drop an immediately preceding preposition if it was just kept for this site
-          if (keepWords.length > 0 && /^(?:ב|ל|מ|של|את|ברחוב|בגן|לגן|במעון|למעון|at|in|for)$/i.test(normForMatch(keepWords[keepWords.length - 1]))) {
+          if (keepWords.length > 0 && /^(?:ב|ל|מ|של|את|ברחוב|בגנ|לגנ|במעונ|למעונ|באתר|במוסד|at|in|for)$/i.test(normForMatch(keepWords[keepWords.length - 1]))) {
             keepWords.pop();
           }
           continue;
@@ -590,10 +798,9 @@ window.BorisAssistant = (function () {
       s = keepWords.join(' ');
     }
 
-    // Remove priority keywords if they stand alone at start/end, and clean punctuation
     s = s
       .replace(/^[,:\-–—\s]+|[,:\-–—\s]+$/g, '')
-      .replace(/^(?:ש|על|את|לגבי|בנושא|that|to)\s+/i, '')
+      .replace(/^(?:ש|על|את|לגבי|בנושא|שיש|שצריך|that|to)\s+/i, '')
       .replace(/\s{2,}/g, ' ')
       .trim();
 
@@ -603,7 +810,7 @@ window.BorisAssistant = (function () {
   function extractCloseHint(cleanedText, matchedSiteObj) {
     let s = String(cleanedText || '').trim();
     s = s
-      .replace(/(?:תסמן|סמן|תסגור|סגור|סיימתי|בוצעה|בוצע|הושלמה|הושלם|כטופלה|כטופל|טופלה|טופל|טופלו|תוקנה|תוקן|קריאה|הקריאה|את\s+הקריאה|לי|בבקשה|mark|close|done|completed|fixed|ticket|as|the)/gi, ' ')
+      .replace(/(?:תסמן|סמן|תסגור|סגור|סגרתי|סיימתי|סיימנו|טיפלתי|טיפלנו|בוצעה|בוצע|בוצעו|ביצעתי|הושלמה|הושלם|כטופלה|כטופל|טופלה|טופל|טופלו|תוקנה|תוקן|תיקנתי|סודר|סודרה|סידרתי|פתרתי|נפתר|נפתרה|גמרתי|קריאה|הקריאה|את\s+הקריאה|לי|בבקשה|תעדכן|עודכן|mark|close|done|completed|fixed|ticket|as|the|finished)/gi, ' ')
       .trim();
     if (matchedSiteObj) {
       const rawWords = s.split(/\s+/).filter(Boolean);
@@ -615,12 +822,37 @@ window.BorisAssistant = (function () {
         return !siteTokens.some(st => fuzzyTokenMatch(wn, st) >= 0.78);
       }).join(' ');
     }
-    return s.replace(/^[,:\-–—\s]+|[,:\-–—\s]+$/g, '').replace(/^(?:ש|ה|את|ב|ל)\s+/, '').replace(/\s{2,}/g, ' ').trim();
+    return s.replace(/^[,:\-–—\s]+|[,:\-–—\s]+$/g, '').replace(/^(?:ש|ה|את|ב|ל|עם)\s+/, '').replace(/\s{2,}/g, ' ').trim();
+  }
+
+  function extractShoppingDraft(cleanedText, matchedSiteObj) {
+    let s = String(cleanedText || '').trim();
+    s = s
+      .replace(/(?:תוסיף|הוסף|תכניס|הכנס|תרשום|רשום|צריך|תזמין|להזמין|לקנות|קניות|לרשימת\s+הקניות|לרשימת\s+קניות|רשימת\s+קניות|להצטיידות|הצטיידות|לי|בבקשה|את|add\s+to\s+shopping|shopping\s+list|buy|need\s+to\s+buy)/gi, ' ')
+      .trim();
+    if (matchedSiteObj) {
+      const rawWords = s.split(/\s+/).filter(Boolean);
+      const siteTokens = normForMatch(`${getSiteTitle(matchedSiteObj)} ${matchedSiteObj.town || ''} ${matchedSiteObj.address || ''}`)
+        .split(' ')
+        .filter(w => w.length >= 2);
+      s = rawWords.filter(w => {
+        const wn = normForMatch(w);
+        return !siteTokens.some(st => fuzzyTokenMatch(wn, st) >= 0.78);
+      }).join(' ');
+    }
+    s = s.replace(/^[\s,:\-–]+|[\s,:\-–]+$/g, '').replace(/^(?:ל|ב|עבור|של)\s+/, '').replace(/\s{2,}/g, ' ').trim();
+    let qty = 1;
+    const qtyMatch = s.match(/^(\d{1,3})\s*(?:יח['"׳]?|יחידות|חתיכות|x|×)?\s+(.+)$/i);
+    if (qtyMatch) {
+      qty = Math.max(1, parseInt(qtyMatch[1], 10) || 1);
+      s = qtyMatch[2].trim();
+    }
+    return { itemName: s, qty };
   }
 
   function detectPriorityFromText(text) {
     const low = normText(text);
-    if (['דחוף', 'דחופה', 'בהול', 'מיידי', 'סכנה', 'בטיחות', 'הצפה', 'אין מים', 'אין חשמל', 'קצר', 'שער פתוח', 'לא ננעל', 'urgent', 'asap', 'emergency'].some(w => low.includes(w))) {
+    if (['דחוף', 'דחופה', 'בהול', 'מיידי', 'עכשיו', 'סכנה', 'בטיחות', 'הצפה', 'אין מים', 'אין חשמל', 'קצר', 'שער פתוח', 'לא ננעל', 'urgent', 'asap', 'emergency'].some(w => low.includes(w))) {
       return 'דחופה';
     }
     if (['גבוהה', 'חשוב', 'בהקדם', 'high'].some(w => low.includes(w))) {
@@ -643,19 +875,108 @@ window.BorisAssistant = (function () {
       : [];
   }
 
-  function getAllTicketsForSite(gardenObj, scope = 'active') {
+  function getCurrentUserActorName() {
+    if (typeof getCurrentActorLabel === 'function') {
+      const lbl = String(getCurrentActorLabel() || '').trim();
+      if (lbl && lbl !== 'מנהל אזור' && lbl !== 'לא משויך') return lbl;
+    }
+    if (typeof selectedTechView !== 'undefined' && selectedTechView && selectedTechView !== 'ALL') {
+      return selectedTechView;
+    }
+    if (typeof myManagerId !== 'undefined' && myManagerId && myManagerId !== 'ALL' && typeof areaManagersList !== 'undefined') {
+      const m = areaManagersList.find(x => x.id === myManagerId);
+      if (m && m.name) return m.name;
+    }
+    return '';
+  }
+
+  function ticketMatchesDateScope(t, dateScope, statusScope) {
+    if (!dateScope || dateScope === 'all') return true;
+    const now = new Date();
+    const todayIso = toIsoDate(now);
+    const yest = new Date(now);
+    yest.setDate(yest.getDate() - 1);
+    const yestIso = toIsoDate(yest);
+
+    const meta = (typeof getTicketMeta === 'function') ? getTicketMeta(t.id) : null;
+    const closedIso = (meta && meta.closed_at) ? isoDateFromTimestamp(meta.closed_at) : '';
+    const createdIso = isoDateFromTimestamp(t.created_at);
+
+    const refIso = (t.status === 'טופלה' || statusScope === 'done')
+      ? (closedIso || createdIso)
+      : createdIso;
+
+    if (!refIso) return false;
+    if (dateScope === 'today') {
+      return refIso === todayIso || (statusScope === 'all' && createdIso === todayIso);
+    }
+    if (dateScope === 'yesterday') {
+      return refIso === yestIso;
+    }
+    const refTime = new Date(refIso + 'T12:00:00').getTime();
+    const todayTime = new Date(todayIso + 'T12:00:00').getTime();
+    const diffDays = Math.floor((todayTime - refTime) / (1000 * 60 * 60 * 24));
+    if (dateScope === 'week') return diffDays >= 0 && diffDays <= 7;
+    if (dateScope === 'month') return diffDays >= 0 && diffDays <= 31;
+    return true;
+  }
+
+  function ticketMatchesActor(t, actorName) {
+    if (!actorName) return true;
+    const needle = normForMatch(actorName);
+    if (!needle) return true;
+    const meta = (typeof getTicketMeta === 'function') ? getTicketMeta(t.id) : null;
+    const closedBy = (meta && meta.closed_by) ? normForMatch(meta.closed_by) : '';
+    const assigned = normForMatch(t.assigned_to || '');
+    return (closedBy && (closedBy.includes(needle) || needle.includes(closedBy))) ||
+           (assigned && (assigned.includes(needle) || needle.includes(assigned)));
+  }
+
+  function getFilteredTicketsForReportDraft(draft) {
+    if (!draft) return [];
     const all = (typeof tickets !== 'undefined' && Array.isArray(tickets)) ? tickets : [];
-    const matched = gardenObj
-      ? all.filter(t => {
-          const ctx = typeof resolveTicketContext === 'function' ? resolveTicketContext(t) : {};
-          if (ctx.garden && ctx.garden.id === gardenObj.id) return true;
-          const tkKey = typeof gardenTicketKey === 'function' ? gardenTicketKey(gardenObj) : '';
-          return (tkKey && t.kindergarten === tkKey) || (ctx.displayName === getSiteTitle(gardenObj));
-        })
-      : [];
-    if (scope === 'active') return matched.filter(t => t.status !== 'טופלה');
-    if (scope === 'done') return matched.filter(t => t.status === 'טופלה');
-    return matched;
+    const targetVal = draft.targetVal || '__ALL__';
+    const statusScope = draft.reportScope || 'active';
+    const dateScope = draft.reportDateScope || 'all';
+    const actorScope = draft.actorScope || 'all';
+    const actorName = getCurrentUserActorName();
+
+    let list = all.filter(t => {
+      if (targetVal && targetVal !== '__ALL__') {
+        const ctx = typeof resolveTicketContext === 'function' ? resolveTicketContext(t) : {};
+        if (targetVal.startsWith('region:')) {
+          const rName = targetVal.slice(7);
+          if (ctx.region !== rName) return false;
+        } else if (targetVal.startsWith('town:')) {
+          const tName = targetVal.slice(5);
+          if (ctx.town !== tName && t.town !== tName) return false;
+        } else {
+          const g = getAllSitesPool().find(x => x.id === targetVal);
+          if (!g) return false;
+          const tkKey = typeof gardenTicketKey === 'function' ? gardenTicketKey(g) : '';
+          const hit = (ctx.garden && ctx.garden.id === g.id) || (tkKey && t.kindergarten === tkKey) || (ctx.displayName === getSiteTitle(g));
+          if (!hit) return false;
+        }
+      }
+
+      if (statusScope === 'active' && t.status === 'טופלה') return false;
+      if (statusScope === 'done' && t.status !== 'טופלה') return false;
+      if (statusScope === 'urgent' && (t.status === 'טופלה' || t.priority !== 'דחופה')) return false;
+      if (statusScope === 'waiting' && t.status !== 'ממתין לחלק') return false;
+
+      if (!ticketMatchesDateScope(t, dateScope, statusScope)) return false;
+
+      if (actorScope === 'mine' && actorName) {
+        if (!ticketMatchesActor(t, actorName)) return false;
+      }
+
+      return true;
+    });
+
+    if (typeof sortTicketsByMode === 'function') {
+      list = sortTicketsByMode(list, 'priority_desc');
+    }
+    return list;
   }
 
   function rankMatchingOpenTickets(openList, hintText) {
@@ -696,8 +1017,7 @@ window.BorisAssistant = (function () {
     const sitesPool = getAllSitesPool();
     const teacherPinned = role === 'teacher' ? getTeacherPinnedSites() : [];
 
-    // Role permission checks
-    if (role === 'teacher' && (intent === 'add_to_route' || intent === 'close_ticket')) {
+    if (role === 'teacher' && (intent === 'add_to_route' || intent === 'close_ticket' || intent === 'add_shopping')) {
       return {
         raw: original,
         cleaned,
@@ -705,11 +1025,15 @@ window.BorisAssistant = (function () {
         blockedByRole: true,
         roleMessage: intent === 'add_to_route'
           ? (isEn()
-              ? 'Adding sites to routes/schedules is available for Field Techs and Area Managers only. I can open a work order or generate a site report for you.'
-              : 'הוספה לסבב ולו״ז זמינה לאנשי שטח ומנהלי אזור בלבד. אני יכול לפתוח עבורך קריאה או להכין דוח ליקויים למבנה שלך.')
-          : (isEn()
-              ? 'Marking tickets as completed is available for Field Techs and Area Managers only.'
-              : 'סימון קריאה כטופלה זמין לצוות השטח ולמנהלי האזור בלבד.')
+              ? 'Route & schedule planning is for Field Techs and Area Managers. I can open a work order or pull a site report for you.'
+              : 'תכנון סבב ולו״ז פתוח רק לצוות השטח ומנהלי האזור. אני יכול לפתוח לך קריאה או להוציא דוח ליקויים למבנה שלך.')
+          : intent === 'add_shopping'
+            ? (isEn()
+                ? 'The parts & supplies list is managed by Field Techs and Area Managers.'
+                : 'רשימת הקניות וההצטיידות מנוהלת ע״י צוות השטח ומנהלי האזור.')
+            : (isEn()
+                ? 'Marking work orders as completed is available for Field Techs and Area Managers only.'
+                : 'סימון קריאה כטופלה זמין לצוות השטח ולמנהלי האזור בלבד.')
       };
     }
 
@@ -739,10 +1063,10 @@ window.BorisAssistant = (function () {
 
     if (intent === 'add_to_route') {
       const dateInfo = extractTargetDateFromText(cleaned);
-      // Strip the action phrase before matching multiple sites
+      const timeSlot = extractTimeWindowFromText(cleaned);
       let sitesClause = cleaned
-        .replace(/^(?:בבקשה\s+)?(?:תוסיף|הוסף|תכניס|הכניס|תשבץ|שבץ|שים|תשים)\s+(?:לי\s+)?(?:לסבב\s+שלי|לסבב|בסבב|למסלול\s+שלי|למסלול|ללוז\s+שלי|ללוז|ללו״ז|ללו"ז)\s*/i, '')
-        .replace(/\b(?:לסבב\s+שלי|לסבב|בסבב|למסלול\s+שלי|למסלול|ללוז\s+שלי|ללוז|ללו״ז|ללו"ז|את|היום|מחר|מחרתיים|ליום\s+[א-ת]+|ביום\s+[א-ת]+|יום\s+[א-ת]+|add\s+to\s+route|add\s+to\s+schedule|tomorrow|today)\b/gi, ' ')
+        .replace(/^(?:תוסיף|הוסף|תכניס|הכנס|תשבץ|שבץ|שים|תשים|תתזמן|תזמן|תקבע|קבע|תצרף|צרף)\s+(?:לי\s+)?(?:בבקשה\s+)?(?:לסבב\s+שלי|לסבב|בסבב|לסיבוב|למסלול\s+שלי|למסלול|ללוז\s+שלי|ללוז|ללו״ז|ללו"ז|ליומן)\s*/i, '')
+        .replace(/\b(?:בבקשה|לסבב\s+שלי|לסבב|בסבב|לסיבוב|למסלול\s+שלי|למסלול|ללוז\s+שלי|ללוז|ללו״ז|ללו"ז|ליומן|את|היום|להיום|מחר|למחר|מחרתיים|למחרתיים|בבוקר|בצהריים|אחהצ|ליום\s+[א-ת]+|ביום\s+[א-ת]+|יום\s+[א-ת]+|add\s+to\s+route|add\s+to\s+schedule|tomorrow|today)\b/gi, ' ')
         .replace(/\s{2,}/g, ' ')
         .trim();
 
@@ -752,14 +1076,32 @@ window.BorisAssistant = (function () {
         cleaned,
         intent: 'add_to_route',
         gardenIds: matchedSites.map(g => g.id),
-        targetMode: dateInfo.mode, // 'route' (today) | 'schedule' (future date)
+        targetMode: dateInfo.mode,
         dateIso: dateInfo.dateIso,
         dateLabel: dateInfo.label,
+        timeSlot,
         scheduleNotes: ''
       };
     }
 
     if (intent === 'close_ticket') {
+      const idMatch = cleaned.match(/\b(MO-\d{3,})\b/i);
+      if (idMatch && typeof tickets !== 'undefined') {
+        const byId = tickets.find(t => String(t.id).toUpperCase() === idMatch[1].toUpperCase() && t.status !== 'טופלה');
+        if (byId) {
+          const ctx = typeof resolveTicketContext === 'function' ? resolveTicketContext(byId) : {};
+          return {
+            raw: original,
+            cleaned,
+            intent: 'close_ticket',
+            gardenId: ctx.garden ? ctx.garden.id : '',
+            hint: idMatch[1],
+            selectedTicketId: byId.id,
+            closeNotes: ''
+          };
+        }
+      }
+
       const siteHit = findBestSiteInText(cleaned, sitesPool);
       const garden = siteHit ? siteHit.garden : null;
       const hint = extractCloseHint(cleaned, garden);
@@ -792,30 +1134,91 @@ window.BorisAssistant = (function () {
       };
     }
 
-    if (intent === 'site_report') {
+    if (intent === 'add_shopping') {
       const siteHit = findBestSiteInText(cleaned, sitesPool);
-      let garden = siteHit ? siteHit.garden : null;
-      if (!garden && teacherPinned.length === 1) {
-        garden = teacherPinned[0];
-      }
-      const low = normText(cleaned);
-      let reportScope = 'active';
-      if (/(?:טופלו|סגורות|בוצעו|הושלמו|completed|closed|done)/.test(low)) {
-        reportScope = 'done';
-      } else if (/(?:הכל|כולל סגורות|all)/.test(low)) {
-        reportScope = 'all';
-      }
-      const wantsCard = /(?:כרטיס|תמונה|ממותג|card|image)/.test(low);
-
+      const garden = siteHit ? siteHit.garden : null;
+      const { itemName, qty } = extractShoppingDraft(cleaned, garden);
+      const category = (typeof guessShoppingCategoryFromText === 'function')
+        ? guessShoppingCategoryFromText(itemName || cleaned)
+        : 'כללי';
       return {
         raw: original,
         cleaned,
-        intent: 'site_report',
+        intent: 'add_shopping',
         gardenId: garden ? garden.id : '',
-        reportScope,
-        wantsCard,
-        customReportText: ''
+        itemName,
+        qty,
+        category,
+        notes: ''
       };
+    }
+
+    if (intent === 'site_report') {
+      const low = normText(cleaned);
+      const fin = normHeFinals(low);
+
+      const doneReportWords = [
+        'טיפלתי', 'שטיפלתי', 'טיפלנו', 'שטיפלנו', 'טופל', 'טופלה', 'טופלו', 'שטופלו',
+        'סגרתי', 'שסגרתי', 'סגורות', 'נסגר', 'נסגרו', 'שנסגרו',
+        'בוצע', 'בוצעה', 'בוצעו', 'שבוצעו', 'ביצעתי', 'שביצעתי',
+        'עשיתי', 'שעשיתי', 'עשינו', 'סיימתי', 'שסיימתי',
+        'תיקנתי', 'שתיקנתי', 'תוקן', 'תוקנה', 'תוקנו', 'הושלם', 'הושלמה', 'הושלמו',
+        'הספק', 'סוף יום', 'completed', 'closed', 'done', 'fixed', 'handled', 'i did'
+      ];
+      const urgentReportWords = ['דחוף', 'דחופה', 'דחופות', 'בהול', 'בהולות', 'קריטי', 'urgent'];
+      const waitingReportWords = ['ממתין לחלק', 'ממתינות לחלק', 'חסר חלק', 'חלקים', 'waiting on parts'];
+      const allStatusWords = ['כולל סגורות', 'הכל כולל', 'הכל', 'all tickets', 'all status'];
+
+      let reportScope = 'active';
+      if (hasAnyPhrase(low, fin, doneReportWords)) {
+        reportScope = 'done';
+      } else if (hasAnyPhrase(low, fin, urgentReportWords)) {
+        reportScope = 'urgent';
+      } else if (hasAnyPhrase(low, fin, waitingReportWords)) {
+        reportScope = 'waiting';
+      } else if (hasAnyPhrase(low, fin, allStatusWords) && !/(?:פתוח|פעיל|ליקויים|נשאר)/.test(low)) {
+        reportScope = 'all';
+      }
+
+      const reportDateScope = extractReportDateScope(cleaned);
+
+      const explicitlyAllSites = hasAnyPhrase(low, fin, [
+        'כל הקריאות', 'כל העבודות', 'כל המשימות', 'כל התקלות', 'כל הליקויים',
+        'כל האתרים', 'כל הגנים', 'כל המבנים', 'כל המוסדות', 'שטיפלתי', 'שסגרתי', 'שעשיתי', 'שביצעתי', 'all sites', 'all tickets'
+      ]);
+
+      let targetVal = '__ALL__';
+      const siteHit = findBestSiteInText(cleaned, sitesPool);
+      if (siteHit && siteHit.garden && (!explicitlyAllSites || siteHit.score >= 65)) {
+        targetVal = siteHit.garden.id;
+      } else if (role === 'teacher' && teacherPinned.length === 1) {
+        targetVal = teacherPinned[0].id;
+      } else {
+        const geo = findRegionOrTownInText(cleaned);
+        if (geo.region) targetVal = 'region:' + geo.region;
+        else if (geo.town) targetVal = 'town:' + geo.town;
+        else targetVal = '__ALL__';
+      }
+
+      const askedForMine = hasAnyPhrase(low, fin, ['שטיפלתי', 'טיפלתי', 'שסגרתי', 'סגרתי', 'שעשיתי', 'עשיתי', 'שביצעתי', 'ביצעתי', 'שתיקנתי', 'תיקנתי', 'שלי', 'my ', 'i handled', 'i closed']);
+      let actorScope = 'all';
+      const draftObj = {
+        raw: original,
+        cleaned,
+        intent: 'site_report',
+        targetVal,
+        reportScope,
+        reportDateScope,
+        actorScope: 'all',
+        askedForMine
+      };
+      if (askedForMine && getCurrentUserActorName()) {
+        const mineTest = getFilteredTicketsForReportDraft({ ...draftObj, actorScope: 'mine' });
+        if (mineTest.length > 0) actorScope = 'mine';
+      }
+      draftObj.actorScope = actorScope;
+
+      return draftObj;
     }
 
     return {
@@ -842,12 +1245,12 @@ window.BorisAssistant = (function () {
 
     const g = getAllSitesPool().find(x => x.id === gId);
     if (!g) {
-      alert(isEn() ? 'Please select a site first.' : 'נא לבחור אתר לפני פתיחת הקריאה.');
+      alert(isEn() ? 'Please select a site first.' : 'בחר קודם את האתר לפני שפותחים קריאה.');
       if (gSel) gSel.focus();
       return;
     }
     if (!title) {
-      alert(isEn() ? 'Please enter the issue description.' : 'נא להזין את תיאור התקלה / המשימה.');
+      alert(isEn() ? 'Please enter the issue description.' : 'תרשום בקצרה מה התקלה או המשימה.');
       if (titleInp) titleInp.focus();
       return;
     }
@@ -872,12 +1275,12 @@ window.BorisAssistant = (function () {
 
     pushCommandHistory(currentDraft.raw);
     if (typeof saveTicket === 'function') {
-      await saveTicket(newObj, `🤖 ${getAssistantName()}: נפתחה קריאה ב${getSiteTitle(g)}`);
+      await saveTicket(newObj, `🛠️ ${getAssistantName()}: נפתחה קריאה ב${getSiteTitle(g)}`);
     }
 
     showExecutionSuccess(isEn()
-      ? `Work order created at ${getSiteTitle(g)}: "${title}"`
-      : `נפתחה קריאה חדשה ב${getSiteTitle(g)}: "${title}"`);
+      ? `Done. Opened work order at ${getSiteTitle(g)}: "${title}"`
+      : `סגור — פתחתי קריאה ב${getSiteTitle(g)}: "${title}"`);
   }
 
   async function executeAddToRoute() {
@@ -890,12 +1293,13 @@ window.BorisAssistant = (function () {
       .filter(Boolean);
 
     if (!selectedGardens.length) {
-      alert(isEn() ? 'Please add at least one site.' : 'נא לבחור לפחות אתר אחד להוספה.');
+      alert(isEn() ? 'Please add at least one site.' : 'בחר לפחות אתר אחד להכניס לסבב.');
       return;
     }
 
     const mode = currentDraft.targetMode || 'route';
     const noteVal = (document.getElementById('borisRouteNotesInp')?.value || currentDraft.scheduleNotes || '').trim();
+    const timeVal = (document.getElementById('borisRouteTimeInp')?.value || currentDraft.timeSlot || '').trim();
 
     if (mode === 'route') {
       if (typeof dailyRoute === 'undefined') return;
@@ -920,10 +1324,10 @@ window.BorisAssistant = (function () {
       const summary = addedNames.length
         ? (isEn()
             ? `Added to today's route: ${addedNames.join(', ')}`
-            : `נוספו לסבב של היום: ${addedNames.join(', ')}`)
+            : `הכנסתי לך לסבב של היום: ${addedNames.join(', ')}`)
         : (isEn()
             ? `Already in today's route: ${alreadyNames.join(', ')}`
-            : `כבר נמצאים בסבב של היום: ${alreadyNames.join(', ')}`);
+            : `כבר יושבים אצלך בסבב של היום: ${alreadyNames.join(', ')}`);
       showExecutionSuccess(summary, {
         extraBtnLabel: isEn() ? '🚐 Open Today\'s Route' : '🚐 פתח את הסבב של היום',
         extraBtnAction: "BorisAssistant.closeModal(); if(typeof openDailyRouteModal==='function') openDailyRouteModal('route');"
@@ -931,25 +1335,22 @@ window.BorisAssistant = (function () {
       return;
     }
 
-    // Future date -> Upcoming Schedule
     const dateVal = (document.getElementById('borisRouteDateInp')?.value || currentDraft.dateIso || '').trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
-      alert(isEn() ? 'Please select a valid date.' : 'נא לבחור תאריך תקין.');
+      alert(isEn() ? 'Please select a valid date.' : 'בחר תאריך תקין ללו״ז.');
       return;
     }
     if (window.BillingEngine && window.BillingEngine.canScheduleDate && !window.BillingEngine.canScheduleDate(dateVal, true)) {
       return;
     }
     if (typeof scheduleEditUnlocked !== 'undefined' && !scheduleEditUnlocked && getCurrentRoleKey() !== 'manager') {
-      if (typeof openSchedulePinModal === 'function') {
-        openSchedulePinModal();
-      }
+      if (typeof openSchedulePinModal === 'function') openSchedulePinModal();
       return;
     }
 
     if (typeof flushPreviousUndoIfPending === 'function') await flushPreviousUndoIfPending();
     const namesJoined = selectedGardens.map(getSiteTitle).join(', ');
-    const actionLbl = `🤖 ${getAssistantName()}: נוספו ללו״ז (${dateVal}): ${namesJoined}`;
+    const actionLbl = `🛠️ ${getAssistantName()}: שובצו ללו״ז (${dateVal}): ${namesJoined}`;
     const snap = typeof cloneStateSnapshot === 'function' ? cloneStateSnapshot(actionLbl) : null;
 
     selectedGardens.forEach((g, idx) => {
@@ -960,7 +1361,7 @@ window.BorisAssistant = (function () {
       const rawItem = {
         id: typeof makeId === 'function' ? makeId('us' + idx) : ('us-' + Date.now() + '-' + idx),
         date: dateVal,
-        region: g.region || (regionsList[0] || ''),
+        region: g.region || (typeof regionsList !== 'undefined' && regionsList[0] ? regionsList[0] : ''),
         gardenId: g.id,
         gardenName: getSiteTitle(g),
         town: g.town || '',
@@ -969,7 +1370,7 @@ window.BorisAssistant = (function () {
         ticketTitles: tTitles,
         autoCreatedTicketId: '',
         assignedTo: typeof getRegionalAssignee === 'function' ? getRegionalAssignee(g.region) : '',
-        timeSlot: '',
+        timeSlot: timeVal,
         notes: noteVal,
         done: false,
         created_at: new Date().toISOString()
@@ -986,7 +1387,7 @@ window.BorisAssistant = (function () {
     pushCommandHistory(currentDraft.raw);
     showExecutionSuccess(isEn()
       ? `Scheduled for ${dateVal}: ${namesJoined}`
-      : `שובצו בלו״ז לתאריך ${dateVal}: ${namesJoined}`, {
+      : `שיבצתי לך בלו״ז לתאריך ${dateVal}: ${namesJoined}`, {
       extraBtnLabel: isEn() ? '📅 Open Schedule' : '📅 פתח לו״ז קרוב',
       extraBtnAction: "BorisAssistant.closeModal(); if(typeof openUpcomingScheduleFromMenu==='function') openUpcomingScheduleFromMenu();"
     });
@@ -998,7 +1399,7 @@ window.BorisAssistant = (function () {
 
     const tid = currentDraft.selectedTicketId;
     if (!tid) {
-      alert(isEn() ? 'Please select which ticket to mark as completed.' : 'נא לבחור איזו קריאה לסמן כטופלה.');
+      alert(isEn() ? 'Please select which ticket to mark as completed.' : 'סמן איזו קריאה לסגור.');
       return;
     }
     const t = (typeof tickets !== 'undefined' ? tickets : []).find(x => String(x.id) === String(tid));
@@ -1027,36 +1428,107 @@ window.BorisAssistant = (function () {
         ...t,
         status: 'טופלה',
         notes: mergedNotes
-      }, `🤖 ${getAssistantName()}: סומנה כטופלה — ${t.title}`);
+      }, `🛠️ ${getAssistantName()}: סומנה כטופלה — ${t.title}`);
     }
 
     showExecutionSuccess(isEn()
-      ? `Marked as completed: "${t.title}"`
-      : `סומנה כטופלה: "${t.title}"`);
+      ? `Done & closed: "${t.title}"`
+      : `טופל ונסגר: "${t.title}"`);
+  }
+
+  async function executeAddShopping() {
+    if (!currentDraft || currentDraft.intent !== 'add_shopping') return;
+    if (getCurrentRoleKey() === 'teacher') return;
+    if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
+
+    const nameInp = document.getElementById('borisShopNameInp');
+    const qtyInp = document.getElementById('borisShopQtyInp');
+    const gSel = document.getElementById('borisShopGardenSel');
+    const catSel = document.getElementById('borisShopCatSel');
+
+    const name = (nameInp ? nameInp.value : currentDraft.itemName || '').trim();
+    if (!name) {
+      alert(isEn() ? 'Enter the item name.' : 'תרשום מה צריך לקנות.');
+      if (nameInp) nameInp.focus();
+      return;
+    }
+    const qty = Math.max(1, parseInt(qtyInp ? qtyInp.value : currentDraft.qty, 10) || 1);
+    const gId = (gSel ? gSel.value : currentDraft.gardenId) || '';
+    const g = gId ? getAllSitesPool().find(x => x.id === gId) : null;
+    const category = (catSel ? catSel.value : currentDraft.category) || 'כללי';
+
+    if (typeof flushPreviousUndoIfPending === 'function') await flushPreviousUndoIfPending();
+    const label = `🛠️ ${getAssistantName()}: נוסף לקניות — ${name}`;
+    const snap = typeof cloneStateSnapshot === 'function' ? cloneStateSnapshot(label) : null;
+
+    const newItem = (typeof normalizeShoppingItem === 'function')
+      ? normalizeShoppingItem({
+          id: typeof makeId === 'function' ? makeId('shp') : ('shp-' + Date.now()),
+          name,
+          qty,
+          category,
+          gardenId: g ? g.id : '',
+          gardenLabel: g ? getSiteTitle(g) : '',
+          town: g ? (g.town || '') : '',
+          region: g ? (g.region || '') : '',
+          status: 'to_buy',
+          created_at: new Date().toISOString()
+        })
+      : { id: 'shp-' + Date.now(), name, qty, category, status: 'to_buy' };
+
+    if (typeof shoppingItems !== 'undefined' && Array.isArray(shoppingItems)) {
+      shoppingItems.unshift(newItem);
+    }
+    if (typeof persistShoppingItemsState === 'function') {
+      await persistShoppingItemsState(snap, label);
+    }
+    pushCommandHistory(currentDraft.raw);
+    showExecutionSuccess(isEn()
+      ? `Added to shopping list: ${name}${qty > 1 ? ' (x' + qty + ')' : ''}`
+      : `רשמתי לך ברשימת קניות: ${name}${qty > 1 ? ' (×' + qty + ')' : ''}${g ? ' ← ' + getSiteTitle(g) : ''}`, {
+      extraBtnLabel: isEn() ? '🛒 Open Supplies' : '🛒 פתח רשימת קניות',
+      extraBtnAction: "BorisAssistant.closeModal(); if(typeof openShoppingModal==='function') openShoppingModal('list');"
+    });
+  }
+
+  function getDateScopeHumanLabel(dateScope) {
+    const en = isEn();
+    if (dateScope === 'today') return en ? 'Today' : 'היום';
+    if (dateScope === 'yesterday') return en ? 'Yesterday' : 'אתמול';
+    if (dateScope === 'week') return en ? 'Last 7 Days' : 'השבוע האחרון';
+    if (dateScope === 'month') return en ? 'Last 30 Days' : 'החודש האחרון';
+    return '';
   }
 
   function buildReportPreviewTextForDraft() {
     if (!currentDraft || currentDraft.intent !== 'site_report') return '';
-    const g = getAllSitesPool().find(x => x.id === currentDraft.gardenId);
-    if (!g) return '';
-    const list = getAllTicketsForSite(g, currentDraft.reportScope || 'active');
+    const list = getFilteredTicketsForReportDraft(currentDraft);
     if (!list.length) return '';
+
+    let baseMsg = '';
     if (typeof buildMultiTicketsWhatsAppMessage === 'function') {
-      return buildMultiTicketsWhatsAppMessage(list);
+      baseMsg = buildMultiTicketsWhatsAppMessage(list);
+    } else {
+      baseMsg = list.map((t, i) => `${i + 1}. ${t.title} (${t.status})`).join('\n');
     }
-    return list.map((t, i) => `${i + 1}. ${t.title} (${t.status})`).join('\n');
+
+    const dateLbl = getDateScopeHumanLabel(currentDraft.reportDateScope);
+    if (dateLbl && baseMsg) {
+      const lines = baseMsg.split('\n');
+      const scopeTag = currentDraft.reportScope === 'done'
+        ? (isEn() ? `Completed (${dateLbl})` : `שטופלו ${dateLbl}`)
+        : (isEn() ? `(${dateLbl})` : `(${dateLbl})`);
+      lines[0] = `${lines[0]} — ${scopeTag}`;
+      return lines.join('\n');
+    }
+    return baseMsg;
   }
 
   function executeReportAction(actionType) {
     if (!currentDraft || currentDraft.intent !== 'site_report') return;
-    const g = getAllSitesPool().find(x => x.id === currentDraft.gardenId);
-    if (!g) {
-      alert(isEn() ? 'Please select a site first.' : 'נא לבחור אתר להפקת הדוח.');
-      return;
-    }
-    const list = getAllTicketsForSite(g, currentDraft.reportScope || 'active');
+    const list = getFilteredTicketsForReportDraft(currentDraft);
     if (!list.length) {
-      alert(isEn() ? 'No tickets found for this filter.' : 'אין קריאות בסינון שנבחר עבור אתר זה.');
+      alert(isEn() ? 'No tickets match this filter.' : 'אין קריאות בסינון הזה.');
       return;
     }
 
@@ -1066,14 +1538,6 @@ window.BorisAssistant = (function () {
       closeModal();
       if (typeof openCompletionCardModalMultiple === 'function') {
         openCompletionCardModalMultiple(list, { primaryId: String(list[0].id), autoExpandPicker: false });
-      }
-      return;
-    }
-
-    if (actionType === 'modal') {
-      closeModal();
-      if (typeof openMultiWhatsAppReportModal === 'function') {
-        openMultiWhatsAppReportModal(list.map(t => t.id));
       }
       return;
     }
@@ -1095,22 +1559,17 @@ window.BorisAssistant = (function () {
       return;
     }
 
-    // Default: WhatsApp send
     if (typeof openWhatsAppUrlSafe === 'function') {
       openWhatsAppUrlSafe(msg);
     } else {
       window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
     }
     showExecutionSuccess(isEn()
-      ? `Report for ${getSiteTitle(g)} (${list.length} items) opened for sending!`
-      : `דוח מרוכז עבור ${getSiteTitle(g)} (${list.length} קריאות) הועלה לשליחה!`);
+      ? `Report (${list.length} items) is ready to send!`
+      : `הדוח המרוכז (${list.length} קריאות) עלה לוואטסאפ — רק תבחר למי לשלוח.`);
   }
 
   // ==================== VOICE RECOGNITION (WEB SPEECH API) ====================
-  function supportsSpeechRecognition() {
-    return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
-  }
-
   function stopVoiceListening() {
     if (recognition) {
       try { recognition.stop(); } catch (e) {}
@@ -1128,7 +1587,7 @@ window.BorisAssistant = (function () {
     if (!SpeechRec) {
       alert(isEn()
         ? 'Voice recognition is not supported in this browser. You can type or use your keyboard microphone.'
-        : 'זיהוי קולי מובנה אינו נתמך בדפדפן זה. ניתן להקליד או להשתמש במיקרופון של המקלדת בטלפון.');
+        : 'הדפדפן כאן לא תומך במיקרופון מובנה — תקליד או תלחץ על המיקרופון במקלדת של הטלפון.');
       return;
     }
 
@@ -1151,16 +1610,11 @@ window.BorisAssistant = (function () {
         let interim = '';
         for (let i = event.resultIndex; i < event.results.length; i++) {
           const tr = event.results[i][0].transcript;
-          if (event.results[i].isFinal) {
-            finalTranscript += tr + ' ';
-          } else {
-            interim += tr;
-          }
+          if (event.results[i].isFinal) finalTranscript += tr + ' ';
+          else interim += tr;
         }
         const combined = (finalTranscript + interim).trim();
-        if (inp && combined) {
-          inp.value = combined;
-        }
+        if (inp && combined) inp.value = combined;
       };
 
       recognition.onerror = (ev) => {
@@ -1168,8 +1622,8 @@ window.BorisAssistant = (function () {
         updateVoiceButtonUi();
         if (ev && ev.error === 'not-allowed') {
           alert(isEn()
-            ? 'Microphone permission was denied. Enable microphone access in browser settings.'
-            : 'הגישה למיקרופון נחסמה. אשר הרשאת מיקרופון בהגדרות הדפדפן.');
+            ? 'Microphone permission denied. Allow microphone access in browser settings.'
+            : 'המיקרופון חסום בדפדפן — תאשר הרשאת מיקרופון בהגדרות.');
         }
       };
 
@@ -1177,9 +1631,7 @@ window.BorisAssistant = (function () {
         isListening = false;
         updateVoiceButtonUi();
         const textNow = (inp ? inp.value : '').trim();
-        if (textNow) {
-          analyzeInputCommand(textNow);
-        }
+        if (textNow) analyzeInputCommand(textNow);
       };
 
       recognition.start();
@@ -1198,11 +1650,11 @@ window.BorisAssistant = (function () {
       btn.className = 'shrink-0 w-12 h-12 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white shadow-lg flex items-center justify-center text-xl animate-pulse transition';
       btn.title = en ? 'Stop listening' : 'עצור הקלטה';
       if (statusEl) {
-        statusEl.textContent = en ? '🔴 Listening... Speak your command now' : '🔴 מקשיב... דבר עכשיו אל ' + getAssistantName();
+        statusEl.textContent = en ? '🎙️ Listening... Tell me what you need' : `🎙️ שומע אותך, דבר אל ${getAssistantName()}...`;
         statusEl.classList.remove('hidden');
       }
     } else {
-      btn.className = 'shrink-0 w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-600 to-teal-600 hover:brightness-110 active:scale-95 text-white shadow-md flex items-center justify-center text-xl transition';
+      btn.className = 'shrink-0 w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-600 to-amber-700 hover:brightness-110 active:scale-95 text-white shadow-md flex items-center justify-center text-xl transition';
       btn.title = en ? 'Speak command' : 'דבר פקודה במיקרופון';
       if (statusEl) statusEl.classList.add('hidden');
     }
@@ -1213,15 +1665,13 @@ window.BorisAssistant = (function () {
     if (modalInjected) return;
     modalInjected = true;
 
-    // 1. Floating Action Button
     const fab = document.createElement('button');
     fab.id = 'borisFabBtn';
     fab.type = 'button';
     fab.setAttribute('onclick', 'BorisAssistant.openModal()');
-    fab.className = 'hidden fixed bottom-20 left-3.5 z-40 rounded-full px-3.5 py-2.5 shadow-xl border-2 flex items-center gap-2 active:scale-95 transition';
+    fab.className = 'hidden fixed bottom-20 left-3.5 z-40 rounded-full pl-3.5 pr-1.5 py-1.5 shadow-xl border-2 flex items-center gap-2 active:scale-95 transition';
     document.body.appendChild(fab);
 
-    // 2. Boris Command Modal
     const modal = document.createElement('div');
     modal.id = 'borisAssistantModal';
     modal.style.zIndex = '85';
@@ -1230,41 +1680,46 @@ window.BorisAssistant = (function () {
       if (e.target === modal) closeModal();
     });
     modal.innerHTML = `
-      <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-4 sm:p-5 shadow-2xl max-h-[92vh] flex flex-col space-y-3.5">
-        <!-- Header -->
-        <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 shrink-0">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-11 h-11 shrink-0 rounded-2xl bg-gradient-to-br from-indigo-600 via-teal-600 to-emerald-600 text-white flex items-center justify-center text-2xl shadow-md">🤖</div>
+      <div class="bg-stone-50 w-full max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden border border-stone-300">
+        <!-- Rugged Workshop Header -->
+        <div class="bg-gradient-to-l from-stone-900 via-stone-800 to-slate-900 text-white px-4 py-3.5 flex items-center justify-between gap-2 shrink-0 border-b-2 border-amber-500">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="relative shrink-0">
+              <div id="borisHeaderAvatar" class="w-[52px] h-[52px] rounded-2xl shadow-lg overflow-hidden">${getBorisAvatarSvg(52)}</div>
+              <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-stone-900"></span>
+            </div>
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <h3 id="borisModalNameTitle" class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">בוריס</h3>
+                <h3 id="borisModalNameTitle" class="text-base sm:text-lg font-extrabold text-white leading-tight">בוריס</h3>
                 <span id="borisRoleBadge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border">👔 מנהל אזור</span>
               </div>
-              <p id="borisModalSubtitle" class="text-[11px] font-semibold text-slate-500 truncate">העוזר המקומי שלך לפקודות מהירות בשטח</p>
+              <p id="borisModalSubtitle" class="text-[11px] font-semibold text-amber-200/90 truncate mt-0.5">איש שטח ותיק • תגיד מה צריך, אני סוגר לך פינה</p>
             </div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" onclick="BorisAssistant.promptRename()" title="שנה שם עוזר" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl transition">✏️ שנה שם</button>
-            <button type="button" onclick="BorisAssistant.closeModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold flex items-center justify-center">✕</button>
+            <button type="button" onclick="BorisAssistant.promptRename()" title="שנה שם" class="bg-white/10 hover:bg-white/20 border border-white/15 text-stone-100 text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl transition">✏️ שם</button>
+            <button type="button" onclick="BorisAssistant.closeModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold flex items-center justify-center">✕</button>
           </div>
         </div>
 
-        <!-- Input + Voice Row -->
-        <form id="borisCommandForm" onsubmit="BorisAssistant.submitForm(event)" class="space-y-2 shrink-0">
-          <div class="flex items-center gap-2">
-            <button type="button" id="borisMicBtn" onclick="BorisAssistant.toggleVoice()" class="shrink-0 w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-600 to-teal-600 hover:brightness-110 active:scale-95 text-white shadow-md flex items-center justify-center text-xl transition" title="דבר פקודה">🎤</button>
-            <input id="borisCommandInput" type="text" autocomplete="off" data-lpignore="true" placeholder="דבר או הקלד פקודה..." class="flex-1 min-w-0 bg-slate-50 border-2 border-slate-200 focus:border-teal-600 rounded-2xl px-3.5 py-3 text-xs sm:text-sm font-bold text-slate-900 outline-none" />
-            <button type="submit" id="borisRunBtn" class="shrink-0 bg-slate-900 hover:bg-slate-800 active:scale-95 text-white font-extrabold text-xs px-3.5 py-3 rounded-2xl shadow-sm transition">⚡ בצע</button>
-          </div>
-          <div id="borisVoiceStatus" class="hidden text-center text-xs font-extrabold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl py-1.5 px-3"></div>
-        </form>
+        <div class="p-4 sm:p-5 flex-1 flex flex-col space-y-3.5 min-h-0">
+          <!-- Input + Voice Row -->
+          <form id="borisCommandForm" onsubmit="BorisAssistant.submitForm(event)" class="space-y-2 shrink-0">
+            <div class="flex items-center gap-2">
+              <button type="button" id="borisMicBtn" onclick="BorisAssistant.toggleVoice()" class="shrink-0 w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-600 to-amber-700 hover:brightness-110 active:scale-95 text-white shadow-md flex items-center justify-center text-xl transition" title="דבר פקודה">🎤</button>
+              <input id="borisCommandInput" type="text" autocomplete="off" data-lpignore="true" placeholder="דבר או תקליד מה צריך לעשות..." class="flex-1 min-w-0 bg-white border-2 border-stone-300 focus:border-amber-600 rounded-2xl px-3.5 py-3 text-xs sm:text-sm font-bold text-slate-900 outline-none shadow-2xs" />
+              <button type="submit" id="borisRunBtn" class="shrink-0 bg-stone-900 hover:bg-stone-800 active:scale-95 text-amber-300 font-extrabold text-xs px-3.5 py-3 rounded-2xl shadow-sm transition">⚡ הרץ</button>
+            </div>
+            <div id="borisVoiceStatus" class="hidden text-center text-xs font-extrabold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl py-1.5 px-3"></div>
+          </form>
 
-        <!-- Scrollable Body: Preview Confirmation Card / Feedback / Quick Examples -->
-        <div id="borisBodyScroll" class="overflow-y-auto flex-1 space-y-3 pr-0.5">
-          <div id="borisFeedbackBox" class="hidden"></div>
-          <div id="borisPreviewArea"></div>
-          <div id="borisExamplesSection" class="space-y-2"></div>
-          <div id="borisHistorySection" class="hidden space-y-1.5"></div>
+          <!-- Scrollable Body -->
+          <div id="borisBodyScroll" class="overflow-y-auto flex-1 space-y-3 pr-0.5">
+            <div id="borisFeedbackBox" class="hidden"></div>
+            <div id="borisPreviewArea"></div>
+            <div id="borisExamplesSection" class="space-y-2"></div>
+            <div id="borisHistorySection" class="hidden space-y-1.5"></div>
+          </div>
         </div>
       </div>
     `;
@@ -1280,43 +1735,36 @@ window.BorisAssistant = (function () {
     const isAuth = Boolean(typeof isAuthenticatedSession !== 'undefined' && isAuthenticatedSession && shell && !shell.classList.contains('hidden'));
     const mapFull = Boolean(typeof isAdminMapFullscreen === 'function' && isAdminMapFullscreen());
 
-    // Update FAB
     const fab = document.getElementById('borisFabBtn');
     if (fab) {
-      fab.classList.toggle('hidden', !isAuth || mapFull);
-      if (en) {
-        fab.classList.remove('left-3.5');
-        fab.classList.add('right-3.5');
-      } else {
-        fab.classList.remove('right-3.5');
-        fab.classList.add('left-3.5');
-      }
+      const sideCls = en ? 'right-3.5' : 'left-3.5';
+      const padCls = en ? 'pr-3.5 pl-1.5' : 'pl-3.5 pr-1.5';
       if (premium) {
-        fab.className = `fixed bottom-20 ${en ? 'right-3.5' : 'left-3.5'} z-40 rounded-full px-3.5 py-2.5 shadow-xl border-2 border-white/80 bg-gradient-to-l from-indigo-700 via-teal-700 to-emerald-700 text-white flex items-center gap-2 active:scale-95 transition${(!isAuth || mapFull) ? ' hidden' : ''}`;
-        fab.innerHTML = `<span class="text-lg leading-none">🤖</span><span class="text-xs font-extrabold tracking-tight">${esc(name)}</span>`;
+        fab.className = `fixed bottom-20 ${sideCls} z-40 rounded-full ${padCls} py-1.5 shadow-xl border-2 border-amber-500 bg-gradient-to-l from-stone-900 via-stone-800 to-slate-900 text-white flex items-center gap-2 active:scale-95 transition${(!isAuth || mapFull) ? ' hidden' : ''}`;
+        fab.innerHTML = `<span class="relative">${getBorisAvatarSvg(34)}<span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-stone-900"></span></span><span class="text-xs font-extrabold tracking-tight text-amber-100">${esc(name)}</span>`;
       } else {
-        fab.className = `fixed bottom-20 ${en ? 'right-3.5' : 'left-3.5'} z-40 rounded-full px-3 py-2 shadow-lg border-2 border-amber-300 bg-slate-900/95 text-white flex items-center gap-1.5 active:scale-95 transition${(!isAuth || mapFull) ? ' hidden' : ''}`;
-        fab.innerHTML = `<span class="text-base leading-none">🤖</span><span class="text-xs font-extrabold">${esc(name)}</span><span class="bg-amber-400 text-slate-950 text-[9px] font-extrabold px-1.5 py-0.5 rounded-full">👑</span>`;
+        fab.className = `fixed bottom-20 ${sideCls} z-40 rounded-full ${padCls} py-1.5 shadow-lg border-2 border-amber-400/90 bg-stone-900/95 text-white flex items-center gap-1.5 active:scale-95 transition${(!isAuth || mapFull) ? ' hidden' : ''}`;
+        fab.innerHTML = `<span>${getBorisAvatarSvg(30)}</span><span class="text-xs font-extrabold text-stone-100">${esc(name)}</span><span class="bg-amber-400 text-slate-950 text-[9px] font-extrabold px-1.5 py-0.5 rounded-full">👑</span>`;
       }
     }
 
-    // Update Menu button if present in index.html
     const menuBtn = document.getElementById('menuBorisBtn');
+    const menuAv = document.getElementById('menuBorisAvatar');
     const menuLbl = document.getElementById('menuBorisLabel');
     const menuBadge = document.getElementById('menuBorisBadge');
-    if (menuLbl) menuLbl.textContent = en ? `${name} Assistant` : `העוזר ${name}`;
+    if (menuAv) menuAv.innerHTML = getBorisAvatarSvg(26);
+    if (menuLbl) menuLbl.textContent = en ? `${name} • Field Hand` : `${name} • העוזר בשטח`;
     if (menuBadge) {
       if (premium) {
-        menuBadge.textContent = en ? 'Active' : 'פעיל';
-        menuBadge.className = 'shrink-0 bg-indigo-700 text-white text-[9px] px-1.5 py-0.5 rounded-full';
+        menuBadge.textContent = en ? 'Ready' : 'פעיל';
+        menuBadge.className = 'shrink-0 bg-amber-500 text-stone-950 text-[9px] font-extrabold px-2 py-0.5 rounded-full';
       } else {
         menuBadge.textContent = en ? '👑 Premium' : '👑 פרימיום';
-        menuBadge.className = 'shrink-0 bg-amber-400 text-slate-950 text-[9px] px-1.5 py-0.5 rounded-full';
+        menuBadge.className = 'shrink-0 bg-amber-400 text-slate-950 text-[9px] font-extrabold px-2 py-0.5 rounded-full';
       }
     }
     if (menuBtn) menuBtn.classList.remove('hidden');
 
-    // Update Modal Header if open
     const modal = document.getElementById('borisAssistantModal');
     if (modal && !modal.classList.contains('hidden')) {
       syncModalHeaderUi();
@@ -1337,8 +1785,8 @@ window.BorisAssistant = (function () {
     if (titleEl) titleEl.textContent = name;
     if (subEl) {
       subEl.textContent = en
-        ? 'Instant local voice & text commands (works offline)'
-        : 'פקודות קול וטקסט מיידיות בתוך האפליקציה (עובד גם באופליין)';
+        ? 'Veteran field hand • Tell me what needs doing, I handle it'
+        : 'איש שטח ותיק • תגיד מה צריך, אני סוגר לך פינה';
     }
     if (roleEl) {
       roleEl.textContent = `${roleInfo.icon} ${roleInfo.label}`;
@@ -1346,17 +1794,16 @@ window.BorisAssistant = (function () {
     }
     if (inp) {
       inp.placeholder = en
-        ? `${name}, open ticket at... / add to route...`
-        : `${name}, תפתח קריאה ב... / תוסיף לסבב...`;
+        ? `${name}, summary of what I closed today / open ticket...`
+        : `${name}, דוח של מה שטיפלתי היום / פתח קריאה ב...`;
     }
-    if (runBtn) runBtn.textContent = en ? '⚡ Go' : '⚡ פענח';
+    if (runBtn) runBtn.textContent = en ? '⚡ Go' : '⚡ הרץ';
   }
 
   function openModal() {
     if (!canAccessBoris(true)) return;
     ensureDomInjected();
     currentDraft = null;
-    lastActionFeedback = '';
     syncModalHeaderUi();
     updateVoiceButtonUi();
 
@@ -1382,8 +1829,8 @@ window.BorisAssistant = (function () {
     const cur = getAssistantName();
     const next = prompt(
       en
-        ? 'Choose a custom name for your assistant (e.g. Boris, Max, Sam):'
-        : 'בחר שם חדש לעוזר שלך (לדוגמה: בוריס, משה, דני, סיבי):',
+        ? 'Choose a custom name for your field assistant (e.g. Boris, Mike, Sam):'
+        : 'בחר שם חדש לעוזר שלך (לדוגמה: בוריס, משה, דוד, סיבי):',
       cur
     );
     if (next === null) return;
@@ -1409,18 +1856,33 @@ window.BorisAssistant = (function () {
     analyzeInputCommand(text);
   }
 
-  function analyzeInputCommand(rawText, forcedIntent = '') {
-    lastActionFeedback = '';
-    document.getElementById('borisFeedbackBox')?.classList.add('hidden');
-    currentDraft = parseCommand(rawText, forcedIntent);
-
-    // If report requested and archive isn't loaded while scope includes closed tickets -> load silently
-    if (currentDraft.intent === 'site_report' && currentDraft.reportScope !== 'active' && typeof ensureArchiveLoaded === 'function' && typeof archiveLoaded !== 'undefined' && !archiveLoaded) {
+  function ensureArchiveForReportIfNeeded() {
+    if (!currentDraft || currentDraft.intent !== 'site_report') return;
+    const needsClosed = currentDraft.reportScope === 'done' || currentDraft.reportScope === 'all';
+    if (!needsClosed) return;
+    if (typeof ensureArchiveLoaded === 'function' && typeof archiveLoaded !== 'undefined' && !archiveLoaded && !archiveLoadingForBoris) {
+      archiveLoadingForBoris = true;
+      renderDraftCard();
       ensureArchiveLoaded(false).then(() => {
-        if (currentDraft && currentDraft.intent === 'site_report') renderDraftCard();
+        archiveLoadingForBoris = false;
+        if (currentDraft && currentDraft.intent === 'site_report') {
+          if (currentDraft.askedForMine && currentDraft.actorScope === 'all' && getCurrentUserActorName()) {
+            const mineHit = getFilteredTicketsForReportDraft({ ...currentDraft, actorScope: 'mine' });
+            if (mineHit.length > 0) currentDraft.actorScope = 'mine';
+          }
+          renderDraftCard();
+        }
+      }).catch(() => {
+        archiveLoadingForBoris = false;
+        renderDraftCard();
       });
     }
+  }
 
+  function analyzeInputCommand(rawText, forcedIntent = '') {
+    document.getElementById('borisFeedbackBox')?.classList.add('hidden');
+    currentDraft = parseCommand(rawText, forcedIntent);
+    ensureArchiveForReportIfNeeded();
     renderDraftCard();
   }
 
@@ -1433,7 +1895,7 @@ window.BorisAssistant = (function () {
 
     const fb = document.getElementById('borisFeedbackBox');
     if (fb) {
-      fb.className = 'bg-emerald-50 border-2 border-emerald-400 text-emerald-950 rounded-2xl p-3.5 space-y-2 shadow-xs';
+      fb.className = 'bg-emerald-50 border-2 border-emerald-500 text-emerald-950 rounded-2xl p-3.5 space-y-2 shadow-xs';
       fb.innerHTML = `
         <div class="flex items-start gap-2">
           <span class="text-lg leading-none">✅</span>
@@ -1441,7 +1903,7 @@ window.BorisAssistant = (function () {
         </div>
         ${opts.extraBtnLabel ? `
           <div class="flex gap-2 pt-1">
-            <button type="button" onclick="${opts.extraBtnAction}" class="bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold px-3 py-2 rounded-xl shadow-xs transition">${esc(opts.extraBtnLabel)}</button>
+            <button type="button" onclick="${opts.extraBtnAction}" class="bg-stone-900 hover:bg-stone-800 text-amber-300 text-xs font-extrabold px-3 py-2 rounded-xl shadow-xs transition">${esc(opts.extraBtnLabel)}</button>
           </div>
         ` : ''}
       `;
@@ -1462,6 +1924,37 @@ window.BorisAssistant = (function () {
     }).join('');
   }
 
+  function buildReportTargetOptionsHtml(selectedVal = '__ALL__') {
+    const en = isEn();
+    const pool = getAllSitesPool().slice().sort((a, b) => getSiteTitle(a).localeCompare(getSiteTitle(b), 'he'));
+    const regions = (typeof getAllRegions === 'function') ? getAllRegions() : [];
+    const towns = (typeof getTownsForRegion === 'function')
+      ? getTownsForRegion('ALL').filter(t => t && t !== 'כללי' && t !== 'ללא יישוב').sort((a, b) => a.localeCompare(b, 'he'))
+      : [];
+
+    let html = `<option value="__ALL__" ${selectedVal === '__ALL__' ? 'selected' : ''}>🌍 ${en ? 'All Sites' : 'כל האתרים והמבנים'}</option>`;
+
+    if (regions.length > 1) {
+      html += `<optgroup label="${en ? 'By Region' : 'לפי אזור'}">` +
+        regions.map(r => `<option value="region:${escA(r)}" ${selectedVal === ('region:' + r) ? 'selected' : ''}>🗺️ ${en ? r : 'אזור ' + r}</option>`).join('') +
+        `</optgroup>`;
+    }
+    if (towns.length > 1) {
+      html += `<optgroup label="${en ? 'By City' : 'לפי יישוב'}">` +
+        towns.map(t => `<option value="town:${escA(t)}" ${selectedVal === ('town:' + t) ? 'selected' : ''}>📍 ${esc(t)}</option>`).join('') +
+        `</optgroup>`;
+    }
+    if (pool.length) {
+      html += `<optgroup label="${en ? 'Specific Site' : 'אתר ספציפי'}">` +
+        pool.map(g => {
+          const lbl = typeof gardenNameWithAddressText === 'function' ? gardenNameWithAddressText(g) : getSiteTitle(g);
+          return `<option value="${escA(g.id)}" ${selectedVal === g.id ? 'selected' : ''}>🏢 ${esc(lbl)}</option>`;
+        }).join('') +
+        `</optgroup>`;
+    }
+    return html;
+  }
+
   function renderDraftCard() {
     const box = document.getElementById('borisPreviewArea');
     if (!box) return;
@@ -1473,13 +1966,12 @@ window.BorisAssistant = (function () {
     const en = isEn();
     const d = currentDraft;
 
-    // 0. Role Blocked Card
     if (d.blockedByRole) {
       box.innerHTML = `
-        <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 space-y-2.5">
+        <div class="bg-amber-50 border-2 border-amber-400 rounded-2xl p-4 space-y-2">
           <div class="flex items-center gap-2 text-amber-950 font-extrabold text-sm">
             <span>🔒</span>
-            <span>${en ? 'Action Restricted for Current Role' : 'פעולה לא זמינה לתפקיד הנוכחי'}</span>
+            <span>${en ? 'Not allowed for this role' : 'אין הרשאה לתפקיד הזה'}</span>
           </div>
           <p class="text-xs font-semibold text-amber-900 leading-relaxed">${esc(d.roleMessage)}</p>
         </div>
@@ -1487,20 +1979,20 @@ window.BorisAssistant = (function () {
       return;
     }
 
-    // 1. Unknown Intent -> Smart 1-Tap Action Picker (keeps what user said!)
     if (d.intent === 'unknown') {
       const role = getCurrentRoleKey();
       box.innerHTML = `
-        <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-3.5 space-y-2.5">
-          <div class="text-xs font-extrabold text-slate-800">
-            🤔 ${en ? 'Which action did you mean? Tap one to continue:' : 'לא הייתי בטוח איזו פעולה לבצע — בחר בלחיצה:'}
+        <div class="bg-white border-2 border-stone-300 rounded-2xl p-3.5 space-y-2.5 shadow-2xs">
+          <div class="text-xs font-extrabold text-stone-800">
+            🤨 ${en ? 'Not sure which action you meant — tap one:' : 'תעזור לי רגע — איזו פעולה התכוונת שאריץ?'}
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <button type="button" onclick="BorisAssistant.forceIntent('open_ticket')" class="bg-white hover:bg-teal-50 border border-teal-300 text-teal-950 text-xs font-extrabold py-2.5 px-2 rounded-xl transition">➕ ${en ? 'Open Ticket' : 'פתיחת קריאה'}</button>
-            <button type="button" onclick="BorisAssistant.forceIntent('site_report')" class="bg-white hover:bg-emerald-50 border border-emerald-300 text-emerald-950 text-xs font-extrabold py-2.5 px-2 rounded-xl transition">📊 ${en ? 'Site Report' : 'דוח ליקויים'}</button>
+            <button type="button" onclick="BorisAssistant.forceIntent('open_ticket')" class="bg-stone-50 hover:bg-amber-50 border border-stone-300 hover:border-amber-500 text-stone-900 text-xs font-extrabold py-2.5 px-2 rounded-xl transition">➕ ${en ? 'Open Ticket' : 'פתיחת קריאה'}</button>
+            <button type="button" onclick="BorisAssistant.forceIntent('site_report')" class="bg-stone-50 hover:bg-sky-50 border border-stone-300 hover:border-sky-500 text-stone-900 text-xs font-extrabold py-2.5 px-2 rounded-xl transition">📊 ${en ? 'Report / Summary' : 'דוח מרוכז'}</button>
             ${role !== 'teacher' ? `
-              <button type="button" onclick="BorisAssistant.forceIntent('add_to_route')" class="bg-white hover:bg-indigo-50 border border-indigo-300 text-indigo-950 text-xs font-extrabold py-2.5 px-2 rounded-xl transition">🚐 ${en ? 'Add to Route' : 'הוספה לסבב/לו״ז'}</button>
-              <button type="button" onclick="BorisAssistant.forceIntent('close_ticket')" class="bg-white hover:bg-amber-50 border border-amber-300 text-amber-950 text-xs font-extrabold py-2.5 px-2 rounded-xl transition">✅ ${en ? 'Mark Completed' : 'סימון כטופלה'}</button>
+              <button type="button" onclick="BorisAssistant.forceIntent('add_to_route')" class="bg-stone-50 hover:bg-teal-50 border border-stone-300 hover:border-teal-500 text-stone-900 text-xs font-extrabold py-2.5 px-2 rounded-xl transition">🚐 ${en ? 'Add to Route' : 'הוספה לסבב/לו״ז'}</button>
+              <button type="button" onclick="BorisAssistant.forceIntent('close_ticket')" class="bg-stone-50 hover:bg-emerald-50 border border-stone-300 hover:border-emerald-500 text-stone-900 text-xs font-extrabold py-2.5 px-2 rounded-xl transition">✅ ${en ? 'Mark Completed' : 'סימון כטופלה'}</button>
+              <button type="button" onclick="BorisAssistant.forceIntent('add_shopping')" class="col-span-2 bg-stone-50 hover:bg-purple-50 border border-stone-300 hover:border-purple-500 text-stone-900 text-xs font-extrabold py-2 px-2 rounded-xl transition">🛒 ${en ? 'Add to Supplies List' : 'הוספה לרשימת קניות'}</button>
             ` : ''}
           </div>
         </div>
@@ -1508,141 +2000,140 @@ window.BorisAssistant = (function () {
       return;
     }
 
-    // 2. Open Ticket Confirmation Card
     if (d.intent === 'open_ticket') {
       const cats = (window.TenantEngine && window.TenantEngine.getCategories) ? window.TenantEngine.getCategories() : ['כללי'];
       const g = getAllSitesPool().find(x => x.id === d.gardenId);
       const assignee = g && typeof getRegionalAssignee === 'function' ? getRegionalAssignee(g.region) : '';
 
       box.innerHTML = `
-        <div class="bg-teal-50/70 border-2 border-teal-500 rounded-2xl p-3.5 space-y-3 shadow-xs">
+        <div class="bg-white border-2 border-amber-500 rounded-2xl p-3.5 space-y-3 shadow-sm">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-extrabold text-teal-950">➕ ${en ? 'Ready to Open Work Order' : 'זיהיתי: פתיחת קריאה חדשה'}</span>
+            <span class="text-xs font-extrabold text-stone-900">🛠️ ${en ? 'Open New Work Order' : 'הבנתי: פתיחת קריאה חדשה'}</span>
             ${g ? `<span class="text-[10px] font-extrabold bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded-full">✓ ${en ? 'Site matched' : 'אתר זוהה'}</span>` : `<span class="text-[10px] font-extrabold bg-amber-200 text-amber-950 px-2 py-0.5 rounded-full">⚠️ ${en ? 'Select site' : 'בחר אתר'}</span>`}
           </div>
 
           <div class="space-y-2">
             <div>
               <label class="block text-[11px] font-bold text-slate-600 mb-1">📍 ${en ? 'Site:' : 'אתר / מבנה:'}</label>
-              <select id="borisOpenGardenSel" onchange="BorisAssistant.updateDraftField('gardenId', this.value)" class="w-full bg-white border ${g ? 'border-teal-300' : 'border-amber-400'} rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none">
+              <select id="borisOpenGardenSel" onchange="BorisAssistant.updateDraftField('gardenId', this.value)" class="w-full bg-stone-50 border ${g ? 'border-stone-300' : 'border-amber-500'} rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none">
                 ${buildSiteOptionsHtml(d.gardenId, true)}
               </select>
             </div>
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">📝 ${en ? 'Issue / Task:' : 'תיאור הקריאה:'}</label>
-              <input id="borisOpenTitleInp" type="text" value="${escA(d.title)}" oninput="BorisAssistant.updateDraftField('title', this.value, true)" placeholder="${en ? 'What needs to be done?' : 'מה התקלה או המשימה?'}" class="w-full bg-white border border-slate-300 focus:border-teal-600 rounded-xl px-3 py-2 text-xs sm:text-sm font-extrabold text-slate-900 outline-none" />
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">📝 ${en ? 'Issue / Task:' : 'מהות הקריאה:'}</label>
+              <input id="borisOpenTitleInp" type="text" value="${escA(d.title)}" oninput="BorisAssistant.updateDraftField('title', this.value, true)" placeholder="${en ? 'What needs fixing?' : 'מה התקלה או המשימה?'}" class="w-full bg-stone-50 border border-stone-300 focus:border-amber-600 rounded-xl px-3 py-2 text-xs sm:text-sm font-extrabold text-slate-900 outline-none" />
             </div>
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">🔧 ${en ? 'Category:' : 'קטגוריה:'}</label>
-                <select id="borisOpenCatSel" onchange="BorisAssistant.updateDraftField('category', this.value, true)" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none">
+                <select id="borisOpenCatSel" onchange="BorisAssistant.updateDraftField('category', this.value, true)" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none">
                   ${cats.map(c => `<option value="${escA(c)}" ${d.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
                 </select>
               </div>
               <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">⚡ ${en ? 'Priority:' : 'דחיפות:'}</label>
-                <select id="borisOpenPrioSel" onchange="BorisAssistant.updateDraftField('priority', this.value, true)" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none">
+                <select id="borisOpenPrioSel" onchange="BorisAssistant.updateDraftField('priority', this.value, true)" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none">
                   <option value="רגילה" ${d.priority === 'רגילה' ? 'selected' : ''}>🟢 ${en ? 'Normal' : 'רגילה'}</option>
                   <option value="גבוהה" ${d.priority === 'גבוהה' ? 'selected' : ''}>🟠 ${en ? 'High' : 'גבוהה'}</option>
                   <option value="דחופה" ${d.priority === 'דחופה' ? 'selected' : ''}>🔴 ${en ? 'Urgent' : 'דחופה'}</option>
                 </select>
               </div>
             </div>
-            ${assignee ? `<div class="text-[11px] font-bold text-teal-900">👷 ${en ? 'Auto-assigned to:' : 'ישויך אוטומטית ל:'} ${esc(assignee)}</div>` : ''}
+            ${assignee ? `<div class="text-[11px] font-bold text-stone-600">👷 ${en ? 'Auto-assigned to:' : 'ישויך אוטומטית ל:'} ${esc(assignee)}</div>` : ''}
           </div>
 
           <div class="flex gap-2 pt-1">
-            <button type="button" onclick="BorisAssistant.executeOpenTicket()" class="flex-1 bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm py-3 rounded-xl shadow transition">✅ ${en ? 'Confirm & Open Ticket' : 'אשר ופתח קריאה'}</button>
-            <button type="button" onclick="BorisAssistant.clearDraft()" class="px-3.5 py-3 rounded-xl bg-white border border-slate-300 text-slate-700 font-bold text-xs">${en ? 'Cancel' : 'ביטול'}</button>
+            <button type="button" onclick="BorisAssistant.executeOpenTicket()" class="flex-1 bg-stone-900 hover:bg-stone-800 active:scale-[0.99] text-amber-300 font-extrabold text-xs sm:text-sm py-3 rounded-xl shadow transition">✅ ${en ? 'Confirm & Open' : 'אשר ופתח קריאה'}</button>
+            <button type="button" onclick="BorisAssistant.clearDraft()" class="px-3.5 py-3 rounded-xl bg-stone-100 border border-stone-300 text-stone-700 font-bold text-xs">${en ? 'Cancel' : 'ביטול'}</button>
           </div>
         </div>
       `;
       return;
     }
 
-    // 3. Add to Route / Schedule Confirmation Card
     if (d.intent === 'add_to_route') {
       const pool = getAllSitesPool();
       const chosenGardens = (d.gardenIds || []).map(id => pool.find(g => g.id === id)).filter(Boolean);
       const isSched = d.targetMode === 'schedule';
 
       box.innerHTML = `
-        <div class="bg-indigo-50/75 border-2 border-indigo-500 rounded-2xl p-3.5 space-y-3 shadow-xs">
+        <div class="bg-white border-2 border-teal-600 rounded-2xl p-3.5 space-y-3 shadow-sm">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-extrabold text-indigo-950">🚐 ${en ? 'Add Sites to Route / Schedule' : 'זיהיתי: הוספה לסבב / לו״ז'}</span>
-            <span class="text-[10px] font-extrabold bg-indigo-700 text-white px-2 py-0.5 rounded-full">${chosenGardens.length} ${en ? 'sites' : 'אתרים'}</span>
+            <span class="text-xs font-extrabold text-stone-900">🚐 ${en ? 'Add to Route / Schedule' : 'הבנתי: הכנסה לסבב / לו״ז'}</span>
+            <span class="text-[10px] font-extrabold bg-stone-900 text-amber-300 px-2 py-0.5 rounded-full">${chosenGardens.length} ${en ? 'sites' : 'אתרים'}</span>
           </div>
 
-          <!-- Destination Mode Switcher -->
-          <div class="grid grid-cols-2 gap-1 bg-white p-1 rounded-xl border border-indigo-200 text-xs font-extrabold">
-            <button type="button" onclick="BorisAssistant.updateDraftField('targetMode', 'route')" class="py-1.5 rounded-lg transition ${!isSched ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'}">🚐 ${en ? "Today's Route" : 'הסבב של היום'}</button>
-            <button type="button" onclick="BorisAssistant.updateDraftField('targetMode', 'schedule')" class="py-1.5 rounded-lg transition ${isSched ? 'bg-indigo-700 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'}">📅 ${en ? 'Future Schedule' : 'לו״ז לתאריך'}</button>
+          <div class="grid grid-cols-2 gap-1 bg-stone-100 p-1 rounded-xl border border-stone-200 text-xs font-extrabold">
+            <button type="button" onclick="BorisAssistant.updateDraftField('targetMode', 'route')" class="py-1.5 rounded-lg transition ${!isSched ? 'bg-stone-900 text-amber-300 shadow-xs' : 'text-stone-600 hover:bg-white'}">🚐 ${en ? "Today's Route" : 'הסבב של היום'}</button>
+            <button type="button" onclick="BorisAssistant.updateDraftField('targetMode', 'schedule')" class="py-1.5 rounded-lg transition ${isSched ? 'bg-stone-900 text-amber-300 shadow-xs' : 'text-stone-600 hover:bg-white'}">📅 ${en ? 'Future Schedule' : 'לו״ז לתאריך'}</button>
           </div>
 
           ${isSched ? `
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div class="grid grid-cols-2 gap-2">
               <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">📆 ${en ? 'Date:' : 'תאריך:'}</label>
-                <input id="borisRouteDateInp" type="date" value="${escA(d.dateIso)}" onchange="BorisAssistant.updateDraftField('dateIso', this.value, true)" class="w-full bg-white border border-indigo-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none" />
+                <input id="borisRouteDateInp" type="date" value="${escA(d.dateIso)}" onchange="BorisAssistant.updateDraftField('dateIso', this.value, true)" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none" />
               </div>
               <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">⏰ ${en ? 'Time (optional):' : 'שעה / בוקר:'}</label>
+                <input id="borisRouteTimeInp" type="text" value="${escA(d.timeSlot || '')}" oninput="BorisAssistant.updateDraftField('timeSlot', this.value, true)" placeholder="${en ? '08:30 / Morning' : '08:30 / בוקר'}" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none" />
+              </div>
+              <div class="col-span-2">
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">📝 ${en ? 'Note (optional):' : 'הערה ללו״ז (אופציונלי):'}</label>
-                <input id="borisRouteNotesInp" type="text" value="${escA(d.scheduleNotes || '')}" oninput="BorisAssistant.updateDraftField('scheduleNotes', this.value, true)" placeholder="${en ? 'Optional note...' : 'למשל: טיפול תקופתי...'}" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none" />
+                <input id="borisRouteNotesInp" type="text" value="${escA(d.scheduleNotes || '')}" oninput="BorisAssistant.updateDraftField('scheduleNotes', this.value, true)" placeholder="${en ? 'Optional note...' : 'מה עושים שם...'}" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none" />
               </div>
             </div>
           ` : ''}
 
-          <!-- Selected Sites Chips -->
           <div class="space-y-1.5">
-            <div class="text-[11px] font-bold text-slate-600">📍 ${en ? 'Sites to add:' : 'אתרים להוספה:'}</div>
+            <div class="text-[11px] font-bold text-slate-600">📍 ${en ? 'Sites to add:' : 'תחנות להוספה:'}</div>
             ${chosenGardens.length ? `
               <div class="flex flex-wrap gap-1.5">
                 ${chosenGardens.map(g => `
-                  <span class="inline-flex items-center gap-1.5 bg-white border-2 border-indigo-300 text-slate-900 text-xs font-extrabold px-2.5 py-1.5 rounded-xl shadow-2xs">
+                  <span class="inline-flex items-center gap-1.5 bg-amber-50 border border-amber-400 text-stone-900 text-xs font-extrabold px-2.5 py-1.5 rounded-xl">
                     <span>🏢 ${esc(getSiteTitle(g))}</span>
-                    ${g.address ? `<span class="text-[10px] font-semibold text-slate-500">(${esc(g.address)})</span>` : ''}
+                    ${g.address ? `<span class="text-[10px] font-semibold text-stone-500">(${esc(g.address)})</span>` : ''}
                     <button type="button" onclick="BorisAssistant.removeRouteGarden('${escA(g.id)}')" class="text-rose-600 hover:text-rose-800 font-extrabold">✕</button>
                   </span>
                 `).join('')}
               </div>
             ` : `
               <div class="bg-amber-50 border border-amber-300 text-amber-900 rounded-xl px-3 py-2 text-xs font-bold">
-                ⚠️ ${en ? 'No site matched automatically — pick one below:' : 'לא זוהה אתר אוטומטית — בחר מהרשימה למטה:'}
+                ⚠️ ${en ? 'No site matched — pick from the list below:' : 'לא זיהיתי את שם האתר — תבחר מהרשימה למטה:'}
               </div>
             `}
             <div class="flex gap-1.5 pt-1">
-              <select id="borisRouteAddSel" class="flex-1 bg-white border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none">
+              <select id="borisRouteAddSel" class="flex-1 bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none">
                 ${buildSiteOptionsHtml('', true)}
               </select>
-              <button type="button" onclick="BorisAssistant.addRouteGardenFromSelect()" class="shrink-0 bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-extrabold px-3 py-2 rounded-xl transition">+ ${en ? 'Add' : 'הוסף'}</button>
+              <button type="button" onclick="BorisAssistant.addRouteGardenFromSelect()" class="shrink-0 bg-stone-800 hover:bg-stone-900 text-white text-xs font-extrabold px-3 py-2 rounded-xl transition">+ ${en ? 'Add' : 'הוסף'}</button>
             </div>
           </div>
 
           <div class="flex gap-2 pt-1">
-            <button type="button" onclick="BorisAssistant.executeAddToRoute()" class="flex-1 ${isSched ? 'bg-indigo-700 hover:bg-indigo-800' : 'bg-teal-700 hover:bg-teal-800'} active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm py-3 rounded-xl shadow transition">✅ ${isSched ? (en ? 'Confirm & Schedule' : 'אשר ושבץ בלו״ז') : (en ? 'Confirm & Add to Route' : 'אשר והוסף לסבב')}</button>
-            <button type="button" onclick="BorisAssistant.clearDraft()" class="px-3.5 py-3 rounded-xl bg-white border border-slate-300 text-slate-700 font-bold text-xs">${en ? 'Cancel' : 'ביטול'}</button>
+            <button type="button" onclick="BorisAssistant.executeAddToRoute()" class="flex-1 bg-stone-900 hover:bg-stone-800 active:scale-[0.99] text-amber-300 font-extrabold text-xs sm:text-sm py-3 rounded-xl shadow transition">✅ ${isSched ? (en ? 'Confirm & Schedule' : 'אשר ושבץ בלו״ז') : (en ? 'Confirm & Add to Route' : 'אשר והוסף לסבב')}</button>
+            <button type="button" onclick="BorisAssistant.clearDraft()" class="px-3.5 py-3 rounded-xl bg-stone-100 border border-stone-300 text-stone-700 font-bold text-xs">${en ? 'Cancel' : 'ביטול'}</button>
           </div>
         </div>
       `;
       return;
     }
 
-    // 4. Close Ticket Confirmation Card
     if (d.intent === 'close_ticket') {
       const g = getAllSitesPool().find(x => x.id === d.gardenId) || null;
       const openList = getActiveTicketsForSite(g);
       const ranked = rankMatchingOpenTickets(openList, d.hint || '');
 
       box.innerHTML = `
-        <div class="bg-emerald-50/75 border-2 border-emerald-500 rounded-2xl p-3.5 space-y-3 shadow-xs">
+        <div class="bg-white border-2 border-emerald-600 rounded-2xl p-3.5 space-y-3 shadow-sm">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-extrabold text-emerald-950">✅ ${en ? 'Mark Work Order Completed' : 'זיהיתי: סימון קריאה כטופלה'}</span>
+            <span class="text-xs font-extrabold text-stone-900">✅ ${en ? 'Mark Work Order Completed' : 'הבנתי: סימון קריאה כטופלה'}</span>
             <span class="text-[10px] font-extrabold bg-emerald-700 text-white px-2 py-0.5 rounded-full">${openList.length} ${en ? 'open' : 'פתוחות'}</span>
           </div>
 
           <div>
             <label class="block text-[11px] font-bold text-slate-600 mb-1">📍 ${en ? 'Filter by Site:' : 'סינון לפי אתר:'}</label>
-            <select onchange="BorisAssistant.changeCloseSite(this.value)" class="w-full bg-white border border-emerald-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none">
+            <select onchange="BorisAssistant.changeCloseSite(this.value)" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none">
               <option value="">${en ? 'All Sites (Open Tickets)' : 'כל האתרים (קריאות פתוחות)'}</option>
               ${buildSiteOptionsHtml(d.gardenId, false)}
             </select>
@@ -1653,17 +2144,17 @@ window.BorisAssistant = (function () {
               const isSel = String(d.selectedTicketId) === String(t.id);
               const ctx = typeof resolveTicketContext === 'function' ? resolveTicketContext(t) : {};
               return `
-                <button type="button" onclick="BorisAssistant.selectCloseTicket('${escA(t.id)}')" class="w-full text-right p-2.5 rounded-xl border-2 transition flex items-start justify-between gap-2 ${isSel ? 'bg-white border-emerald-600 shadow-xs' : 'bg-white/75 border-slate-200 hover:border-emerald-300'}">
+                <button type="button" onclick="BorisAssistant.selectCloseTicket('${escA(t.id)}')" class="w-full text-right p-2.5 rounded-xl border-2 transition flex items-start justify-between gap-2 ${isSel ? 'bg-emerald-50 border-emerald-600 shadow-xs' : 'bg-stone-50 border-stone-200 hover:border-emerald-400'}">
                   <div class="min-w-0">
                     <div class="text-xs font-extrabold text-slate-900">${esc(t.title)}</div>
                     <div class="text-[10px] font-bold text-slate-500 mt-0.5">${esc(t.id)} • 🏢 ${esc(ctx.displayName || t.kindergarten || '')} • ${esc(t.status)}</div>
                   </div>
-                  <span class="shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center text-[11px] font-extrabold ${isSel ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 bg-white'}">${isSel ? '✓' : ''}</span>
+                  <span class="shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center text-[11px] font-extrabold ${isSel ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-stone-300 bg-white'}">${isSel ? '✓' : ''}</span>
                 </button>
               `;
             }).join('') : `
-              <div class="bg-white border border-slate-200 rounded-xl p-3 text-center text-xs font-bold text-slate-500">
-                ${en ? 'No open tickets found for this site.' : 'אין כרגע קריאות פתוחות באתר זה.'}
+              <div class="bg-stone-50 border border-stone-200 rounded-xl p-3 text-center text-xs font-bold text-slate-500">
+                ${en ? 'No open tickets found for this site.' : 'נקי — אין כרגע קריאות פתוחות באתר הזה.'}
               </div>
             `}
           </div>
@@ -1671,63 +2162,133 @@ window.BorisAssistant = (function () {
           ${d.selectedTicketId ? `
             <div>
               <label class="block text-[11px] font-bold text-slate-600 mb-1">📝 ${en ? 'Quick completion note (optional):' : 'הערת ביצוע קצרה (אופציונלי):'}</label>
-              <input id="borisCloseNoteInp" type="text" value="${escA(d.closeNotes || '')}" oninput="BorisAssistant.updateDraftField('closeNotes', this.value, true)" placeholder="${en ? 'What was fixed...' : 'למשל: הוחלף ברז ונבדקה תקינות...'}" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
+              <input id="borisCloseNoteInp" type="text" value="${escA(d.closeNotes || '')}" oninput="BorisAssistant.updateDraftField('closeNotes', this.value, true)" placeholder="${en ? 'What was fixed...' : 'מה עשית שם בקצרה...'}" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
             </div>
           ` : ''}
 
           <div class="flex flex-col sm:flex-row gap-2 pt-1">
-            <button type="button" onclick="BorisAssistant.executeCloseTicket(false)" ${!d.selectedTicketId ? 'disabled' : ''} class="flex-1 ${d.selectedTicketId ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow' : 'bg-slate-200 text-slate-500 cursor-not-allowed'} font-extrabold text-xs sm:text-sm py-3 rounded-xl transition">✅ ${en ? 'Close Now' : 'סמן כטופלה מיד'}</button>
-            <button type="button" onclick="BorisAssistant.executeCloseTicket(true)" ${!d.selectedTicketId ? 'disabled' : ''} class="${d.selectedTicketId ? 'bg-teal-700 hover:bg-teal-800 text-white' : 'bg-slate-200 text-slate-500 cursor-not-allowed'} font-extrabold text-xs py-3 px-3 rounded-xl transition">📷 ${en ? '+ Photo / Parts' : '+ תמונה / חלקים'}</button>
+            <button type="button" onclick="BorisAssistant.executeCloseTicket(false)" ${!d.selectedTicketId ? 'disabled' : ''} class="flex-1 ${d.selectedTicketId ? 'bg-emerald-700 hover:bg-emerald-800 text-white shadow' : 'bg-stone-200 text-stone-500 cursor-not-allowed'} font-extrabold text-xs sm:text-sm py-3 rounded-xl transition">✅ ${en ? 'Close Now' : 'סמן כטופלה מיד'}</button>
+            <button type="button" onclick="BorisAssistant.executeCloseTicket(true)" ${!d.selectedTicketId ? 'disabled' : ''} class="${d.selectedTicketId ? 'bg-stone-900 hover:bg-stone-800 text-amber-300' : 'bg-stone-200 text-stone-500 cursor-not-allowed'} font-extrabold text-xs py-3 px-3 rounded-xl transition">📷 ${en ? '+ Photo / Parts' : '+ תמונה / חלקים'}</button>
           </div>
         </div>
       `;
       return;
     }
 
-    // 5. Site Report Confirmation Card
+    if (d.intent === 'add_shopping') {
+      const cats = (window.TenantEngine && window.TenantEngine.getCategories) ? window.TenantEngine.getCategories() : ['כללי'];
+      box.innerHTML = `
+        <div class="bg-white border-2 border-purple-600 rounded-2xl p-3.5 space-y-3 shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-stone-900">🛒 ${en ? 'Add to Shopping / Supplies List' : 'הבנתי: הוספה לרשימת קניות'}</span>
+          </div>
+          <div class="grid grid-cols-[1fr_76px] gap-2">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">${en ? 'Item:' : 'פריט / חלק:'}</label>
+              <input id="borisShopNameInp" type="text" value="${escA(d.itemName || '')}" oninput="BorisAssistant.updateDraftField('itemName', this.value, true)" placeholder="${en ? 'Part or material...' : 'לדוגמה: ברז ניל / צילינדר'}" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-3 py-2 text-xs font-extrabold text-slate-900 outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">${en ? 'Qty:' : 'כמות:'}</label>
+              <input id="borisShopQtyInp" type="number" min="1" max="999" value="${d.qty || 1}" oninput="BorisAssistant.updateDraftField('qty', this.value, true)" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2 py-2 text-xs font-extrabold text-center text-slate-900 outline-none" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">📍 ${en ? 'For Site (optional):' : 'עבור אתר (אופציונלי):'}</label>
+              <select id="borisShopGardenSel" onchange="BorisAssistant.updateDraftField('gardenId', this.value, true)" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none">
+                <option value="">${en ? 'General Stock / Truck' : 'כללי / לרכב'}</option>
+                ${buildSiteOptionsHtml(d.gardenId, false)}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">🔧 ${en ? 'Category:' : 'קטגוריה:'}</label>
+              <select id="borisShopCatSel" onchange="BorisAssistant.updateDraftField('category', this.value, true)" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none">
+                ${cats.map(c => `<option value="${escA(c)}" ${d.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button type="button" onclick="BorisAssistant.executeAddShopping()" class="flex-1 bg-purple-700 hover:bg-purple-800 text-white font-extrabold text-xs sm:text-sm py-3 rounded-xl shadow transition">✅ ${en ? 'Add to List' : 'הוסף לרשימת קניות'}</button>
+            <button type="button" onclick="BorisAssistant.clearDraft()" class="px-3.5 py-3 rounded-xl bg-stone-100 border border-stone-300 text-stone-700 font-bold text-xs">${en ? 'Cancel' : 'ביטול'}</button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
     if (d.intent === 'site_report') {
-      const g = getAllSitesPool().find(x => x.id === d.gardenId) || null;
       const scope = d.reportScope || 'active';
-      const matchingList = g ? getAllTicketsForSite(g, scope) : [];
+      const dateScope = d.reportDateScope || 'all';
+      const actorScope = d.actorScope || 'all';
+      const actorName = getCurrentUserActorName();
+      const matchingList = getFilteredTicketsForReportDraft(d);
       const previewText = matchingList.length ? buildReportPreviewTextForDraft() : '';
 
       box.innerHTML = `
-        <div class="bg-sky-50/80 border-2 border-sky-500 rounded-2xl p-3.5 space-y-3 shadow-xs">
+        <div class="bg-white border-2 border-amber-500 rounded-2xl p-3.5 space-y-3 shadow-sm">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-extrabold text-sky-950">📊 ${en ? 'Consolidated Site Report' : 'זיהיתי: דוח ליקויים מרוכז לשליחה'}</span>
-            <span class="text-[10px] font-extrabold bg-sky-700 text-white px-2 py-0.5 rounded-full">${matchingList.length} ${en ? 'items' : 'קריאות'}</span>
+            <span class="text-xs font-extrabold text-stone-900">📊 ${en ? 'Consolidated Report Ready' : 'הכנתי לך דוח מרוכז לשליחה'}</span>
+            <span class="text-[10px] font-extrabold bg-stone-900 text-amber-300 px-2.5 py-0.5 rounded-full">${matchingList.length} ${en ? 'items' : 'קריאות'}</span>
           </div>
+
+          ${archiveLoadingForBoris ? `
+            <div class="bg-amber-50 border border-amber-300 text-amber-950 rounded-xl px-3 py-2 text-[11px] font-extrabold text-center">
+              ⏳ ${en ? 'Loading completed archive from cloud...' : 'טוען קריאות שטופלו מהארכיון...'}
+            </div>
+          ` : ''}
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">📍 ${en ? 'Site:' : 'אתר / מבנה:'}</label>
-              <select onchange="BorisAssistant.updateDraftField('gardenId', this.value)" class="w-full bg-white border ${g ? 'border-sky-300' : 'border-amber-400'} rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none">
-                ${buildSiteOptionsHtml(d.gardenId, true)}
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">📍 ${en ? 'Scope (Site / Region / All):' : 'היקף (אתר / אזור / הכל):'}</label>
+              <select onchange="BorisAssistant.updateDraftField('targetVal', this.value)" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none">
+                ${buildReportTargetOptionsHtml(d.targetVal || '__ALL__')}
               </select>
             </div>
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">🔍 ${en ? 'Include:' : 'אילו קריאות לכלול:'}</label>
-              <select onchange="BorisAssistant.updateDraftField('reportScope', this.value)" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none">
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">🔍 ${en ? 'Status:' : 'סטטוס קריאות:'}</label>
+              <select onchange="BorisAssistant.updateReportScope(this.value)" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none">
                 <option value="active" ${scope === 'active' ? 'selected' : ''}>🔥 ${en ? 'Active Defects Only' : 'ליקויים פעילים בלבד'}</option>
-                <option value="all" ${scope === 'all' ? 'selected' : ''}>📋 ${en ? 'All (Active + Closed)' : 'הכל (פעילים + סגורים)'}</option>
                 <option value="done" ${scope === 'done' ? 'selected' : ''}>✅ ${en ? 'Completed Only' : 'שטופלו בלבד'}</option>
+                <option value="urgent" ${scope === 'urgent' ? 'selected' : ''}>🔴 ${en ? 'Urgent Only' : 'דחופות בלבד'}</option>
+                <option value="waiting" ${scope === 'waiting' ? 'selected' : ''}>📦 ${en ? 'Waiting on Parts' : 'ממתינות לחלק'}</option>
+                <option value="all" ${scope === 'all' ? 'selected' : ''}>📋 ${en ? 'All (Active + Closed)' : 'הכל (פעילות + סגורות)'}</option>
               </select>
             </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">📅 ${en ? 'Time Range:' : 'טווח זמן:'}</label>
+              <select onchange="BorisAssistant.updateDraftField('reportDateScope', this.value)" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none">
+                <option value="all" ${dateScope === 'all' ? 'selected' : ''}>♾️ ${en ? 'All Dates' : 'כל התאריכים'}</option>
+                <option value="today" ${dateScope === 'today' ? 'selected' : ''}>📌 ${en ? 'Today Only' : 'היום בלבד'}</option>
+                <option value="yesterday" ${dateScope === 'yesterday' ? 'selected' : ''}>⏪ ${en ? 'Yesterday' : 'אתמול'}</option>
+                <option value="week" ${dateScope === 'week' ? 'selected' : ''}>🗓️ ${en ? 'Last 7 Days' : 'השבוע האחרון (7 ימים)'}</option>
+                <option value="month" ${dateScope === 'month' ? 'selected' : ''}>📆 ${en ? 'Last 30 Days' : 'החודש האחרון'}</option>
+              </select>
+            </div>
+            ${actorName ? `
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">👷 ${en ? 'Who:' : 'מי טיפל:'}</label>
+                <select onchange="BorisAssistant.updateDraftField('actorScope', this.value)" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none">
+                  <option value="all" ${actorScope === 'all' ? 'selected' : ''}>👥 ${en ? 'Entire Team' : 'כל הצוות'}</option>
+                  <option value="mine" ${actorScope === 'mine' ? 'selected' : ''}>👤 ${en ? 'Only Mine' : 'רק שלי'} (${esc(actorName)})</option>
+                </select>
+              </div>
+            ` : ''}
           </div>
 
           ${matchingList.length ? `
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">📝 ${en ? 'Ready to send (editable):' : 'תצוגה מקדימה לשליחה (ניתן לערוך):'}</label>
-              <textarea id="borisReportPreviewTa" rows="5" class="w-full bg-white border border-sky-200 rounded-xl p-2.5 text-xs font-medium text-slate-800 leading-relaxed outline-none">${esc(previewText)}</textarea>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">📝 ${en ? 'Ready to send (editable):' : 'תצוגה מקדימה לשליחה (אפשר לערוך):'}</label>
+              <textarea id="borisReportPreviewTa" rows="5" class="w-full bg-stone-50 border border-stone-300 rounded-xl p-2.5 text-xs font-medium text-slate-800 leading-relaxed outline-none">${esc(previewText)}</textarea>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
               <button type="button" onclick="BorisAssistant.executeReportAction('whatsapp')" class="col-span-2 sm:col-span-1 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs py-2.5 px-3 rounded-xl shadow transition">💬 ${en ? 'Send WhatsApp' : 'שלח בוואטסאפ'}</button>
-              <button type="button" onclick="BorisAssistant.executeReportAction('card')" class="bg-teal-700 hover:bg-teal-800 text-white font-extrabold text-xs py-2.5 px-3 rounded-xl shadow transition">🖼️ ${en ? 'Branded Card' : 'כרטיס ממותג'}</button>
-              <button type="button" id="borisReportCopyBtn" onclick="BorisAssistant.executeReportAction('copy')" class="bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-xs py-2.5 px-3 rounded-xl transition">📋 ${en ? 'Copy' : 'העתק'}</button>
+              <button type="button" onclick="BorisAssistant.executeReportAction('card')" class="bg-stone-900 hover:bg-stone-800 text-amber-300 font-extrabold text-xs py-2.5 px-3 rounded-xl shadow transition">🖼️ ${en ? 'Branded Card' : 'כרטיס ממותג'}</button>
+              <button type="button" id="borisReportCopyBtn" onclick="BorisAssistant.executeReportAction('copy')" class="bg-stone-200 hover:bg-stone-300 text-stone-900 font-extrabold text-xs py-2.5 px-3 rounded-xl transition">📋 ${en ? 'Copy' : 'העתק'}</button>
             </div>
           ` : `
-            <div class="bg-white border border-slate-200 rounded-xl p-3 text-center text-xs font-bold text-slate-500">
-              ${g ? (en ? 'No matching tickets for this site in the selected filter.' : 'אין קריאות בסינון זה עבור האתר שנבחר (נסה לשנות ל״הכל״).') : (en ? 'Select a site above to generate the report.' : 'בחר אתר למעלה להפקת הדוח המרוכז.')}
+            <div class="bg-stone-50 border border-stone-200 rounded-xl p-3 text-center space-y-1.5">
+              <div class="text-xs font-extrabold text-stone-700">${en ? 'No tickets found for this filter.' : 'לא מצאתי קריאות בסינון הזה.'}</div>
+              ${dateScope !== 'all' ? `<button type="button" onclick="BorisAssistant.updateDraftField('reportDateScope', 'all')" class="text-[11px] font-extrabold text-amber-700 hover:underline">${en ? 'Try showing all dates' : 'הצג מכל התאריכים'}</button>` : ''}
             </div>
           `}
         </div>
@@ -1758,36 +2319,36 @@ window.BorisAssistant = (function () {
       ];
     } else if (role === 'tech') {
       samples = en ? [
+        `${name}, prepare a summary of all tickets I completed today`,
         `${name}, mark the ticket at ${s1} as completed`,
         `${name}, add ${s1} to my route`,
-        `${name}, open a ticket at ${s1} leaf blowing in yard`,
-        `${name}, prepare a defect report for ${s1}`
+        `${name}, open a ticket at ${s1} leaf blowing in yard`
       ] : [
+        `${name}, תכין לי בבקשה דוח מרוכז של כל הקריאות שטיפלתי בהם היום`,
         `${name}, סמן שהקריאה ב${s1} טופלה`,
         `${name}, תוסיף לסבב שלי את ${s1}`,
-        `${name}, תפתח לי קריאה ב${s1} לעשות מפוח בחצר`,
-        `${name}, תכין לי דוח מרוכז של הליקויים ב${s1} ותעלה לשליחה`
+        `${name}, תפתח לי קריאה ב${s1} לעשות מפוח בחצר`
       ];
     } else {
       samples = en ? [
+        `${name}, prepare a summary of all tickets I completed today`,
         `${name}, open a ticket at ${s1} leaf blowing in yard`,
         `${name}, add ${s1} and ${s2} to my route`,
-        `${name}, prepare a defect report for ${s1} to send`,
         `${name}, mark the ticket at ${s1} as completed`
       ] : [
+        `${name}, תכין לי בבקשה דוח מרוכז של כל הקריאות שטיפלתי בהם היום`,
         `${name}, תפתח לי קריאה ב${s1} לעשות מפוח בחצר`,
         `${name}, תוסיף לסבב שלי את ${s1} ו${s2}`,
-        `${name}, תכין לי דוח מרוכז של הליקויים ב${s1} ותעלה לי לשליחה`,
         `${name}, סמן שהקריאה ב${s1} טופלה`
       ];
     }
 
     if (exBox) {
       exBox.innerHTML = `
-        <div class="text-[11px] font-extrabold text-slate-500">💡 ${en ? 'Try tapping a quick example:' : 'דוגמאות לפקודות (לחץ לניסיון מהיר):'}</div>
+        <div class="text-[11px] font-extrabold text-stone-500">💡 ${en ? 'Quick examples (tap to run):' : 'דוגמאות לפקודות (לחץ לניסיון מהיר):'}</div>
         <div class="flex flex-col gap-1.5">
           ${samples.map(cmd => `
-            <button type="button" onclick="BorisAssistant.runSampleCommand('${escA(cmd)}')" class="w-full ${en ? 'text-left' : 'text-right'} bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-300 text-slate-800 text-xs font-bold px-3 py-2 rounded-xl transition truncate">
+            <button type="button" onclick="BorisAssistant.runSampleCommand('${escA(cmd)}')" class="w-full ${en ? 'text-left' : 'text-right'} bg-white hover:bg-amber-50 border border-stone-200 hover:border-amber-400 text-stone-800 text-xs font-bold px-3 py-2 rounded-xl transition truncate">
               💬 "${esc(cmd)}"
             </button>
           `).join('')}
@@ -1800,10 +2361,10 @@ window.BorisAssistant = (function () {
       if (hist.length > 0) {
         histBox.classList.remove('hidden');
         histBox.innerHTML = `
-          <div class="text-[11px] font-extrabold text-slate-400">🕒 ${en ? 'Recent commands:' : 'פקודות אחרונות:'}</div>
+          <div class="text-[11px] font-extrabold text-stone-400">🕒 ${en ? 'Recent commands:' : 'פקודות אחרונות:'}</div>
           <div class="flex flex-wrap gap-1.5">
             ${hist.map(cmd => `
-              <button type="button" onclick="BorisAssistant.runSampleCommand('${escA(cmd)}')" class="bg-white hover:bg-indigo-50 border border-slate-200 text-slate-700 text-[11px] font-bold px-2.5 py-1 rounded-lg max-w-full truncate transition">
+              <button type="button" onclick="BorisAssistant.runSampleCommand('${escA(cmd)}')" class="bg-white hover:bg-amber-50 border border-stone-200 text-stone-700 text-[11px] font-bold px-2.5 py-1 rounded-lg max-w-full truncate transition">
                 ↺ ${esc(cmd)}
               </button>
             `).join('')}
@@ -1820,6 +2381,13 @@ window.BorisAssistant = (function () {
     if (!currentDraft) return;
     currentDraft[field] = value;
     if (!skipRerender) renderDraftCard();
+  }
+
+  function updateReportScope(newScope) {
+    if (!currentDraft) return;
+    currentDraft.reportScope = newScope;
+    ensureArchiveForReportIfNeeded();
+    renderDraftCard();
   }
 
   function forceIntent(intentKey) {
@@ -1845,9 +2413,7 @@ window.BorisAssistant = (function () {
     const id = sel ? sel.value : '';
     if (!id) return;
     if (!Array.isArray(currentDraft.gardenIds)) currentDraft.gardenIds = [];
-    if (!currentDraft.gardenIds.includes(id)) {
-      currentDraft.gardenIds.push(id);
-    }
+    if (!currentDraft.gardenIds.includes(id)) currentDraft.gardenIds.push(id);
     renderDraftCard();
   }
 
@@ -1893,6 +2459,7 @@ window.BorisAssistant = (function () {
     promptRename,
     getAssistantName,
     saveAssistantName,
+    getBorisAvatarSvg,
     toggleVoice: toggleVoiceListening,
     submitForm,
     runSampleCommand,
@@ -1900,6 +2467,7 @@ window.BorisAssistant = (function () {
     forceIntent,
     clearDraft,
     updateDraftField,
+    updateReportScope,
     removeRouteGarden,
     addRouteGardenFromSelect,
     changeCloseSite,
@@ -1907,6 +2475,7 @@ window.BorisAssistant = (function () {
     executeOpenTicket,
     executeAddToRoute,
     executeCloseTicket,
+    executeAddShopping,
     executeReportAction
   };
 })();
