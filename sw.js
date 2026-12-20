@@ -1,5 +1,5 @@
 // MultiOrder Service Worker v1.4 (Network-First + Offline Shell for PWA & Google Play TWA)
-const CACHE_NAME = 'multiorder-shell-v15';
+const CACHE_NAME = 'multiorder-shell-v16';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -17,7 +17,8 @@ const SHELL_ASSETS = [
   './tenant-engine.js',
   './billing-engine.js',
   './app-core.js',
-  './app-features.js'
+  './app-features.js',
+  './boris.js'
 ];
 
 self.addEventListener('install', (event) => {

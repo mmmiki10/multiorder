@@ -41,7 +41,8 @@ window.BillingEngine = (function () {
         report_scanner: false,
         national_map: false,
         csv_export: false,
-        multi_department: false
+        multi_department: false,
+        boris_assistant: false
       }
     },
     starter: {
@@ -74,7 +75,8 @@ window.BillingEngine = (function () {
         report_scanner: false,
         national_map: false,
         csv_export: false,
-        multi_department: false
+        multi_department: false,
+        boris_assistant: false
       }
     },
     business: {
@@ -107,7 +109,8 @@ window.BillingEngine = (function () {
         report_scanner: true,
         national_map: true,
         csv_export: true,
-        multi_department: false
+        multi_department: false,
+        boris_assistant: false
       }
     },
     enterprise: {
@@ -140,7 +143,8 @@ window.BillingEngine = (function () {
         report_scanner: true,
         national_map: true,
         csv_export: true,
-        multi_department: false
+        multi_department: false,
+        boris_assistant: true
       }
     }
   };
@@ -155,7 +159,8 @@ window.BillingEngine = (function () {
     report_scanner: { he: 'סורק דוחות בטיחות וקליטת רשימות', en: 'Inspection Report Scanner & Batch Import', minPlan: 'business' },
     national_map: { he: 'מפת שליטה אזורית וניווט', en: 'Interactive Regional Command Map', minPlan: 'business' },
     csv_export: { he: 'ייצוא דוחות לאקסל (CSV)', en: 'Excel / CSV Reports Export', minPlan: 'business' },
-    multi_department: { he: 'פתיחת מספר חברות / מחלקות', en: 'Multiple Branches', minPlan: 'enterprise' }
+    multi_department: { he: 'פתיחת מספר חברות / מחלקות', en: 'Multiple Branches', minPlan: 'enterprise' },
+    boris_assistant: { he: 'העוזר האישי בוריס (פקודות קוליות וטקסט)', en: 'Boris Smart Assistant (Voice & Text Commands)', minPlan: 'enterprise' }
   };
 
   let sbClient = null;
@@ -235,10 +240,6 @@ window.BillingEngine = (function () {
 
   function isGuestActive() {
     return Boolean(window.TenantEngine && window.TenantEngine.isGuestMode && window.TenantEngine.isGuestMode());
-  }
-
-  function isTeamInviteActive() {
-    return Boolean(window.TenantEngine && window.TenantEngine.isTeamInviteMode && window.TenantEngine.isTeamInviteMode());
   }
 
   function escHtml(str) {
@@ -811,46 +812,28 @@ window.BillingEngine = (function () {
   }
 
   function showAccountAuthGate(initialView = 'welcome') {
-    let pendingJoin = '';
-    try { pendingJoin = (sessionStorage.getItem('mo_pending_join_code_v1') || '').trim(); } catch (e) {}
-    if (!pendingJoin) {
-      try {
-        const params = new URLSearchParams(window.location.search);
-        pendingJoin = (params.get('join') || '').trim();
-      } catch (e) {}
-    }
-
-    // Direct team join from invite link — bypass account sign-in/registration completely
-    if (pendingJoin && window.TenantEngine && typeof window.TenantEngine.joinOrgByInviteCode === 'function') {
-      try { sessionStorage.removeItem('mo_pending_join_code_v1'); } catch (e) {}
-      window.TenantEngine.joinOrgByInviteCode(sbClient, pendingJoin, { asTeamMember: true })
-        .then(() => {
-          try {
-            const cleanUrl = window.location.origin + window.location.pathname;
-            window.history.replaceState({}, document.title, cleanUrl);
-          } catch (e) {}
-          window.location.reload();
-        })
-        .catch(() => {
-          if (window.TenantEngine && typeof window.TenantEngine.openQuickJoinModal === 'function') {
-            window.TenantEngine.openQuickJoinModal(pendingJoin);
-          }
-        });
-      return;
-    }
-
     ['orgSetupScreen', 'loginGateScreen', 'lockedAppShell', 'bottomQuickBar', 'mainRoleNav', 'syncBadge', 'headerRefreshBtn', 'headerMenuBtn'].forEach((id) => {
       document.getElementById(id)?.classList.add('hidden');
     });
     const gate = document.getElementById('accountAuthGateScreen');
     if (gate) gate.classList.remove('hidden');
 
+    let pendingJoin = '';
+    try { pendingJoin = sessionStorage.getItem('mo_pending_join_code_v1') || ''; } catch (e) {}
+
     const joinNotice = document.getElementById('gateAuthJoinNotice');
     if (joinNotice) {
-      joinNotice.classList.add('hidden');
+      if (pendingJoin) {
+        joinNotice.textContent = isEn()
+          ? `🤝 Sign in or create an account to join team code: ${pendingJoin}`
+          : `🤝 התחבר או הירשם כדי להצטרף לצוות עם קוד ההזמנה: ${pendingJoin}`;
+        joinNotice.classList.remove('hidden');
+      } else {
+        joinNotice.classList.add('hidden');
+      }
     }
 
-    if (initialView === 'signin' || initialView === 'signup') {
+    if (pendingJoin || initialView === 'signin' || initialView === 'signup') {
       showGateLoginPanel(initialView === 'signup' ? 'signup' : 'signin');
     } else {
       showGateWelcomePanel();
@@ -1966,12 +1949,14 @@ window.BillingEngine = (function () {
             '♾️ ללא הגבלת אתרים, מבנים, טכנאים ואזורים',
             '📅 תכנון לו״ז ללא הגבלת ימים קדימה',
             '🗺️ מפת שליטה ארצית מלאה ומנהלי אזורים',
+            '🤖 העוזר האישי בוריס (פקודות קול וטקסט בשטח — שם מותאם אישית)',
             '⚡ כל כלי הפרו, גיבויים ומיתוג מלא ללא תקרה'
           ],
           bullets_en: [
             '♾️ Unlimited Sites, Buildings, Techs & Regions',
             '📅 Unlimited schedule horizon (plan weeks & months ahead)',
             '🗺️ Full Multi-Region Command Map & Area Managers',
+            '🤖 Boris Smart Assistant (Voice & text field commands — custom name)',
             '⚡ All Pro Tools, Backups & Custom Branding with zero caps'
           ]
         }
@@ -2088,6 +2073,7 @@ window.BillingEngine = (function () {
     // Always keep legacy multi-department section hidden (removed per single-company model)
     document.getElementById('billingEnterpriseDeptsSection')?.classList.add('hidden');
     applyPlayStoreComplianceUi();
+    if (window.BorisAssistant && window.BorisAssistant.refreshUi) window.BorisAssistant.refreshUi();
   }
 
   function applyPlayStoreComplianceUi() {
@@ -2219,18 +2205,13 @@ window.BillingEngine = (function () {
 
   function renderOwnerAccountBadges() {
     const en = isEn();
-    const teamInvite = isTeamInviteActive();
     const menuAccLbl = document.getElementById('menuOwnerAccountLabel');
     const menuAccBadge = document.getElementById('menuOwnerAccountBadge');
     if (menuAccLbl && menuAccBadge) {
-      if (currentAuthUser && !teamInvite) {
+      if (currentAuthUser) {
         menuAccLbl.textContent = currentAuthUser.email || (en ? 'Cloud Account' : 'חשבון ענן');
         menuAccBadge.textContent = en ? 'Synced ✓' : 'מסונכרן ✓';
         menuAccBadge.className = 'shrink-0 bg-emerald-600 text-white text-[10px] px-2 py-0.5 rounded-full';
-      } else if (teamInvite) {
-        menuAccLbl.textContent = en ? 'Team Member (Synced)' : 'חבר צוות (מחובר לענן)';
-        menuAccBadge.textContent = en ? 'Team ✓' : 'צוות ✓';
-        menuAccBadge.className = 'shrink-0 bg-teal-700 text-white text-[10px] px-2 py-0.5 rounded-full';
       } else {
         menuAccLbl.textContent = isGuestActive()
           ? (en ? 'Sign In to Existing Account' : 'התחבר לחשבון קיים / שדרג לענן')
@@ -2240,13 +2221,11 @@ window.BillingEngine = (function () {
       }
     }
 
-    const emailText = (!teamInvite && currentAuthUser && currentAuthUser.email) ? currentAuthUser.email : '';
+    const emailText = (currentAuthUser && currentAuthUser.email) ? currentAuthUser.email : '';
     const setupEmailEl = document.getElementById('setupSignedInEmail');
     if (setupEmailEl) setupEmailEl.textContent = emailText;
     const gateEmailEl = document.getElementById('gateSignedInEmail');
     if (gateEmailEl) gateEmailEl.textContent = emailText;
-    const gateEmailBar = document.getElementById('gateSignedInEmailBar');
-    if (gateEmailBar) gateEmailBar.classList.toggle('hidden', !emailText);
 
     const menuPlanBadge = document.getElementById('menuBillingPlanBadge');
     if (menuPlanBadge) {
@@ -2564,9 +2543,8 @@ window.BillingEngine = (function () {
         : (en ? 'Every list edit saves an automatic rollback point on this device (up to 20 versions). Upgrade for cloud sync & backup.' : 'כל שינוי ברשימת האתרים שומר אוטומטית נקודת חזרה לאחור במכשיר (עד 20 גרסאות). לגיבוי ענן אוטומטי נדרש מנוי.');
     }
 
-    // 13. Guest Free Mode & Team Invite Menu Polish
+    // 13. Guest Free Mode Menu Polish (clear Sign-In / Cloud Backup CTA, hide PINs)
     const guest = isGuestActive();
-    const teamInvite = isTeamInviteActive();
     document.getElementById('menuChangePinBtn')?.classList.toggle('hidden', guest);
     const lockBtn = document.getElementById('menuLockBtn');
     const signOutBtn = document.getElementById('menuSignOutBtn');
@@ -2589,13 +2567,8 @@ window.BillingEngine = (function () {
         lockBtn.setAttribute('onclick', 'closeAppMenuModal(); lockEditMode();');
       }
       if (signOutBtn) {
-        if (teamInvite && !currentAuthUser) {
-          signOutBtn.textContent = en ? '🏠 Welcome Screen' : '🏠 מסך פתיחה';
-          signOutBtn.setAttribute('onclick', 'closeAppMenuModal(); TenantEngine.leaveGuestToWelcome();');
-        } else {
-          signOutBtn.textContent = en ? '🚪 Sign Out Account' : '🚪 התנתק מהחשבון';
-          signOutBtn.setAttribute('onclick', 'closeAppMenuModal(); BillingEngine.signOutOwnerAccount(false);');
-        }
+        signOutBtn.textContent = en ? '🚪 Sign Out Account' : '🚪 התנתק מהחשבון';
+        signOutBtn.setAttribute('onclick', 'closeAppMenuModal(); BillingEngine.signOutOwnerAccount(false);');
       }
     }
   }
@@ -2605,9 +2578,7 @@ window.BillingEngine = (function () {
     renderOwnerAccountBadges();
     applyPlanUiAdaptation();
     applyPlayStoreComplianceUi();
-    if (window.TenantEngine && typeof window.TenantEngine.updateGateEmailVisibility === 'function') {
-      window.TenantEngine.updateGateEmailVisibility();
-    }
+    if (window.BorisAssistant && window.BorisAssistant.refreshUi) window.BorisAssistant.refreshUi();
   }
 
   async function checkPostCheckoutReturn() {
@@ -2715,7 +2686,6 @@ window.BillingEngine = (function () {
     startGuestFreeMode,
     migrateGuestWorkspaceToCloud,
     isGuestActive,
-    isTeamInviteActive,
     switchGateAuthTab,
     submitGateAuthForm,
     signInWithGoogle,
