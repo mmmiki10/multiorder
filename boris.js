@@ -1,9 +1,12 @@
-// MultiOrder AI Command Assistant ("Boris" - Grumpy Exhausted Veteran Field Hand) v4.0
+// MultiOrder AI Command Assistant ("Boris" - Grumpy Exhausted Veteran Field Hand) v4.1
 // Hybrid Cloud AI Brain (Supabase Edge Function -> Gemini + Neural/ElevenLabs Human Voice) + Full Offline Local Fallback
 window.BorisAssistant = (function () {
   const NAME_STORAGE_KEY = 'mo_boris_name_v1';
   const HISTORY_STORAGE_KEY = 'mo_boris_history_v1';
   const VOICE_STORAGE_KEY = 'mo_boris_voice_v1';
+  const CLOUD_VOICE_OK_KEY = 'mo_boris_cloud_voice_ok_v1';
+  const AUDIO_IDB_NAME = 'mo_boris_audio_cache_v1';
+  const AUDIO_IDB_STORE = 'clips';
   const MAX_HISTORY = 6;
 
   let recognition = null;
@@ -33,7 +36,12 @@ window.BorisAssistant = (function () {
   let lastBorisAudioCacheKey = '';
   let cloudAudioCache = new Map(); // Cache base64 human TTS clips by text for instant replays
   let cloudConversationLog = [];   // Last 6 turns for natural follow-up questions
-  let cloudBrainState = 'auto';    // 'auto' | 'online_voice' | 'online_ai' | 'local'
+  let cloudBrainState = (function () {
+    try {
+      return localStorage.getItem('mo_boris_cloud_voice_ok_v1') === '1' ? 'online_voice' : 'auto';
+    } catch (e) { return 'auto'; }
+  })(); // 'auto' | 'online_voice' | 'online_ai' | 'local'
+  let borisAudioDbPromise = null;
   let cloudLastProvider = '';
   let cloudRequestSeq = 0;
   let cloudUnavailableUntilTs = 0;
@@ -764,9 +772,9 @@ window.BorisAssistant = (function () {
       }
 
       // Local Question-vs-Command Gate: site-specific factual questions ("יש נזילה פתוחה בגן תות?", "מה פתוח בגן אגס?", "המפוח בגן תות כבר טופל?", "מי מטפל בגן תות?")
-      const hasCommandImperative = /^(?:תפתח|פתח|תוסיף|הוסף|תרשום|רשום|תכניס|הכנס|תשים|שים|תסגור|סגור|תסמן|סמן|תשבץ|שבץ|תתזמן|תזמן|תזמין|תקנה|open|add|create|close|mark|schedule|buy)/.test(low);
+      const hasCommandImperative = /^(?:תפתח|פתח|תוסיף|הוסף|תרשום|רשום|תכניס|הכנס|תשים|שים|תסגור|סגור|תסמן|סמן|תשבץ|שבץ|תתזמן|תזמן|תזמין|תקנה|open|add|create|close|mark|schedule|buy)(?:\s|$)/.test(low);
       const isExplicitQuestion = String(rawOriginal || '').includes('?') ||
-        /^(?:האם|מה|כמה|מי|איפה|מתי|האם יש|יש|כבר|עדיין|נשאר|נשארו|תבדוק|בדוק|is there|are there|what is|whats|did|has|who|where|how many)/.test(low) ||
+        /^(?:האם|מה|כמה|מי|איפה|מתי|האם יש|יש|כבר|עדיין|נשאר|נשארו|תבדוק|בדוק|is there|are there|what is|whats|did|has|who|where|how many)(?:\s|$)/.test(low) ||
         /(?:כבר טופל|כבר טופלה|כבר נסגר|כבר נסגרה|עדיין פתוח|עדיין פתוחה|פתוחה ב|פתוח ב|מטפל ב|אחראי על|already fixed|still open)/.test(low);
 
       if (!hasCommandImperative && isExplicitQuestion) {
@@ -2433,48 +2441,147 @@ window.BorisAssistant = (function () {
     }
   }
 
-  async function requestCloudTtsOnly(text) {
+  function markCloudVoiceConfirmed(providerName) {
+    cloudBrainState = 'online_voice';
+    cloudLastProvider = providerName || 'cloud';
+    try { localStorage.setItem(CLOUD_VOICE_OK_KEY, '1'); } catch (e) {}
+    updateCloudModeBadgeUi();
+  }
+
+  function openBorisAudioDb() {
+    if (borisAudioDbPromise) return borisAudioDbPromise;
+    if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+    borisAudioDbPromise = new Promise((resolve) => {
+      try {
+        const req = indexedDB.open(AUDIO_IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          try {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(AUDIO_IDB_STORE)) {
+              db.createObjectStore(AUDIO_IDB_STORE, { keyPath: 'key' });
+            }
+          } catch (e) {}
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch (e) {
+        resolve(null);
+      }
+    });
+    return borisAudioDbPromise;
+  }
+
+  async function getCachedClipPersistent(cacheKey) {
+    if (cloudAudioCache.has(cacheKey)) return cloudAudioCache.get(cacheKey);
+    try {
+      const db = await openBorisAudioDb();
+      if (!db) return null;
+      return await new Promise((resolve) => {
+        try {
+          const tx = db.transaction(AUDIO_IDB_STORE, 'readonly');
+          const store = tx.objectStore(AUDIO_IDB_STORE);
+          const req = store.get(cacheKey);
+          req.onsuccess = () => {
+            const rec = req.result;
+            if (rec && rec.audioBase64) {
+              const entry = {
+                audioBase64: rec.audioBase64,
+                audioMime: rec.audioMime || 'audio/wav',
+                voiceProvider: rec.voiceProvider || 'cloud'
+              };
+              cloudAudioCache.set(cacheKey, entry);
+              resolve(entry);
+            } else {
+              resolve(null);
+            }
+          };
+          req.onerror = () => resolve(null);
+        } catch (e) { resolve(null); }
+      });
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveClipPersistent(cacheKey, entry) {
+    if (!cacheKey || !entry || !entry.audioBase64) return;
+    if (cloudAudioCache.size > 40) {
+      const firstKey = cloudAudioCache.keys().next().value;
+      cloudAudioCache.delete(firstKey);
+    }
+    cloudAudioCache.set(cacheKey, entry);
+    openBorisAudioDb().then((db) => {
+      if (!db) return;
+      try {
+        const tx = db.transaction(AUDIO_IDB_STORE, 'readwrite');
+        const store = tx.objectStore(AUDIO_IDB_STORE);
+        store.put({
+          key: cacheKey,
+          audioBase64: entry.audioBase64,
+          audioMime: entry.audioMime || 'audio/wav',
+          voiceProvider: entry.voiceProvider || 'cloud',
+          ts: Date.now()
+        });
+      } catch (e) {}
+    }).catch(() => {});
+  }
+
+  async function requestCloudTtsOnly(text, allowRetry = true) {
     if (!text || !isVoiceEnabled() || isListening) return null;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
     if (cloudBrainState === 'local' && Date.now() < cloudUnavailableUntilTs) return null;
     const endpoint = getBorisCloudEndpoint();
     if (!endpoint) return null;
 
     const cacheKey = `${isEn() ? 'en' : 'he'}|${cleanTextForTts(text)}`;
-    if (cloudAudioCache.has(cacheKey)) {
-      return cloudAudioCache.get(cacheKey);
+    const cached = await getCachedClipPersistent(cacheKey);
+    if (cached) {
+      markCloudVoiceConfirmed(cached.voiceProvider);
+      return cached;
     }
 
-    try {
-      const headers = await buildCloudRequestHeaders();
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 7500);
-      const resp = await fetch(endpoint, {
-        method: 'POST',
-        headers,
-        signal: ctrl.signal,
-        body: JSON.stringify({
-          mode: 'tts_only',
-          text,
-          lang: isEn() ? 'en' : 'he',
-          fatigue: borisFatigue
-        })
-      });
-      clearTimeout(timer);
-      if (!resp.ok) return null;
-      const data = await resp.json();
-      if (data && data.ok && data.audioBase64) {
-        const entry = { audioBase64: data.audioBase64, audioMime: data.audioMime || 'audio/mpeg', voiceProvider: data.voiceProvider || 'cloud' };
-        if (cloudAudioCache.size > 30) {
-          const firstKey = cloudAudioCache.keys().next().value;
-          cloudAudioCache.delete(firstKey);
+    const attempts = allowRetry ? 2 : 1;
+    for (let i = 0; i < attempts; i++) {
+      try {
+        const headers = await buildCloudRequestHeaders();
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 15500);
+        const resp = await fetch(endpoint, {
+          method: 'POST',
+          headers,
+          signal: ctrl.signal,
+          body: JSON.stringify({
+            mode: 'tts_only',
+            text,
+            lang: isEn() ? 'en' : 'he',
+            fatigue: borisFatigue
+          })
+        });
+        clearTimeout(timer);
+        if (resp.status === 404) {
+          cloudBrainState = 'local';
+          cloudUnavailableUntilTs = Date.now() + 180000;
+          updateCloudModeBadgeUi();
+          return null;
         }
-        cloudAudioCache.set(cacheKey, entry);
-        cloudBrainState = 'online_voice';
-        cloudLastProvider = entry.voiceProvider;
-        updateCloudModeBadgeUi();
-        return entry;
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data && data.ok && data.audioBase64) {
+            const entry = {
+              audioBase64: data.audioBase64,
+              audioMime: data.audioMime || 'audio/wav',
+              voiceProvider: data.voiceProvider || 'cloud'
+            };
+            saveClipPersistent(cacheKey, entry);
+            markCloudVoiceConfirmed(entry.voiceProvider);
+            return entry;
+          }
+        }
+      } catch (e) {}
+      if (i === 0 && attempts > 1) {
+        await new Promise((r) => setTimeout(r, 650));
       }
-    } catch (e) {}
+    }
     return null;
   }
 
@@ -2547,7 +2654,7 @@ window.BorisAssistant = (function () {
     try {
       const headers = await buildCloudRequestHeaders();
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 11000);
+      const timer = setTimeout(() => ctrl.abort(), 22000);
       const resp = await fetch(endpoint, {
         method: 'POST',
         headers,
@@ -2577,9 +2684,12 @@ window.BorisAssistant = (function () {
       const data = await resp.json();
       if (!data || !data.ok) return null;
 
-      cloudBrainState = data.audioBase64 ? 'online_voice' : 'online_ai';
-      cloudLastProvider = data.voiceProvider || '';
-      updateCloudModeBadgeUi();
+      if (data.audioBase64) {
+        markCloudVoiceConfirmed(data.voiceProvider || 'cloud');
+      } else if (cloudBrainState !== 'online_voice') {
+        cloudBrainState = 'online_ai';
+        updateCloudModeBadgeUi();
+      }
       return data;
     } catch (e) {
       return null;
@@ -3072,28 +3182,28 @@ window.BorisAssistant = (function () {
     const cacheKey = `${isEn() ? 'en' : 'he'}|${spoken}`;
     lastBorisAudioCacheKey = cacheKey;
 
-    // Cache incoming cloud human voice clip for instant replay
+    // Cache incoming cloud human voice clip persistently (memory + IndexedDB) for instant 0ms replays
     if (opts.audioBase64) {
-      if (cloudAudioCache.size > 30) {
-        const firstKey = cloudAudioCache.keys().next().value;
-        cloudAudioCache.delete(firstKey);
-      }
-      cloudAudioCache.set(cacheKey, {
+      saveClipPersistent(cacheKey, {
         audioBase64: opts.audioBase64,
-        audioMime: opts.audioMime || 'audio/mpeg',
+        audioMime: opts.audioMime || 'audio/wav',
         voiceProvider: opts.voiceProvider || 'cloud'
       });
+      markCloudVoiceConfirmed(opts.voiceProvider || 'cloud');
     }
 
-    const cachedClip = cloudAudioCache.get(cacheKey) || null;
+    const memClip = cloudAudioCache.get(cacheKey) || null;
+    const isOnlineNow = (typeof navigator === 'undefined' || navigator.onLine !== false);
+    const hasCloudEndpoint = Boolean(getBorisCloudEndpoint());
+    const preferCloudVoice = !opts.localOnly && hasCloudEndpoint && isOnlineNow && !(cloudBrainState === 'local' && Date.now() < cloudUnavailableUntilTs);
     const hasBrowserTts = typeof window !== 'undefined' && 'speechSynthesis' in window;
-    const canSpeakAloud = isVoiceEnabled() && !isListening && !opts.silent && (Boolean(cachedClip) || cloudBrainState === 'online_voice' || hasBrowserTts);
+    const canSpeakAloud = isVoiceEnabled() && !isListening && !opts.silent && (Boolean(memClip) || preferCloudVoice || hasBrowserTts);
 
     if (!canSpeakAloud && !hasBrowserTts && isVoiceEnabled() && !opts.silent) {
       lastTtsDiagnostic = isEn()
         ? 'This browser does not support voice synthesis.'
         : 'הדפדפן הזה לא תומך בהקראה קולית.';
-    } else if (cachedClip) {
+    } else if (memClip || preferCloudVoice) {
       lastTtsDiagnostic = '';
     }
 
@@ -3104,33 +3214,54 @@ window.BorisAssistant = (function () {
     if (borisSpeakTimer) { clearTimeout(borisSpeakTimer); borisSpeakTimer = null; }
     if (borisSpeakSafetyTimer) { clearTimeout(borisSpeakSafetyTimer); borisSpeakSafetyTimer = null; }
 
-    // Path A: Play Human Cloud Audio (ElevenLabs / Azure Neural / Gemini Expressive TTS)
-    if (cachedClip && cachedClip.audioBase64) {
-      playCloudAudioBase64(cachedClip.audioBase64, cachedClip.audioMime).then(ok => {
-        if (!ok && hasBrowserTts && isVoiceEnabled() && !isListening) {
-          dispatchTtsUtterance(spoken, breath, false);
+    // Path A: Instant playback from memory cache (0ms, exact human voice)
+    if (memClip && memClip.audioBase64) {
+      playCloudAudioBase64(memClip.audioBase64, memClip.audioMime).then(ok => {
+        if (!ok && lastBorisAudioCacheKey === cacheKey) {
+          setBorisSpeakingUi(false);
         }
       });
       return;
     }
 
-    // Path B: If Cloud Human Voice is active on this workspace, fetch human TTS for confirmations/coffee/greetings too
-    if (cloudBrainState === 'online_voice' && !opts.localOnly) {
-      requestCloudTtsOnly(spoken).then(clip => {
-        if (clip && clip.audioBase64 && lastBorisAudioCacheKey === cacheKey) {
+    // Path B: Cloud Human Voice First (checks IndexedDB persistent cache -> fetches cloud TTS with retry)
+    // Never randomly falls back to robotic built-in TTS while online and cloud voice is active!
+    if (preferCloudVoice) {
+      setBorisSpeakingUi(true);
+      requestCloudTtsOnly(spoken, true).then(clip => {
+        if (lastBorisAudioCacheKey !== cacheKey || isListening || !isVoiceEnabled()) {
+          if (lastBorisAudioCacheKey === cacheKey) setBorisSpeakingUi(false);
+          return;
+        }
+        if (clip && clip.audioBase64) {
+          lastTtsDiagnostic = '';
           playCloudAudioBase64(clip.audioBase64, clip.audioMime).then(ok => {
-            if (!ok && hasBrowserTts && isVoiceEnabled() && !isListening) {
-              dispatchTtsUtterance(spoken, breath, false);
+            if (!ok && lastBorisAudioCacheKey === cacheKey) {
+              setBorisSpeakingUi(false);
             }
           });
-        } else if (hasBrowserTts && isVoiceEnabled() && !isListening && lastBorisAudioCacheKey === cacheKey) {
-          dispatchTtsUtterance(spoken, breath, false);
+          return;
         }
+        // Only fall back to built-in browser TTS if Edge Function is truly missing (404 -> local) or offline
+        if (cloudBrainState === 'local' || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+          if (hasBrowserTts) {
+            dispatchTtsUtterance(spoken, breath, false);
+          } else {
+            setBorisSpeakingUi(false);
+          }
+          return;
+        }
+        // Cloud voice is active but hit a brief rate-limit/timeout — stay silent cleanly instead of jarring robotic voice
+        setBorisSpeakingUi(false);
+        lastTtsDiagnostic = isEn()
+          ? 'Cloud voice is briefly busy (rate limit). Tap 🔊 to play.'
+          : 'עומס רגעי בקול החדש — לחץ על 🔊 בבועה להשמעה.';
+        updateSpeechBubbleUi(lastBorisLine, lastBorisMood, false);
       });
       return;
     }
 
-    // Path C: Local browser TTS fallback (synchronous for Android Chrome user-gesture compliance)
+    // Path C: Offline / Local-only browser TTS fallback
     if (!hasBrowserTts) return;
     const delayMs = Number(opts.delayMs || 0);
     if (delayMs > 0) {
@@ -3158,13 +3289,11 @@ window.BorisAssistant = (function () {
     const heBank = {
       open_modal: borisFatigue >= 60 ? [
         'עוד פעם אתה? רק נשענתי שנייה על הקיר... נו, מה צריך?',
-        'אין לי אוויר היום, בחייאת... תגיד מהר מה צריך ונסגור עניין.',
-        'וואי וואי, עוד לא נגמר היום הזה... דבר, אני שומע.'
+        'אין לי אוויר היום, בחייאת... תגיד מהר מה צריך ונסגור עניין.'
       ] : [
         'אוף... מה עכשיו? רק התיישבתי שנייה...',
         'נו, דבר מהר, אין לי כוח לסיפורים ארוכים.',
-        'יאללה, מה נשבר הפעם? אני שומע...',
-        'תן שנייה לקחת אוויר... נו, מה צריך לעשות?'
+        'יאללה, מה נשבר הפעם? אני שומע...'
       ],
       draft_open_ticket: vars.site ? [
         `בסדר, בסדר... מכין לך פתיחת קריאה ב${site}. תבדוק ותאשר לפני שאני נרדם.`,
@@ -3730,32 +3859,6 @@ window.BorisAssistant = (function () {
       });
       return;
     }
-    if (d.intent === 'answer_question') {
-      const det = d.answerDetails || {};
-      const bullets = Array.isArray(det.bullets) ? det.bullets.filter(Boolean) : [];
-      const siteObj = det.siteId ? getAllSitesPool().find(x => x.id === det.siteId) : null;
-      box.innerHTML = `
-        <div class="bg-white border-2 border-sky-500 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-extrabold text-stone-900">💡 ${esc(det.title || (en ? 'Answer from your live data' : 'תשובה מהנתונים שלך'))}</span>
-            <span class="text-[10px] font-extrabold bg-sky-100 text-sky-900 px-2 py-0.5 rounded-full">${en ? 'Question' : 'שאלה'}</span>
-          </div>
-          ${bullets.length ? `
-            <ul class="space-y-1 text-xs font-bold text-stone-700 bg-stone-50 border border-stone-200 rounded-xl p-2.5">
-              ${bullets.map(item => `<li class="leading-snug">• ${esc(item)}</li>`).join('')}
-            </ul>
-          ` : ''}
-          ${siteObj ? `
-            <div class="flex flex-wrap gap-1.5 pt-0.5">
-              <button type="button" onclick="BorisAssistant.runSampleCommand('${escA(en ? 'Open ticket at ' + getSiteTitle(siteObj) : 'תפתח קריאה ב' + getSiteTitle(siteObj))}')" class="bg-stone-900 hover:bg-stone-800 text-amber-300 text-[11px] font-extrabold px-3 py-1.5 rounded-xl transition">➕ ${en ? 'Open Ticket Here' : 'פתח קריאה כאן'}</button>
-              <button type="button" onclick="BorisAssistant.runSampleCommand('${escA(en ? 'Defect report for ' + getSiteTitle(siteObj) : 'דוח ליקויים ב' + getSiteTitle(siteObj))}')" class="bg-stone-100 hover:bg-stone-200 border border-stone-300 text-stone-900 text-[11px] font-extrabold px-3 py-1.5 rounded-xl transition">📊 ${en ? 'Site Report' : 'דוח לאתר'}</button>
-            </div>
-          ` : ''}
-        </div>
-      `;
-      return;
-    }
-
     if (d.intent === 'chat') {
       const moodMap = {
         hear_check: '👂',
@@ -4042,6 +4145,32 @@ window.BorisAssistant = (function () {
 
     if (d.intent === 'voice_control' || d.intent === 'nav_action') {
       box.innerHTML = '';
+      return;
+    }
+
+    if (d.intent === 'answer_question') {
+      const det = d.answerDetails || {};
+      const bullets = Array.isArray(det.bullets) ? det.bullets.filter(Boolean) : [];
+      const siteObj = det.siteId ? getAllSitesPool().find(x => x.id === det.siteId) : null;
+      box.innerHTML = `
+        <div class="bg-white border-2 border-sky-500 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-stone-900">💡 ${esc(det.title || (en ? 'Answer from your live data' : 'תשובה מהנתונים שלך'))}</span>
+            <span class="text-[10px] font-extrabold bg-sky-100 text-sky-900 px-2 py-0.5 rounded-full">${en ? 'Question' : 'שאלה'}</span>
+          </div>
+          ${bullets.length ? `
+            <ul class="space-y-1 text-xs font-bold text-stone-700 bg-stone-50 border border-stone-200 rounded-xl p-2.5">
+              ${bullets.map(item => `<li class="leading-snug">• ${esc(item)}</li>`).join('')}
+            </ul>
+          ` : ''}
+          ${siteObj ? `
+            <div class="flex flex-wrap gap-1.5 pt-0.5">
+              <button type="button" onclick="BorisAssistant.runSampleCommand('${escA(en ? 'Open ticket at ' + getSiteTitle(siteObj) : 'תפתח קריאה ב' + getSiteTitle(siteObj))}')" class="bg-stone-900 hover:bg-stone-800 text-amber-300 text-[11px] font-extrabold px-3 py-1.5 rounded-xl transition">➕ ${en ? 'Open Ticket Here' : 'פתח קריאה כאן'}</button>
+              <button type="button" onclick="BorisAssistant.runSampleCommand('${escA(en ? 'Defect report for ' + getSiteTitle(siteObj) : 'דוח ליקויים ב' + getSiteTitle(siteObj))}')" class="bg-stone-100 hover:bg-stone-200 border border-stone-300 text-stone-900 text-[11px] font-extrabold px-3 py-1.5 rounded-xl transition">📊 ${en ? 'Site Report' : 'דוח לאתר'}</button>
+            </div>
+          ` : ''}
+        </div>
+      `;
       return;
     }
 
