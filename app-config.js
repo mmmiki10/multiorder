@@ -3,7 +3,7 @@ window.MULTIORDER_CONFIG = {
   APP_NAME: 'MultiOrder',
   APP_TAGLINE_HE: 'סדר וארגון רב-תחומי לצוותי שטח',
   APP_TAGLINE_EN: 'All-in-One Multi-Field Operations',
-  APP_VERSION: '1.3.0',
+  APP_VERSION: '1.4.0',
 
   // פרטי פרויקט Supabase (ענן MultiOrder)
   SUPABASE_URL: 'https://tqjvsgqioaazdvuqgsem.supabase.co',
@@ -42,7 +42,17 @@ window.MULTIORDER_CONFIG = {
       enterprise_yearly: 'multiorder_enterprise_yearly'
     },
 
-    // קישור Edge Function לאימות רכישת Google Play (יוגדר בשלב חיבור החנות)
-    GOOGLE_PLAY_VERIFY_ENDPOINT: ''
+    // מזהי מבצע ל-30 יום ניסיון חינם ב-Google Play Console (Offer IDs)
+    GOOGLE_PLAY_TRIAL_OFFERS: {
+      starter_monthly: 'trial-30d-starter-m',
+      starter_yearly: 'trial-30d-starter-y',
+      business_monthly: 'trial-30d-business-m',
+      business_yearly: 'trial-30d-business-y',
+      enterprise_monthly: 'trial-30d-enterprise-m',
+      enterprise_yearly: 'trial-30d-enterprise-y'
+    },
+
+    // קישור Edge Function לאימות רכישת Google Play ב-Supabase
+    GOOGLE_PLAY_VERIFY_ENDPOINT: 'https://tqjvsgqioaazdvuqgsem.supabase.co/functions/v1/verify-google-play'
   }
 };

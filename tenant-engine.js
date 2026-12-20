@@ -3032,7 +3032,6 @@ window.TenantEngine = (function () {
         localStorage.setItem(scopedStorageKey('mo_manager_pin_v1'), validPin);
         localStorage.setItem(scopedStorageKey('mo_teacher_pin_v1'), '1234');
         localStorage.setItem(scopedStorageKey('mo_tech_pin_v1'), '1234');
-        localStorage.setItem(scopedStorageKey('mo_schedule_pin_v1'), '1234');
         localStorage.setItem(scopedStorageKey('mo_persistent_auth_v1'), JSON.stringify({ mode: 'manager', pin: validPin, savedAt: new Date().toISOString() }));
         localStorage.setItem(scopedStorageKey('mo_unlocked_roles_v1'), JSON.stringify({ manager: validPin }));
       } catch (err) {}

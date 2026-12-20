@@ -876,7 +876,8 @@ window.I18n = (function () {
     'תנאי שימוש': 'Terms of Service',
     'מדיניות פרטיות': 'Privacy Policy',
     'מדיניות החזרים': 'Refund Policy',
-    'ביטול בכל עת ללא קנסות • החזר כספי מלא תוך 14 יום • תשלום מאובטח': 'Cancel anytime with zero fees • 14-day money-back guarantee • Secure checkout'
+    '30 יום ניסיון חינם • ביטול בכל עת ללא קנסות • תשלום מאובטח': '30-day free trial • Cancel anytime with zero fees • Secure checkout',
+    'ביטול בכל עת ללא קנסות • החזר כספי מלא תוך 14 יום • תשלום מאובטח': '30-day free trial • Cancel anytime with zero fees • Secure checkout'
   };
 
   // ==================== PLACEHOLDER / TITLE EXACT MAP ====================

@@ -1,4 +1,4 @@
-// MultiOrder Subscription, Trial, Quota Lock, Enterprise Departments & Cross-Device Owner Auth Engine v1.2 (Launch Promo 50% OFF)
+// MultiOrder Subscription, Trial, Quota Lock, RBAC & Cross-Device Owner Auth Engine v1.4 (Launch Promo 50% OFF + 30-Day Play Trial)
 window.BillingEngine = (function () {
   // מתג מבצע השקה — לביטול המבצע וחזרה למחירים הרגילים בעתיד, פשוט שנה ל-false
   const LAUNCH_PROMO = {
@@ -166,6 +166,41 @@ window.BillingEngine = (function () {
   let billingCycleUi = 'monthly'; // 'monthly' | 'yearly'
   let authModeUi = 'signin'; // 'signin' | 'signup'
   let gateAuthModeUi = 'signin'; // 'signin' | 'signup'
+  const ROLE_PERMISSIONS = {
+    area_manager: {
+      canViewAll: true,
+      canCreateTicket: true,
+      canEditTicket: true,
+      canDeleteTicket: true,
+      canEditSchedule: true,
+      canManageSettings: true
+    },
+    manager_secretary: {
+      canViewAll: true,
+      canCreateTicket: true,
+      canEditTicket: true,
+      canDeleteTicket: false,
+      canEditSchedule: false,
+      canManageSettings: false
+    },
+    field_worker: {
+      canViewAll: false,
+      canCreateTicket: true,
+      canEditTicket: true,
+      canDeleteTicket: false,
+      canEditSchedule: false,
+      canManageSettings: false
+    },
+    viewer: {
+      canViewAll: false,
+      canCreateTicket: true,
+      canEditTicket: false,
+      canDeleteTicket: false,
+      canEditSchedule: false,
+      canManageSettings: false
+    }
+  };
+
   const DEFAULT_GOOGLE_PLAY_SKUS = {
     starter_monthly: 'multiorder_starter_monthly',
     starter_yearly: 'multiorder_starter_yearly',
@@ -173,6 +208,15 @@ window.BillingEngine = (function () {
     business_yearly: 'multiorder_business_yearly',
     enterprise_monthly: 'multiorder_enterprise_monthly',
     enterprise_yearly: 'multiorder_enterprise_yearly'
+  };
+
+  const DEFAULT_GOOGLE_PLAY_TRIAL_OFFERS = {
+    starter_monthly: 'trial-30d-starter-m',
+    starter_yearly: 'trial-30d-starter-y',
+    business_monthly: 'trial-30d-business-m',
+    business_yearly: 'trial-30d-business-y',
+    enterprise_monthly: 'trial-30d-enterprise-m',
+    enterprise_yearly: 'trial-30d-enterprise-y'
   };
 
   let lastBlockedReason = '';
@@ -232,6 +276,7 @@ window.BillingEngine = (function () {
       SUPPORT_EMAIL: cfg.SUPPORT_EMAIL || '',
       WEB_CHECKOUT_URLS: cfg.WEB_CHECKOUT_URLS || {},
       GOOGLE_PLAY_SKUS: { ...DEFAULT_GOOGLE_PLAY_SKUS, ...(cfg.GOOGLE_PLAY_SKUS || {}) },
+      GOOGLE_PLAY_TRIAL_OFFERS: { ...DEFAULT_GOOGLE_PLAY_TRIAL_OFFERS, ...(cfg.GOOGLE_PLAY_TRIAL_OFFERS || {}) },
       GOOGLE_PLAY_VERIFY_ENDPOINT: cfg.GOOGLE_PLAY_VERIFY_ENDPOINT || defaultVerifyUrl
     };
   }
@@ -246,6 +291,20 @@ window.BillingEngine = (function () {
 
   function isManagerRoleActive() {
     return typeof isManagerMode === 'function' ? isManagerMode() : true;
+  }
+
+  function getEffectiveRole() {
+    if (typeof editMode === 'undefined') return 'area_manager';
+    if (editMode === 'manager') return 'area_manager';
+    if (editMode === 'teacher') return 'manager_secretary';
+    if (editMode === 'view') return 'field_worker';
+    return 'viewer';
+  }
+
+  function canPerformRoleAction(action, explicitRole = '') {
+    const roleKey = explicitRole || getEffectiveRole();
+    const perms = ROLE_PERMISSIONS[roleKey] || ROLE_PERMISSIONS.viewer;
+    return Boolean(perms[action]);
   }
 
   async function syncServerClock(client) {
@@ -300,11 +359,13 @@ window.BillingEngine = (function () {
     const nowMs = getNowMs();
 
     let isFree = rawPlan === 'free';
-    let isPaid = (rawPlan === 'starter' || rawPlan === 'business' || rawPlan === 'enterprise') && subStatus === 'active';
+    let isTrial = !isFree && subStatus === 'trialing';
+    let isPaid = (rawPlan === 'starter' || rawPlan === 'business' || rawPlan === 'enterprise') && (subStatus === 'active' || subStatus === 'trialing');
     let endMs = null;
 
-    if (!isFree && org.current_period_end) {
-      endMs = new Date(org.current_period_end).getTime();
+    const effectiveEndRaw = org.current_period_end || org.trial_ends_at || null;
+    if (!isFree && effectiveEndRaw) {
+      endMs = new Date(effectiveEndRaw).getTime();
     }
 
     let isExpired = false;
@@ -360,7 +421,7 @@ window.BillingEngine = (function () {
       planId: planObj.id,
       plan: planObj,
       isFree: planObj.id === 'free',
-      isTrial: false,
+      isTrial: isTrial && !isExpired,
       isPaid: isPaid && !isExpired,
       isExpired,
       isOverQuota,
@@ -1060,7 +1121,8 @@ window.BillingEngine = (function () {
         } else {
           orgsListEl.innerHTML = ownerOrgsCache.map((o) => {
             const isCur = activeOrg && activeOrg.id === o.id;
-            const pObj = PLANS[o.plan] || PLANS.trial;
+            const pKey = String(o.plan || 'free').toLowerCase();
+            const pObj = PLANS[pKey] || PLANS.free;
             const pLabel = en ? pObj.name_en : pObj.name_he;
             return `
               <button type="button" onclick="BillingEngine.switchToOwnerOrg('${escHtml(o.id)}')" class="w-full text-right p-2.5 rounded-xl border-2 transition flex items-center justify-between gap-2 ${isCur ? 'bg-teal-50 border-teal-600' : 'bg-white border-slate-200 hover:border-teal-400'}">
@@ -1505,9 +1567,30 @@ window.BillingEngine = (function () {
           return;
         }
 
+        const expectedOfferId = (cfg.GOOGLE_PLAY_TRIAL_OFFERS && cfg.GOOGLE_PLAY_TRIAL_OFFERS[key]) || '';
+        const skuDetails = playSkuDetailsMap[sku] || null;
+        let selectedOfferToken = '';
+        const offersArr = (skuDetails && Array.isArray(skuDetails.subscriptionOffers))
+          ? skuDetails.subscriptionOffers
+          : ((skuDetails && Array.isArray(skuDetails.offers)) ? skuDetails.offers : []);
+        if (offersArr.length > 0) {
+          const exactOffer = expectedOfferId
+            ? offersArr.find((o) => o && String(o.offerId || '') === expectedOfferId && o.offerToken)
+            : null;
+          const freeTrialOffer = offersArr.find((o) => o && o.offerToken && (
+            String(o.offerId || '').includes('trial') ||
+            (o.freeTrialPeriod && String(o.freeTrialPeriod).length > 0)
+          ));
+          const chosenOffer = exactOffer || freeTrialOffer || offersArr.find((o) => o && o.offerToken);
+          if (chosenOffer && chosenOffer.offerToken) {
+            selectedOfferToken = chosenOffer.offerToken;
+          }
+        }
+
+        const billingData = selectedOfferToken ? { sku, offerToken: selectedOfferToken } : { sku };
         const request = new PaymentRequest([{
           supportedMethods: 'https://play.google.com/billing',
-          data: { sku }
+          data: billingData
         }]);
         const paymentResponse = await request.show();
         const { purchaseToken } = paymentResponse.details || {};
@@ -1757,6 +1840,12 @@ window.BillingEngine = (function () {
           ? '✨ Active Free Plan (10 sites • 1-day schedule) — upgrade anytime to unlock more sites, team & pro tools'
           : '✨ חבילה חינמית פעילה (עד 10 אתרים • לו״ז ליום אחד) — שדרג בכל עת לפתיחת עוד אתרים, צוות וכלים מתקדמים';
         curSubEl.className = 'text-xs font-bold text-teal-800 mt-0.5';
+      } else if (st.isTrial) {
+        const endStr = st.endDateIso ? new Date(st.endDateIso).toLocaleDateString(en ? 'en-US' : 'he-IL') : '';
+        curSubEl.textContent = en
+          ? `🎁 30-Day Free Trial Active${endStr ? ' • Until ' + endStr : ''}`
+          : `🎁 תקופת ניסיון 30 יום פעילה${endStr ? ' • עד ' + endStr : ''}`;
+        curSubEl.className = 'text-xs font-bold text-indigo-700 mt-0.5';
       } else {
         const endStr = st.endDateIso ? new Date(st.endDateIso).toLocaleDateString(en ? 'en-US' : 'he-IL') : '';
         curSubEl.textContent = en
@@ -1939,11 +2028,15 @@ window.BillingEngine = (function () {
           : (isLowerTier
               ? 'bg-slate-200/80 text-slate-600 cursor-default'
               : (highlight ? 'bg-teal-700 hover:bg-teal-800 text-white shadow-sm' : 'bg-slate-900 hover:bg-slate-800 text-white'));
+        const trialDaysNum = billingCfgNow.TRIAL_DAYS || 30;
+        const showTrialCta = !st.isPaid && !isCurrent && !isLowerTier;
         const btnLabel = isCurrent
           ? (en ? '✓ Current Plan' : '✓ החבילה הפעילה שלך')
           : (isLowerTier
               ? (en ? '✓ Included in Your Plan' : '✓ כלול בחבילה הפעילה שלך')
-              : (en ? `Upgrade to ${plan.name_en}` : `שדרג לחבילת ${plan.name_he}`));
+              : (showTrialCta
+                  ? (en ? `Start ${trialDaysNum}-Day Free Trial` : `התחל ${trialDaysNum} יום ניסיון חינם`)
+                  : (en ? `Upgrade to ${plan.name_en}` : `שדרג לחבילת ${plan.name_he}`)));
 
         return `
           <div class="rounded-2xl p-3.5 border-2 flex flex-col justify-between gap-3 ${cardBorderCls}">
@@ -1993,8 +2086,8 @@ window.BillingEngine = (function () {
             ? 'Billed securely via Google Play • Manage or cancel anytime in Google Play Subscriptions'
             : 'התשלום והחידוש האוטומטי מנוהלים במאובטח דרך Google Play • ביטול בכל עת בהגדרות Google Play')
         : (en
-            ? 'Cancel anytime with zero fees • 14-day money-back guarantee • Secure checkout'
-            : 'ביטול בכל עת ללא קנסות • החזר כספי מלא תוך 14 יום • תשלום מאובטח');
+            ? '30-day free trial • Cancel anytime with zero fees • Secure checkout'
+            : '30 יום ניסיון חינם • ביטול בכל עת ללא קנסות • תשלום מאובטח');
     }
   }
 
@@ -2153,7 +2246,7 @@ window.BillingEngine = (function () {
   }
 
   function syncAppVersionLabels() {
-    const ver = (window.MULTIORDER_CONFIG && window.MULTIORDER_CONFIG.APP_VERSION) || '1.2.0';
+    const ver = (window.MULTIORDER_CONFIG && window.MULTIORDER_CONFIG.APP_VERSION) || '1.4.0';
     document.querySelectorAll('[data-app-version]').forEach((el) => {
       el.textContent = ver;
     });
@@ -2541,6 +2634,9 @@ window.BillingEngine = (function () {
   return {
     LAUNCH_PROMO,
     PLANS,
+    ROLE_PERMISSIONS,
+    getEffectiveRole,
+    canPerformRoleAction,
     init,
     syncServerClock,
     syncAuthSession,

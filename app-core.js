@@ -211,6 +211,7 @@ const STORAGE_KEY_TECH_PIN = 'mo_tech_pin_v1';
 const STORAGE_KEY_SCHEDULE_PIN = 'mo_schedule_pin_v1';
 const SESSION_EDIT_MODE_KEY = 'mo_edit_mode_v1';
 const SESSION_AUTH_KEY = 'mo_authenticated_v1';
+const SESSION_MANUAL_LOCK_KEY = 'mo_manual_lock_v1';
 const STORAGE_KEY_PERSISTENT_AUTH = 'mo_persistent_auth_v1';
 const STORAGE_KEY_UNLOCKED_ROLES = 'mo_unlocked_roles_v1';
 const SESSION_DAILY_ROUTE_OPEN_KEY = 'mo_daily_route_open_v1';
@@ -2278,7 +2279,9 @@ function completeGateLogin(targetMode, enteredPin = '') {
   resetAllCollapsibleStatesToMinimized();
   isAuthenticatedSession = true;
   editMode = targetMode;
+  scheduleEditUnlocked = (editMode === 'manager');
   try {
+    orgSessionRemove(SESSION_MANUAL_LOCK_KEY);
     orgSessionSet(SESSION_AUTH_KEY, '1');
     orgSessionSet(SESSION_EDIT_MODE_KEY, editMode);
   } catch (e) {}
@@ -2332,11 +2335,24 @@ function initEditModeState() {
     const savedMode = orgSessionGet(SESSION_EDIT_MODE_KEY);
     const persisted = readPersistentAuth();
 
+    const manuallyLocked = orgSessionGet(SESSION_MANUAL_LOCK_KEY) === '1';
+    const authUser = (window.BillingEngine && window.BillingEngine.getCurrentAuthUser)
+      ? window.BillingEngine.getCurrentAuthUser()
+      : null;
+    const activeOrgNow = (window.TenantEngine && window.TenantEngine.getActiveOrg)
+      ? window.TenantEngine.getActiveOrg()
+      : null;
+    const isWorkspaceOwnerSignedIn = Boolean(
+      authUser && activeOrgNow && !activeOrgNow.is_guest && (
+        (activeOrgNow.owner_user_id && activeOrgNow.owner_user_id === authUser.id) ||
+        (activeOrgNow.owner_email && authUser.email && String(activeOrgNow.owner_email).toLowerCase() === String(authUser.email).toLowerCase())
+      )
+    );
+
     if (savedAuth && (savedMode === 'manager' || savedMode === 'teacher' || savedMode === 'view')) {
       isAuthenticatedSession = true;
       editMode = savedMode;
-      const savedSchedSess = orgSessionGet(SESSION_SCHEDULE_EDIT_KEY);
-      scheduleEditUnlocked = Boolean(savedSchedSess && (savedSchedSess === '1' || savedSchedSess === getActiveScheduleEditPin()));
+      scheduleEditUnlocked = (editMode === 'manager');
       if (persisted && persisted.mode === editMode && persisted.pin === getExpectedPinForEditMode(editMode)) {
         rememberUnlockedRole(editMode, persisted.pin);
       } else if (!isRoleDirectlyRemembered(editMode)) {
@@ -2345,13 +2361,23 @@ function initEditModeState() {
     } else if (persisted && persisted.pin === getExpectedPinForEditMode(persisted.mode)) {
       isAuthenticatedSession = true;
       editMode = persisted.mode;
-      scheduleEditUnlocked = false;
+      scheduleEditUnlocked = (editMode === 'manager');
       orgSessionSet(SESSION_AUTH_KEY, '1');
       orgSessionSet(SESSION_EDIT_MODE_KEY, editMode);
       rememberUnlockedRole(editMode, persisted.pin);
+    } else if (isWorkspaceOwnerSignedIn && !manuallyLocked) {
+      // Business owner already signed in with Google/Email -> enter workspace directly without PIN friction
+      isAuthenticatedSession = true;
+      editMode = 'manager';
+      scheduleEditUnlocked = true;
+      orgSessionSet(SESSION_AUTH_KEY, '1');
+      orgSessionSet(SESSION_EDIT_MODE_KEY, 'manager');
+      savePersistentAuth('manager', currentManagerPin);
+      rememberUnlockedRole('manager', currentManagerPin);
     } else {
       isAuthenticatedSession = false;
       editMode = 'view';
+      scheduleEditUnlocked = false;
     }
   } catch (e) {
     isAuthenticatedSession = false;
@@ -2805,7 +2831,9 @@ function completePinUnlock(targetMode, enteredPin = '', rememberDirect = true) {
   resetAllCollapsibleStatesToMinimized();
   isAuthenticatedSession = true;
   editMode = targetMode;
+  scheduleEditUnlocked = (editMode === 'manager');
   try {
+    orgSessionRemove(SESSION_MANUAL_LOCK_KEY);
     orgSessionSet(SESSION_AUTH_KEY, '1');
     orgSessionSet(SESSION_EDIT_MODE_KEY, editMode);
   } catch (e) {}
@@ -2839,6 +2867,7 @@ function lockEditMode() {
   pendingSchedulePinAction = null;
   editingScheduleItemId = null;
   try {
+    orgSessionSet(SESSION_MANUAL_LOCK_KEY, '1');
     orgSessionRemove(SESSION_AUTH_KEY);
     orgSessionRemove(SESSION_EDIT_MODE_KEY);
     orgSessionRemove(SESSION_DAILY_ROUTE_OPEN_KEY);
@@ -2864,11 +2893,11 @@ function lockEditMode() {
 }
 
 function selectChangePinTarget(target) {
-  changePinTarget = target;
+  const safeTarget = (target === 'tech' || target === 'teacher' || target === 'manager') ? target : 'manager';
+  changePinTarget = safeTarget;
   const techBtn = document.getElementById('cpTarget-tech');
   const tchBtn = document.getElementById('cpTarget-teacher');
   const mgrBtn = document.getElementById('cpTarget-manager');
-  const schedBtn = document.getElementById('cpTarget-schedule');
   const roleLabel = document.getElementById('cpCurrentRoleLabel');
   const curDisplay = document.getElementById('cpCurrentPinDisplay');
   const msg = document.getElementById('cpFeedbackMsg');
@@ -2877,35 +2906,27 @@ function selectChangePinTarget(target) {
   const inactiveCls = 'py-2 px-1.5 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1 text-slate-600 hover:bg-white/70';
 
   if (techBtn) {
-    techBtn.className = (target === 'tech')
+    techBtn.className = (safeTarget === 'tech')
       ? 'py-2 px-1.5 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1 bg-teal-700 text-white shadow-sm'
       : inactiveCls;
   }
   if (tchBtn) {
-    tchBtn.className = (target === 'teacher')
+    tchBtn.className = (safeTarget === 'teacher')
       ? 'py-2 px-1.5 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1 bg-sky-700 text-white shadow-sm'
       : inactiveCls;
   }
   if (mgrBtn) {
-    mgrBtn.className = (target === 'manager')
+    mgrBtn.className = (safeTarget === 'manager')
       ? 'py-2 px-1.5 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1 bg-amber-500 text-slate-950 shadow-sm'
       : inactiveCls;
   }
-  if (schedBtn) {
-    schedBtn.className = (target === 'schedule')
-      ? 'py-2 px-1.5 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1 bg-indigo-700 text-white shadow-sm'
-      : inactiveCls;
-  }
 
-  if (target === 'tech') {
+  if (safeTarget === 'tech') {
     roleLabel.textContent = isEnUi() ? `Current ${moLbl('worker', 'Crew')} PIN:` : `קוד ${moLbl('worker', 'איש צוות')} פעיל כרגע:`;
     curDisplay.textContent = currentTechPin;
-  } else if (target === 'teacher') {
+  } else if (safeTarget === 'teacher') {
     roleLabel.textContent = isEnUi() ? `Current ${moLbl('requester', 'Requester')} PIN:` : `קוד ${moLbl('requester', 'מזמין עבודה')} פעיל כרגע:`;
     curDisplay.textContent = currentTeacherPin;
-  } else if (target === 'schedule') {
-    roleLabel.textContent = isEnUi() ? 'Current Schedule Editor PIN:' : 'קוד עריכת לו״ז פעיל כרגע:';
-    curDisplay.textContent = currentSchedulePin;
   } else {
     roleLabel.textContent = isEnUi() ? `Current ${moLbl('manager', 'Manager')} PIN:` : `קוד ${moLbl('manager', 'מנהל')} פעיל כרגע:`;
     curDisplay.textContent = currentManagerPin;
@@ -11398,15 +11419,6 @@ function updateUpcomingScheduleMenuUi() {
   const lbl = document.getElementById('menuUpcomingScheduleLabel');
   if (!badge) return;
 
-  if (editMode === 'teacher') {
-    if (lbl) lbl.textContent = isEnUi() ? 'Schedule' : 'לו״ז קרוב';
-    badge.textContent = scheduleEditUnlocked ? '🔓' : '🔒';
-    badge.className = scheduleEditUnlocked
-      ? 'shrink-0 bg-emerald-600 text-white text-[10px] px-1.5 py-0.5 rounded-full'
-      : 'shrink-0 bg-amber-500 text-slate-950 text-[10px] px-1.5 py-0.5 rounded-full';
-    return;
-  }
-
   const ctx = getRelevantUpcomingScheduleContext(false);
   const activeItems = ctx.items.filter(it => !it.done).length;
   if (lbl) lbl.textContent = isEnUi() ? 'Schedule' : 'לו״ז קרוב';
@@ -11416,15 +11428,15 @@ function updateUpcomingScheduleMenuUi() {
     : 'shrink-0 bg-slate-200 text-slate-700 text-[10px] px-1.5 py-0.5 rounded-full';
 }
 
-// ==================== SCHEDULE PIN MODAL (6626) ====================
+// ==================== ROLE-BASED SCHEDULE ACCESS (NO EXTRA 4TH PIN) ====================
 function openSchedulePinModal(afterUnlockFn = null) {
-  pendingSchedulePinAction = afterUnlockFn;
-  const inp = document.getElementById('schedulePinInput');
-  const err = document.getElementById('schedulePinError');
-  if (inp) inp.value = '';
-  if (err) err.classList.add('hidden');
-  document.getElementById('schedulePinModal')?.classList.remove('hidden');
-  setTimeout(() => { if (inp) inp.focus(); }, 60);
+  // Unified with Manager role permissions — no separate schedule PIN required
+  openPinUnlockModal(() => {
+    scheduleEditUnlocked = true;
+    updateUpcomingScheduleMenuUi();
+    if (typeof afterUnlockFn === 'function') afterUnlockFn();
+    else openUpcomingScheduleModal(true);
+  }, 'manager', true);
 }
 
 function closeSchedulePinModal() {
@@ -11433,74 +11445,26 @@ function closeSchedulePinModal() {
 }
 
 function completeSchedulePinUnlock() {
-  scheduleEditUnlocked = true;
-  try { orgSessionSet(SESSION_SCHEDULE_EDIT_KEY, getActiveScheduleEditPin()); } catch (e) {}
-  const fn = pendingSchedulePinAction;
-  pendingSchedulePinAction = null;
-  document.getElementById('schedulePinModal')?.classList.add('hidden');
+  scheduleEditUnlocked = isManagerMode();
   updateUpcomingScheduleMenuUi();
-  if (typeof fn === 'function') {
-    fn();
-  } else {
-    openUpcomingScheduleModal(true);
-  }
+  openUpcomingScheduleModal(scheduleEditUnlocked);
 }
 
-function onSchedulePinTyping() {
-  const inp = document.getElementById('schedulePinInput');
-  const err = document.getElementById('schedulePinError');
-  if (err) err.classList.add('hidden');
-  if (!inp) return;
-  const val = inp.value.trim();
-  const expectedPin = getActiveScheduleEditPin();
-  if (val === expectedPin) {
-    completeSchedulePinUnlock();
-  } else if (val.length >= expectedPin.length) {
-    if (err) err.classList.remove('hidden');
-  }
-}
-
-function submitSchedulePinUnlock(e) {
-  e.preventDefault();
-  const inp = document.getElementById('schedulePinInput');
-  const err = document.getElementById('schedulePinError');
-  const val = (inp ? inp.value : '').trim();
-  if (val === getActiveScheduleEditPin()) {
-    completeSchedulePinUnlock();
-  } else {
-    if (err) err.classList.remove('hidden');
-    if (inp) { inp.value = ''; inp.focus(); }
-  }
-}
+function onSchedulePinTyping() {}
+function submitSchedulePinUnlock(e) { if (e) e.preventDefault(); }
 
 function lockScheduleEditMode() {
   scheduleEditUnlocked = false;
   editingScheduleItemId = null;
   try { orgSessionRemove(SESSION_SCHEDULE_EDIT_KEY); } catch (e) {}
   updateUpcomingScheduleMenuUi();
-  if (editMode === 'teacher') {
-    closeUpcomingScheduleModal();
-  } else {
-    syncUpcomingScheduleModalModeUi();
-    renderUpcomingScheduleModalList();
-    renderUpcomingScheduleTopBanner();
-  }
+  syncUpcomingScheduleModalModeUi();
+  renderUpcomingScheduleModalList();
+  renderUpcomingScheduleTopBanner();
 }
 
 function openUpcomingScheduleFromMenu() {
-  if (isManagerMode()) {
-    scheduleEditUnlocked = true;
-    openUpcomingScheduleModal(true);
-    return;
-  }
-  if (editMode === 'teacher') {
-    if (!scheduleEditUnlocked) {
-      openSchedulePinModal(() => openUpcomingScheduleModal(true));
-      return;
-    }
-    openUpcomingScheduleModal(true);
-    return;
-  }
+  scheduleEditUnlocked = isManagerMode();
   openUpcomingScheduleModal(scheduleEditUnlocked);
 }
 
@@ -11510,11 +11474,10 @@ function openUpcomingScheduleEditFlow() {
     openUpcomingScheduleModal(true);
     return;
   }
-  if (!scheduleEditUnlocked) {
-    openSchedulePinModal(() => openUpcomingScheduleModal(true));
-    return;
-  }
-  openUpcomingScheduleModal(true);
+  openPinUnlockModal(() => {
+    scheduleEditUnlocked = true;
+    openUpcomingScheduleModal(true);
+  }, 'manager', true);
 }
 
 function handleScheduleEditToggleBtn() {
@@ -11527,24 +11490,28 @@ function handleScheduleEditToggleBtn() {
     renderUpcomingScheduleModalList();
     renderUpcomingScheduleTopBanner();
   } else {
-    openSchedulePinModal(() => {
+    openPinUnlockModal(() => {
+      scheduleEditUnlocked = true;
       syncUpcomingScheduleModalModeUi();
       initUpcomingScheduleFormDefaults();
       renderUpcomingScheduleModalList();
       renderUpcomingScheduleTopBanner();
-    });
+    }, 'manager', true);
   }
 }
 
 function openUpcomingScheduleModal(ensureEditMode = false) {
   if (window.BillingEngine && !window.BillingEngine.canUseFeature('upcoming_schedule', true)) return;
-  if (editMode === 'teacher' && !scheduleEditUnlocked) {
-    openSchedulePinModal(() => openUpcomingScheduleModal(true));
+  if (isManagerMode()) {
+    scheduleEditUnlocked = true;
+  } else if (ensureEditMode) {
+    openPinUnlockModal(() => {
+      scheduleEditUnlocked = true;
+      openUpcomingScheduleModal(true);
+    }, 'manager', true);
     return;
-  }
-  if (ensureEditMode && !scheduleEditUnlocked) {
-    openSchedulePinModal(() => openUpcomingScheduleModal(true));
-    return;
+  } else {
+    scheduleEditUnlocked = false;
   }
 
   editingScheduleItemId = null;
@@ -12663,7 +12630,7 @@ function renderUpcomingScheduleTopBanner() {
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
           <button type="button" onclick="event.stopPropagation(); openUpcomingScheduleModal(false);" class="bg-white/15 hover:bg-white/25 text-white text-[11px] font-extrabold px-2 py-1 rounded-lg transition">פתח</button>
-          <button type="button" onclick="event.stopPropagation(); openUpcomingScheduleEditFlow();" title="עריכת לו״ז (נעול בקוד)" class="bg-amber-300 hover:bg-amber-200 text-slate-950 text-[11px] font-extrabold px-2 py-1 rounded-lg transition">${scheduleEditUnlocked ? '✏️ ערוך' : '🔒 ערוך'}</button>
+          ${isManagerMode() ? `<button type="button" onclick="event.stopPropagation(); openUpcomingScheduleEditFlow();" title="עריכת לו״ז" class="bg-amber-300 hover:bg-amber-200 text-slate-950 text-[11px] font-extrabold px-2 py-1 rounded-lg transition">✏️ ערוך</button>` : ''}
           <span class="text-xs font-extrabold mr-0.5">${scheduleBannerCollapsed ? '◀' : '▼'}</span>
         </div>
       </div>
