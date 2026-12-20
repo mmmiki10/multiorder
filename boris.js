@@ -1,4 +1,4 @@
-// MultiOrder Local Command Assistant ("Boris" - Grumpy Exhausted Veteran Field Hand) v2.1
+// MultiOrder Local Command Assistant ("Boris" - Grumpy Exhausted Veteran Field Hand) v2.2
 // 100% Local, Zero External AI Cost, Offline-Ready, Web Speech TTS + Breath/Sigh Synth + Rich Hebrew/English NLP
 window.BorisAssistant = (function () {
   const NAME_STORAGE_KEY = 'mo_boris_name_v1';
@@ -20,6 +20,9 @@ window.BorisAssistant = (function () {
   let isBorisSpeaking = false;
   let borisSpeakTimer = null;
   let borisSpeakSafetyTimer = null;
+  let borisActiveUtterance = null; // Prevent GC bug in Chrome/Android that silently cancels speech
+  let borisTtsUnlocked = false;
+  let lastTtsDiagnostic = '';
   let borisFatigue = 28; // Already slightly worn out from waking up early
   let lastBorisActivityTs = Date.now();
   let lastBorisLine = '';
@@ -1615,6 +1618,8 @@ window.BorisAssistant = (function () {
     const next = !isVoiceEnabled();
     setVoiceEnabled(next);
     if (next) {
+      lastTtsDiagnostic = '';
+      unlockBorisTtsSync();
       const line = isEn()
         ? 'Alright, alright... voice is back on. Just make it quick.'
         : 'אוף, בסדר... החזרתי את הקול. רק תעשה את זה קצר.';
@@ -1656,28 +1661,44 @@ window.BorisAssistant = (function () {
     } catch (e) {}
   }
 
-  function pickBorisVoice(enMode) {
+  function getVoicesForLang(enMode) {
     const voices = cachedVoices.length ? cachedVoices : loadAvailableVoices();
-    if (!voices.length) return null;
-
+    if (!voices.length) return [];
     const langPrefixes = enMode ? ['en-us', 'en-gb', 'en'] : ['he-il', 'he', 'iw'];
-    const matching = voices.filter(v => {
-      const l = String(v.lang || '').toLowerCase();
-      return langPrefixes.some(p => l.startsWith(p));
+    return voices.filter(v => {
+      const l = String(v.lang || '').toLowerCase().replace('_', '-');
+      return langPrefixes.some(p => l === p || l.startsWith(p + '-') || l.startsWith(p));
     });
+  }
+
+  function pickBorisVoice(enMode) {
+    const matching = getVoicesForLang(enMode);
     if (!matching.length) return null;
 
-    // Prefer male / gruff-sounding voice names when multiple voices exist
+    // Prefer male / veteran voices (Edge Avri, Windows Asaf, Android Google Hebrew, etc.)
     const maleHints = enMode
-      ? ['male', 'david', 'mark', 'george', 'daniel', 'guy', 'alex', 'fred', 'google us english']
-      : ['asaf', 'male', 'avi', 'dan', 'yossi', 'omer', 'guy', 'google'];
+      ? ['guy', 'davis', 'david', 'mark', 'george', 'daniel', 'male', 'alex', 'fred', 'google us english']
+      : ['avri', 'asaf', 'male', 'avi', 'dan', 'yossi', 'omer', 'guy', 'he-il-x-hed', 'he-il-x-heb', 'google'];
 
     for (let i = 0; i < maleHints.length; i++) {
       const h = maleHints[i];
-      const hit = matching.find(v => String(v.name || '').toLowerCase().includes(h));
+      const hit = matching.find(v => String(v.name || '').toLowerCase().includes(h) || String(v.voiceURI || '').toLowerCase().includes(h));
       if (hit) return hit;
     }
     return matching[0];
+  }
+
+  // Must be called synchronously inside a user tap/click to unlock mobile Chrome/Android TTS
+  function unlockBorisTtsSync() {
+    if (borisTtsUnlocked) return;
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    try {
+      loadAvailableVoices();
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
+      borisTtsUnlocked = true;
+    } catch (e) {}
   }
 
   function getBorisAudioCtx() {
@@ -1694,7 +1715,7 @@ window.BorisAssistant = (function () {
     }
   }
 
-  // Synthesize realistic soft weary sigh / panting / huffing via filtered noise (100% local, zero MP3s)
+  // Synthesize subtle weary sigh / panting via filtered pink noise (100% local, zero MP3s)
   function playBorisBreath(type = 'sigh') {
     if (!type || type === 'none' || !isVoiceEnabled()) return;
     const ctx = getBorisAudioCtx();
@@ -1708,14 +1729,13 @@ window.BorisAssistant = (function () {
         const length = Math.max(1, Math.floor(sampleRate * duration));
         const buffer = ctx.createBuffer(1, length, sampleRate);
         const data = buffer.getChannelData(0);
-        // Soft pink-ish breath noise
         let b0 = 0, b1 = 0, b2 = 0;
         for (let i = 0; i < length; i++) {
           const white = Math.random() * 2 - 1;
           b0 = 0.997 * b0 + white * 0.029;
           b1 = 0.985 * b1 + white * 0.032;
           b2 = 0.950 * b2 + white * 0.048;
-          data[i] = (b0 + b1 + b2 + white * 0.08) * 1.6;
+          data[i] = (b0 + b1 + b2 + white * 0.08) * 1.4;
         }
 
         const src = ctx.createBufferSource();
@@ -1723,12 +1743,12 @@ window.BorisAssistant = (function () {
 
         const filter = ctx.createBiquadFilter();
         filter.type = 'bandpass';
-        filter.Q.setValueAtTime(1.5, now + startOffset);
+        filter.Q.setValueAtTime(1.4, now + startOffset);
         filter.frequency.setValueAtTime(startFreq, now + startOffset);
         filter.frequency.exponentialRampToValueAtTime(Math.max(120, endFreq), now + startOffset + duration);
 
         const gain = ctx.createGain();
-        const atk = Math.min(0.11, duration * 0.22);
+        const atk = Math.min(0.08, duration * 0.2);
         gain.gain.setValueAtTime(0.0001, now + startOffset);
         gain.gain.linearRampToValueAtTime(peakGain, now + startOffset + atk);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + duration);
@@ -1742,15 +1762,12 @@ window.BorisAssistant = (function () {
       };
 
       if (type === 'pant') {
-        // Two quick tired huffs / heavy breaths
-        schedulePuff(0.0, 0.28, 860, 410, 0.13);
-        schedulePuff(0.36, 0.34, 760, 320, 0.14);
+        schedulePuff(0.0, 0.24, 820, 390, 0.10);
+        schedulePuff(0.28, 0.28, 720, 300, 0.11);
       } else if (type === 'relief') {
-        // Warm satisfied coffee exhale ("אחח...")
-        schedulePuff(0.0, 0.55, 620, 440, 0.11);
+        schedulePuff(0.0, 0.44, 620, 420, 0.09);
       } else {
-        // Heavy weary sigh ("פווווף...")
-        schedulePuff(0.0, 0.62, 920, 290, 0.15);
+        schedulePuff(0.0, 0.46, 880, 290, 0.11);
       }
     } catch (e) {}
   }
@@ -1785,7 +1802,7 @@ window.BorisAssistant = (function () {
     }
   }
 
-  function stopBorisSpeech() {
+  function stopBorisSpeech(forceCancel = true) {
     if (borisSpeakTimer) {
       clearTimeout(borisSpeakTimer);
       borisSpeakTimer = null;
@@ -1794,8 +1811,13 @@ window.BorisAssistant = (function () {
       clearTimeout(borisSpeakSafetyTimer);
       borisSpeakSafetyTimer = null;
     }
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try { window.speechSynthesis.cancel(); } catch (e) {}
+    borisActiveUtterance = null;
+    if (forceCancel && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          window.speechSynthesis.cancel();
+        }
+      } catch (e) {}
     }
     setBorisSpeakingUi(false);
   }
@@ -1834,6 +1856,11 @@ window.BorisAssistant = (function () {
             <button type="button" onclick="BorisAssistant.replayLastLine()" title="${en ? 'Say again' : 'תגיד שוב'}" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-amber-200 text-xs flex items-center justify-center transition">🔊</button>
           </div>
         </div>
+        ${lastTtsDiagnostic ? `
+          <div class="text-[10.5px] font-bold text-amber-300 bg-amber-500/10 border border-amber-400/30 rounded-xl px-2.5 py-1.5 leading-snug">
+            ⚠️ ${esc(lastTtsDiagnostic)}
+          </div>
+        ` : ''}
         <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10">
           <div class="flex items-center gap-2 flex-1 min-w-0">
             <span class="text-[10px] font-extrabold ${isExhausted ? 'text-rose-300' : 'text-stone-300'} whitespace-nowrap">${esc(staminaLabel)}</span>
@@ -1847,6 +1874,130 @@ window.BorisAssistant = (function () {
         </div>
       </div>
     `;
+  }
+
+  function dispatchTtsUtterance(spokenText, breathType, isFallbackRetry = false) {
+    if (isListening || !isVoiceEnabled()) {
+      setBorisSpeakingUi(false);
+      return;
+    }
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      lastTtsDiagnostic = isEn()
+        ? 'This browser does not support voice output.'
+        : 'הדפדפן הזה לא תומך בדיבור קולי.';
+      updateSpeechBubbleUi(lastBorisLine, lastBorisMood, false);
+      return;
+    }
+
+    try {
+      const enMode = isEn();
+      const allVoices = loadAvailableVoices();
+      const langVoices = getVoicesForLang(enMode);
+
+      // If voices already loaded on this device and there is NO Hebrew voice at all (common on Windows Chrome)
+      if (!enMode && allVoices.length > 0 && langVoices.length === 0) {
+        lastTtsDiagnostic = 'במחשב/דפדפן הזה אין קול עברי מותקן — בטלפון אנדרואיד או ב-Edge יש קול עברי, או התקן חבילת דיבור עברית ב-Windows.';
+      } else {
+        lastTtsDiagnostic = '';
+      }
+
+      const utter = new SpeechSynthesisUtterance(spokenText);
+      utter.lang = enMode ? 'en-US' : 'he-IL';
+      if (!isFallbackRetry) {
+        const chosenVoice = pickBorisVoice(enMode);
+        if (chosenVoice) utter.voice = chosenVoice;
+        const tiredFactor = Math.min(1, Math.max(0, borisFatigue / 100));
+        utter.pitch = Number((0.88 - tiredFactor * 0.10).toFixed(2)); // Safe range 0.88 -> 0.78
+        utter.rate = Number((0.95 - tiredFactor * 0.10).toFixed(2));  // Safe range 0.95 -> 0.85
+      } else {
+        // Fallback retry: let OS pick default voice & neutral pitch/rate
+        utter.pitch = 1.0;
+        utter.rate = 0.95;
+      }
+      utter.volume = 1.0;
+
+      // Hold global reference to prevent Chrome/Android garbage-collecting the utterance mid-speech
+      borisActiveUtterance = utter;
+
+      let started = false;
+      utter.onstart = () => {
+        started = true;
+        borisTtsUnlocked = true;
+        if (!enMode && langVoices.length === 0 && allVoices.length > 0) {
+          // OS spoke anyway
+          lastTtsDiagnostic = '';
+        }
+        setBorisSpeakingUi(true);
+        // Play subtle weary breath right when Boris starts speaking (never blocks TTS gesture!)
+        if (!isFallbackRetry && breathType && breathType !== 'none') {
+          playBorisBreath(breathType);
+        }
+      };
+
+      utter.onend = () => {
+        if (borisActiveUtterance === utter) borisActiveUtterance = null;
+        if (borisSpeakSafetyTimer) { clearTimeout(borisSpeakSafetyTimer); borisSpeakSafetyTimer = null; }
+        setBorisSpeakingUi(false);
+      };
+
+      utter.onerror = (ev) => {
+        if (borisActiveUtterance === utter) borisActiveUtterance = null;
+        if (borisSpeakSafetyTimer) { clearTimeout(borisSpeakSafetyTimer); borisSpeakSafetyTimer = null; }
+        const errCode = ev && ev.error ? String(ev.error) : '';
+        if (errCode === 'interrupted' || errCode === 'canceled') {
+          setBorisSpeakingUi(false);
+          return;
+        }
+        if (!isFallbackRetry) {
+          dispatchTtsUtterance(spokenText, 'none', true);
+          return;
+        }
+        setBorisSpeakingUi(false);
+        if (errCode === 'not-allowed') {
+          lastTtsDiagnostic = enMode
+            ? 'Tap the 🔊 icon to allow voice playback.'
+            : 'הדפדפן חסם השמעה אוטומטית — לחץ על 🔊 בבועה כדי לשמוע את בוריס.';
+        } else if (errCode === 'language-unavailable' || errCode === 'voice-unavailable') {
+          lastTtsDiagnostic = enMode
+            ? 'No speech voice installed for this language on this device.'
+            : 'אין קול עברי מותקן במכשיר/דפדפן זה (הגדרות מכשיר ← טקסט לדיבור / Speech Services by Google).';
+        } else if (errCode) {
+          lastTtsDiagnostic = enMode
+            ? `Voice output error (${errCode}). Tap 🔊 to retry.`
+            : `שגיאת קול (${errCode}) — ודא ש-Google TTS פעיל במכשיר ולחץ 🔊.`;
+        }
+        updateSpeechBubbleUi(lastBorisLine, lastBorisMood, false);
+      };
+
+      // Only cancel if something is actively speaking/pending (avoids Chrome Android silent-drop bug!)
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+      }
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
+
+      window.speechSynthesis.speak(utter);
+
+      // Watchdog: if onstart never fired (common on Android if audio focus was still held or voice stalled)
+      const estMs = Math.max(3800, Math.min(13000, spokenText.length * 110));
+      borisSpeakSafetyTimer = setTimeout(() => {
+        if (!started && !isFallbackRetry && isVoiceEnabled() && !isListening) {
+          try { window.speechSynthesis.cancel(); } catch (e) {}
+          dispatchTtsUtterance(spokenText, 'none', true);
+          return;
+        }
+        if (!started && isFallbackRetry) {
+          lastTtsDiagnostic = enMode
+            ? 'Voice did not start. Check device Media Volume & TTS voice settings, then tap 🔊.'
+            : 'הקול לא התחיל — בדוק ווליום מדיה, ש-Speech Services by Google מותקן עם עברית, ולחץ 🔊.';
+          updateSpeechBubbleUi(lastBorisLine, lastBorisMood, false);
+        }
+        setBorisSpeakingUi(false);
+      }, started ? estMs : 1200);
+    } catch (e) {
+      setBorisSpeakingUi(false);
+    }
   }
 
   function speakBoris(text, opts = {}) {
@@ -1864,7 +2015,6 @@ window.BorisAssistant = (function () {
       breath = stamina <= 40 ? 'pant' : 'sigh';
     }
 
-    // Add tired grumble suffix occasionally when Boris is worn out
     let finalText = cleanDisplay;
     if (opts.allowExhaustedTail && stamina <= 35 && Math.random() < 0.72) {
       const tailsHe = [
@@ -1886,64 +2036,35 @@ window.BorisAssistant = (function () {
     lastBorisMood = mood;
     lastBorisBreath = breath;
 
-    const canSpeakAloud = isVoiceEnabled() && !isListening && !opts.silent && (typeof window !== 'undefined' && 'speechSynthesis' in window);
+    const hasTts = typeof window !== 'undefined' && 'speechSynthesis' in window;
+    const canSpeakAloud = isVoiceEnabled() && !isListening && !opts.silent && hasTts;
+    if (!hasTts && isVoiceEnabled()) {
+      lastTtsDiagnostic = isEn()
+        ? 'This browser does not support voice synthesis.'
+        : 'הדפדפן הזה לא תומך בהקראה קולית.';
+    }
+
     updateSpeechBubbleUi(finalText, mood, canSpeakAloud);
 
     if (!canSpeakAloud) return;
 
-    stopBorisSpeech();
-    setBorisSpeakingUi(true);
+    const spoken = cleanTextForTts(finalText);
+    if (!spoken) return;
 
-    // Play subtle tired sigh/pant right before he talks
-    playBorisBreath(breath);
+    if (borisSpeakTimer) { clearTimeout(borisSpeakTimer); borisSpeakTimer = null; }
+    if (borisSpeakSafetyTimer) { clearTimeout(borisSpeakSafetyTimer); borisSpeakSafetyTimer = null; }
 
-    const delayMs = breath === 'pant' ? 460 : (breath === 'sigh' ? 300 : (breath === 'relief' ? 280 : 60));
-    borisSpeakTimer = setTimeout(() => {
-      borisSpeakTimer = null;
-      if (isListening || !isVoiceEnabled()) {
-        setBorisSpeakingUi(false);
-        return;
-      }
-      try {
-        const spoken = cleanTextForTts(finalText);
-        if (!spoken) {
-          setBorisSpeakingUi(false);
-          return;
-        }
-        const utter = new SpeechSynthesisUtterance(spoken);
-        const enMode = isEn();
-        utter.lang = enMode ? 'en-US' : 'he-IL';
-        const chosenVoice = pickBorisVoice(enMode);
-        if (chosenVoice) utter.voice = chosenVoice;
-
-        // Deeper & slower as Boris gets more exhausted
-        const tiredFactor = Math.min(1, Math.max(0, borisFatigue / 100));
-        utter.pitch = Number((0.83 - tiredFactor * 0.11).toFixed(2)); // 0.83 -> 0.72 (gruff veteran)
-        utter.rate = Number((0.93 - tiredFactor * 0.11).toFixed(2));  // 0.93 -> 0.82 (dragging & tired)
-        utter.volume = 1.0;
-
-        utter.onstart = () => setBorisSpeakingUi(true);
-        utter.onend = () => {
-          if (borisSpeakSafetyTimer) { clearTimeout(borisSpeakSafetyTimer); borisSpeakSafetyTimer = null; }
-          setBorisSpeakingUi(false);
-        };
-        utter.onerror = () => {
-          if (borisSpeakSafetyTimer) { clearTimeout(borisSpeakSafetyTimer); borisSpeakSafetyTimer = null; }
-          setBorisSpeakingUi(false);
-        };
-
-        try { window.speechSynthesis.resume(); } catch (e) {}
-        window.speechSynthesis.speak(utter);
-
-        // Safety stop in case an Android WebView fails to fire onend
-        const estMs = Math.max(3500, Math.min(12000, spoken.length * 105));
-        borisSpeakSafetyTimer = setTimeout(() => {
-          setBorisSpeakingUi(false);
-        }, estMs);
-      } catch (e) {
-        setBorisSpeakingUi(false);
-      }
-    }, delayMs);
+    // Synchronous call preserves mobile Chrome/Android user-gesture activation!
+    // Only use a short delay when explicitly coming right out of SpeechRecognition mic release.
+    const delayMs = Number(opts.delayMs || 0);
+    if (delayMs > 0) {
+      borisSpeakTimer = setTimeout(() => {
+        borisSpeakTimer = null;
+        dispatchTtsUtterance(spoken, breath, false);
+      }, delayMs);
+    } else {
+      dispatchTtsUtterance(spoken, breath, false);
+    }
   }
 
   function pickLine(arr) {
@@ -2144,11 +2265,14 @@ window.BorisAssistant = (function () {
       breath: breathType,
       mood: scenario === 'coffee' ? '☕' : (scenario === 'draft_close' || scenario === 'exec_close' ? '😮‍💨' : undefined),
       fatigueDelta: deltaMap[scenario] || 8,
-      allowExhaustedTail: scenario.startsWith('exec_') || scenario === 'draft_report'
+      allowExhaustedTail: scenario.startsWith('exec_') || scenario === 'draft_report',
+      delayMs: vars.delayMs || 0
     });
   }
 
   function giveCoffee() {
+    unlockBorisTtsSync();
+    lastTtsDiagnostic = '';
     borisFatigue = 10;
     lastBorisActivityTs = Date.now();
     speakBorisScenario('coffee');
@@ -2156,6 +2280,8 @@ window.BorisAssistant = (function () {
 
   function replayLastLine() {
     if (!lastBorisLine) return;
+    unlockBorisTtsSync();
+    lastTtsDiagnostic = '';
     if (!isVoiceEnabled()) setVoiceEnabled(true);
     speakBoris(lastBorisLine, { breath: lastBorisBreath || 'sigh', mood: lastBorisMood || '😮‍💨', fatigueDelta: 3 });
   }
@@ -2174,6 +2300,7 @@ window.BorisAssistant = (function () {
       stopVoiceListening();
       return;
     }
+    unlockBorisTtsSync();
     stopBorisSpeech();
     updateSpeechBubbleUi(
       isEn() ? 'Listening... keep it short, I am wiped out.' : 'שומע... דבר קצר ולעניין, אין לי כוח להרצאות.',
@@ -2228,7 +2355,7 @@ window.BorisAssistant = (function () {
         isListening = false;
         updateVoiceButtonUi();
         const textNow = (inp ? inp.value : '').trim();
-        if (textNow) analyzeInputCommand(textNow);
+        if (textNow) analyzeInputCommand(textNow, '', { afterMic: true });
       };
 
       recognition.start();
@@ -2401,6 +2528,7 @@ window.BorisAssistant = (function () {
 
   function openModal() {
     if (!canAccessBoris(true)) return;
+    unlockBorisTtsSync();
     ensureDomInjected();
     currentDraft = null;
     syncModalHeaderUi();
@@ -2458,40 +2586,41 @@ window.BorisAssistant = (function () {
     analyzeInputCommand(text);
   }
 
-  function speakForCurrentDraft() {
+  function speakForCurrentDraft(delayMs = 0) {
     if (!currentDraft) return;
     const d = currentDraft;
     if (d.blockedByRole) {
-      speakBorisScenario('blocked_role');
+      speakBorisScenario('blocked_role', { delayMs });
       return;
     }
     if (d.intent === 'open_ticket') {
       const g = getAllSitesPool().find(x => x.id === d.gardenId);
-      speakBorisScenario('draft_open_ticket', { site: g ? getSiteTitle(g) : '' });
+      speakBorisScenario('draft_open_ticket', { site: g ? getSiteTitle(g) : '', delayMs });
       return;
     }
     if (d.intent === 'site_report') {
       const list = getFilteredTicketsForReportDraft(d);
-      speakBorisScenario('draft_report', { count: list.length });
+      speakBorisScenario('draft_report', { count: list.length, delayMs });
       return;
     }
     if (d.intent === 'add_to_route') {
       speakBorisScenario('draft_route', {
         isSched: d.targetMode === 'schedule',
         count: (d.gardenIds || []).length,
-        date: d.dateLabel || d.dateIso
+        date: d.dateLabel || d.dateIso,
+        delayMs
       });
       return;
     }
     if (d.intent === 'close_ticket') {
-      speakBorisScenario('draft_close');
+      speakBorisScenario('draft_close', { delayMs });
       return;
     }
     if (d.intent === 'add_shopping') {
-      speakBorisScenario('draft_shopping', { item: d.itemName });
+      speakBorisScenario('draft_shopping', { item: d.itemName, delayMs });
       return;
     }
-    speakBorisScenario('unknown');
+    speakBorisScenario('unknown', { delayMs });
   }
 
   function ensureArchiveForReportIfNeeded() {
@@ -2521,15 +2650,17 @@ window.BorisAssistant = (function () {
     return false;
   }
 
-  function analyzeInputCommand(rawText, forcedIntent = '') {
+  function analyzeInputCommand(rawText, forcedIntent = '', opts = {}) {
+    unlockBorisTtsSync();
     document.getElementById('borisFeedbackBox')?.classList.add('hidden');
     currentDraft = parseCommand(rawText, forcedIntent);
     const loadingArchive = ensureArchiveForReportIfNeeded();
     renderDraftCard();
+    const delayMs = opts && opts.afterMic ? 260 : 0;
     if (loadingArchive) {
-      speakBorisScenario('draft_report_loading');
+      speakBorisScenario('draft_report_loading', { delayMs });
     } else {
-      speakForCurrentDraft();
+      speakForCurrentDraft(delayMs);
     }
   }
 
