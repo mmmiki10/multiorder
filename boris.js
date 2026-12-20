@@ -1,5 +1,5 @@
-// MultiOrder Local Command Assistant ("Boris" - Grumpy Exhausted Veteran Field Hand) v3.0
-// 100% Local, Zero External AI Cost, Offline-Ready, Web Speech TTS + Breath/Sigh Synth + Rich Hebrew/English NLP
+// MultiOrder AI Command Assistant ("Boris" - Grumpy Exhausted Veteran Field Hand) v4.0
+// Hybrid Cloud AI Brain (Supabase Edge Function -> Gemini + Neural/ElevenLabs Human Voice) + Full Offline Local Fallback
 window.BorisAssistant = (function () {
   const NAME_STORAGE_KEY = 'mo_boris_name_v1';
   const HISTORY_STORAGE_KEY = 'mo_boris_history_v1';
@@ -14,8 +14,10 @@ window.BorisAssistant = (function () {
   let archiveLoadingForBoris = false;
   let svgUidSeq = 0;
 
-  // Boris Grumpy Voice & Fatigue State
+  // Boris Grumpy Voice, Cloud AI Brain & Fatigue State
   let borisAudioCtx = null;
+  let borisActiveAudioSrc = null;
+  let borisHtmlAudioEl = null;
   let cachedVoices = [];
   let isBorisSpeaking = false;
   let borisSpeakTimer = null;
@@ -28,6 +30,13 @@ window.BorisAssistant = (function () {
   let lastBorisLine = '';
   let lastBorisMood = '😮‍💨';
   let lastBorisBreath = 'sigh';
+  let lastBorisAudioCacheKey = '';
+  let cloudAudioCache = new Map(); // Cache base64 human TTS clips by text for instant replays
+  let cloudConversationLog = [];   // Last 6 turns for natural follow-up questions
+  let cloudBrainState = 'auto';    // 'auto' | 'online_voice' | 'online_ai' | 'local'
+  let cloudLastProvider = '';
+  let cloudRequestSeq = 0;
+  let cloudUnavailableUntilTs = 0;
 
   // ==================== GRITTY HARD-WORKING PERSONA AVATAR (INLINE SVG) ====================
   function getBorisAvatarSvg(size = 36) {
@@ -752,6 +761,19 @@ window.BorisAssistant = (function () {
         else if (hasAnyPhrase(low, fin, ['קניות', 'לקנות', 'הצטיידות', 'shopping'])) topic = 'shopping';
         else if (hasAnyPhrase(low, fin, ['לוז', 'לו ז', 'schedule'])) topic = 'schedule';
         return { intent: 'status_query', topic };
+      }
+
+      // Local Question-vs-Command Gate: site-specific factual questions ("יש נזילה פתוחה בגן תות?", "מה פתוח בגן אגס?", "המפוח בגן תות כבר טופל?", "מי מטפל בגן תות?")
+      const hasCommandImperative = /^(?:תפתח|פתח|תוסיף|הוסף|תרשום|רשום|תכניס|הכנס|תשים|שים|תסגור|סגור|תסמן|סמן|תשבץ|שבץ|תתזמן|תזמן|תזמין|תקנה|open|add|create|close|mark|schedule|buy)/.test(low);
+      const isExplicitQuestion = String(rawOriginal || '').includes('?') ||
+        /^(?:האם|מה|כמה|מי|איפה|מתי|האם יש|יש|כבר|עדיין|נשאר|נשארו|תבדוק|בדוק|is there|are there|what is|whats|did|has|who|where|how many)/.test(low) ||
+        /(?:כבר טופל|כבר טופלה|כבר נסגר|כבר נסגרה|עדיין פתוח|עדיין פתוחה|פתוחה ב|פתוח ב|מטפל ב|אחראי על|already fixed|still open)/.test(low);
+
+      if (!hasCommandImperative && isExplicitQuestion) {
+        const siteHit = findBestSiteInText(cleanedText || rawOriginal);
+        if (siteHit && siteHit.garden) {
+          return { intent: 'answer_question_local', garden: siteHit.garden, rawQuery: cleanedText || rawOriginal };
+        }
       }
     }
 
@@ -1494,6 +1516,103 @@ window.BorisAssistant = (function () {
       };
     }
 
+    // Site-specific factual question (offline local Question-vs-Command fallback)
+    if (intent === 'answer_question_local' && convMatch && convMatch.garden) {
+      const g = convMatch.garden;
+      const gTitle = getSiteTitle(g);
+      const openList = getActiveTicketsForSite(g);
+      const lowQ = normText(convMatch.rawQuery || cleaned);
+      const hintTokens = normForMatch(extractCloseHint(convMatch.rawQuery || cleaned, g)).split(' ').filter(w => w.length >= 2);
+      const en = isEn();
+
+      // Asking who is assigned / responsible for this site
+      if (/(?:מי מטפל|מי אחראי|למי שייך|who handles|assigned)/.test(lowQ)) {
+        const assignee = typeof getRegionalAssignee === 'function' ? getRegionalAssignee(g.region) : '';
+        const reply = en
+          ? (assignee ? `${assignee} handles ${gTitle}.` : `Nobody is assigned to ${gTitle} right now.`)
+          : (assignee ? `${assignee} מטפל ב${gTitle}.` : `אין כרגע איש צוות משויך ל${gTitle}.`);
+        return {
+          raw: original,
+          cleaned,
+          intent: 'answer_question',
+          reply,
+          mood: '📊',
+          breath: 'sigh',
+          answerDetails: {
+            title: en ? `Assignee for ${gTitle}` : `אחראי על ${gTitle}`,
+            bullets: [assignee ? (en ? `Assigned to: ${assignee}` : `משויך ל: ${assignee}`) : (en ? 'Unassigned' : 'לא משויך')],
+            siteId: g.id
+          }
+        };
+      }
+
+      // Asking about a specific issue at that site ("יש נזילה פתוחה בגן תות?" / "המפוח בגן תות כבר טופל?")
+      if (hintTokens.length > 0 && !/(?:מה פתוח|מה נשאר|איזה קריאות|כמה קריאות|what is open)/.test(lowQ)) {
+        const ranked = rankMatchingOpenTickets(openList, hintTokens.join(' ')).filter(r => r.score >= 22);
+        if (ranked.length > 0) {
+          const top = ranked[0].ticket;
+          const reply = en
+            ? `Yes, "${top.title}" at ${gTitle} is still open (${top.status}).`
+            : `כן, "${top.title}" ב${gTitle} עדיין פתוחה (${top.status}).`;
+          return {
+            raw: original,
+            cleaned,
+            intent: 'answer_question',
+            reply,
+            mood: '😮‍💨',
+            breath: 'sigh',
+            answerDetails: {
+              title: en ? `Open match at ${gTitle}` : `סטטוס ב${gTitle}`,
+              bullets: ranked.slice(0, 4).map(r => `${r.ticket.title} — ${r.ticket.status}${r.ticket.priority === 'דחופה' ? ' 🔴' : ''}`),
+              siteId: g.id
+            }
+          };
+        }
+        const reply = en
+          ? `No matching open ticket at ${gTitle} right now. Looks clear or already closed.`
+          : `לא, אין כרגע קריאה פתוחה כזאת ב${gTitle}. או שכבר נסגרה או שעוד לא נפתחה.`;
+        return {
+          raw: original,
+          cleaned,
+          intent: 'answer_question',
+          reply,
+          mood: '😮‍💨',
+          breath: 'sigh',
+          answerDetails: {
+            title: en ? `${gTitle} — Clear` : `${gTitle} — לא נמצאה פתוחה`,
+            bullets: openList.length
+              ? openList.slice(0, 4).map(t => `${t.title} (${t.status})`)
+              : [en ? 'Zero open tickets at this site.' : 'אין בכלל קריאות פתוחות באתר הזה.'],
+            siteId: g.id
+          }
+        };
+      }
+
+      // General site status question ("מה פתוח בגן תות?")
+      const reply = openList.length
+        ? (en
+            ? `At ${gTitle} you have ${openList.length} open work orders. Top one is ${openList[0].title}.`
+            : `ב${gTitle} יש כרגע ${openList.length} קריאות פתוחות. הראשונה היא ${openList[0].title}.`)
+        : (en
+            ? `${gTitle} is completely clean right now. Zero open tickets.`
+            : `${gTitle} נקי לגמרי כרגע, אפס קריאות פתוחות. לפחות מקום אחד שקט.`);
+      return {
+        raw: original,
+        cleaned,
+        intent: 'answer_question',
+        reply,
+        mood: openList.length ? '😮‍💨' : '😏',
+        breath: 'sigh',
+        answerDetails: {
+          title: en ? `${gTitle} (${openList.length} open)` : `${gTitle} (${openList.length} פתוחות)`,
+          bullets: openList.length
+            ? openList.slice(0, 6).map(t => `${t.title} — ${t.status}${t.priority === 'דחופה' ? ' 🔴' : ''}`)
+            : [en ? 'No active defects at this site.' : 'נקי — אין תקלות פתוחות באתר הזה.'],
+          siteId: g.id
+        }
+      };
+    }
+
     // Live field status query ("כמה קריאות פתוחות?", "מה המצב היום?")
     if (intent === 'status_query') {
       const topic = (convMatch && convMatch.topic) || 'overview';
@@ -2091,6 +2210,7 @@ window.BorisAssistant = (function () {
     } catch (e) {}
     if (!enabled) stopBorisSpeech();
     updateVoiceToggleUi();
+    updateCloudModeBadgeUi();
   }
 
   function toggleVoiceOutput() {
@@ -2167,8 +2287,18 @@ window.BorisAssistant = (function () {
     return matching[0];
   }
 
-  // Must be called synchronously inside a user tap/click to unlock mobile Chrome/Android TTS
+  // Must be called synchronously inside a user tap/click to unlock mobile Chrome/Android Web Audio & TTS
   function unlockBorisTtsSync() {
+    try {
+      const ctx = getBorisAudioCtx();
+      if (ctx && ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      if (!borisHtmlAudioEl && typeof Audio !== 'undefined') {
+        borisHtmlAudioEl = new Audio();
+        borisHtmlAudioEl.preload = 'auto';
+      }
+    } catch (e) {}
     if (borisTtsUnlocked) return;
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     try {
@@ -2178,6 +2308,428 @@ window.BorisAssistant = (function () {
       }
       borisTtsUnlocked = true;
     } catch (e) {}
+  }
+
+  // ==================== CLOUD AI BRAIN & HUMAN VOICE AUDIO ENGINE ====================
+  function getBorisCloudEndpoint() {
+    const cfg = (typeof window !== 'undefined' && window.MULTIORDER_CONFIG) ? window.MULTIORDER_CONFIG : {};
+    if (cfg.BORIS_API_ENDPOINT) return String(cfg.BORIS_API_ENDPOINT).trim();
+    const sbBase = String(cfg.SUPABASE_URL || (typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : '')).replace(/\/+$/, '');
+    if (!sbBase) return '';
+    return `${sbBase}/functions/v1/boris-brain`;
+  }
+
+  async function buildCloudRequestHeaders() {
+    const headers = { 'Content-Type': 'application/json' };
+    const cfg = (typeof window !== 'undefined' && window.MULTIORDER_CONFIG) ? window.MULTIORDER_CONFIG : {};
+    const anonKey = String(cfg.SUPABASE_ANON_KEY || (typeof SUPABASE_ANON_KEY !== 'undefined' ? SUPABASE_ANON_KEY : '')).trim();
+    if (anonKey) {
+      headers['apikey'] = anonKey;
+      headers['Authorization'] = `Bearer ${anonKey}`;
+    }
+    try {
+      if (typeof sb !== 'undefined' && sb && sb.auth && sb.auth.getSession) {
+        const { data } = await sb.auth.getSession();
+        const tok = data && data.session && data.session.access_token;
+        if (tok) headers['Authorization'] = `Bearer ${tok}`;
+      }
+    } catch (e) {}
+    return headers;
+  }
+
+  function updateCloudModeBadgeUi() {
+    const badge = document.getElementById('borisBrainBadge');
+    if (!badge) return;
+    const en = isEn();
+    if (cloudBrainState === 'online_voice') {
+      badge.textContent = en ? '🎙️ AI + Human Voice' : '🎙️ AI + קול אנושי';
+      badge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-emerald-400/20 text-emerald-200 border-emerald-400/40';
+    } else if (cloudBrainState === 'online_ai') {
+      badge.textContent = en ? '🧠 Cloud AI' : '🧠 AI חכם';
+      badge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-sky-400/20 text-sky-200 border-sky-400/40';
+    } else if (cloudBrainState === 'local') {
+      badge.textContent = en ? '📡 Local' : '📡 מקומי';
+      badge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-white/10 text-stone-300 border-white/20';
+    } else {
+      badge.textContent = en ? '⚡ Smart' : '⚡ חכם';
+      badge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-amber-400/15 text-amber-200 border-amber-400/35';
+    }
+  }
+
+  function base64ToArrayBuffer(b64) {
+    const bin = atob(b64);
+    const len = bin.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes.buffer;
+  }
+
+  function stopCloudAudioPlayback() {
+    if (borisActiveAudioSrc) {
+      try { borisActiveAudioSrc.stop(); } catch (e) {}
+      try { borisActiveAudioSrc.disconnect(); } catch (e) {}
+      borisActiveAudioSrc = null;
+    }
+    if (borisHtmlAudioEl) {
+      try {
+        borisHtmlAudioEl.pause();
+        borisHtmlAudioEl.currentTime = 0;
+      } catch (e) {}
+    }
+  }
+
+  async function playCloudAudioBase64(audioBase64, audioMime = 'audio/mpeg') {
+    if (!audioBase64 || !isVoiceEnabled() || isListening) return false;
+    stopBorisSpeech(true);
+    setBorisSpeakingUi(true);
+
+    // Primary path: Web Audio API (bypasses Android/Chrome async autoplay restrictions once unlocked!)
+    try {
+      const ctx = getBorisAudioCtx();
+      if (ctx) {
+        if (ctx.state === 'suspended') {
+          await ctx.resume().catch(() => {});
+        }
+        const ab = base64ToArrayBuffer(audioBase64);
+        const decoded = await ctx.decodeAudioData(ab.slice(0));
+        if (isListening || !isVoiceEnabled()) {
+          setBorisSpeakingUi(false);
+          return false;
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = decoded;
+        src.connect(ctx.destination);
+        borisActiveAudioSrc = src;
+        src.onended = () => {
+          if (borisActiveAudioSrc === src) borisActiveAudioSrc = null;
+          setBorisSpeakingUi(false);
+        };
+        src.start(0);
+        return true;
+      }
+    } catch (e) {}
+
+    // Fallback path: HTML5 Audio element
+    try {
+      const ab = base64ToArrayBuffer(audioBase64);
+      const blob = new Blob([ab], { type: audioMime || 'audio/mpeg' });
+      const url = URL.createObjectURL(blob);
+      const el = borisHtmlAudioEl || new Audio();
+      borisHtmlAudioEl = el;
+      el.src = url;
+      el.onended = () => {
+        setBorisSpeakingUi(false);
+        try { URL.revokeObjectURL(url); } catch (e) {}
+      };
+      el.onerror = () => {
+        setBorisSpeakingUi(false);
+        try { URL.revokeObjectURL(url); } catch (e) {}
+      };
+      await el.play();
+      return true;
+    } catch (e) {
+      setBorisSpeakingUi(false);
+      return false;
+    }
+  }
+
+  async function requestCloudTtsOnly(text) {
+    if (!text || !isVoiceEnabled() || isListening) return null;
+    if (cloudBrainState === 'local' && Date.now() < cloudUnavailableUntilTs) return null;
+    const endpoint = getBorisCloudEndpoint();
+    if (!endpoint) return null;
+
+    const cacheKey = `${isEn() ? 'en' : 'he'}|${cleanTextForTts(text)}`;
+    if (cloudAudioCache.has(cacheKey)) {
+      return cloudAudioCache.get(cacheKey);
+    }
+
+    try {
+      const headers = await buildCloudRequestHeaders();
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 7500);
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        signal: ctrl.signal,
+        body: JSON.stringify({
+          mode: 'tts_only',
+          text,
+          lang: isEn() ? 'en' : 'he',
+          fatigue: borisFatigue
+        })
+      });
+      clearTimeout(timer);
+      if (!resp.ok) return null;
+      const data = await resp.json();
+      if (data && data.ok && data.audioBase64) {
+        const entry = { audioBase64: data.audioBase64, audioMime: data.audioMime || 'audio/mpeg', voiceProvider: data.voiceProvider || 'cloud' };
+        if (cloudAudioCache.size > 30) {
+          const firstKey = cloudAudioCache.keys().next().value;
+          cloudAudioCache.delete(firstKey);
+        }
+        cloudAudioCache.set(cacheKey, entry);
+        cloudBrainState = 'online_voice';
+        cloudLastProvider = entry.voiceProvider;
+        updateCloudModeBadgeUi();
+        return entry;
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function buildBorisCloudContextPayload() {
+    const now = new Date();
+    const heDays = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+    const enDays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const pool = getAllSitesPool();
+    const allTickets = (typeof tickets !== 'undefined' && Array.isArray(tickets)) ? tickets : [];
+    const openTickets = allTickets.filter(t => t && t.status !== 'טופלה').slice(0, 90).map(t => {
+      const ctx = typeof resolveTicketContext === 'function' ? resolveTicketContext(t) : {};
+      return {
+        id: t.id,
+        siteId: ctx.garden ? ctx.garden.id : '',
+        siteName: ctx.displayName || t.kindergarten || '',
+        title: t.title || '',
+        status: t.status || 'פתוחה',
+        priority: t.priority || 'רגילה',
+        category: t.category || 'כללי',
+        assignedTo: t.assigned_to || ''
+      };
+    });
+
+    const routeIds = (typeof dailyRoute !== 'undefined' && Array.isArray(dailyRoute.gardenIds)) ? dailyRoute.gardenIds : [];
+    const routeSites = routeIds.map(id => {
+      const g = pool.find(x => x.id === id);
+      return g ? getSiteTitle(g) : '';
+    }).filter(Boolean);
+
+    const shopPreview = (typeof shoppingItems !== 'undefined' && Array.isArray(shoppingItems))
+      ? shoppingItems.filter(it => it && it.status !== 'bought').slice(0, 15).map(it => `${it.name}${it.qty > 1 ? ' x' + it.qty : ''}${it.gardenLabel ? ' (' + it.gardenLabel + ')' : ''}`)
+      : [];
+
+    const todayIso = toIsoDate(now);
+    const schedPreview = (typeof upcomingSchedule !== 'undefined' && Array.isArray(upcomingSchedule))
+      ? upcomingSchedule.filter(it => it && !it.done && (!it.date || it.date >= todayIso)).slice(0, 15).map(it => `${it.date}: ${it.gardenName || ''}${it.notes ? ' - ' + it.notes : ''}`)
+      : [];
+
+    const cats = (window.TenantEngine && window.TenantEngine.getCategories)
+      ? window.TenantEngine.getCategories()
+      : ['כללי', 'אינסטלציה', 'חשמל', 'מיזוג', 'נגרות ואלומיניום', 'מסגרות ובנייה', 'בטיחות וחצר'];
+
+    return {
+      todayIso,
+      currentTime: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+      dayOfWeek: isEn() ? enDays[now.getDay()] : `יום ${heDays[now.getDay()]}`,
+      actorName: getCurrentUserActorName(),
+      stats: computeLiveFieldSnapshot(),
+      categories: cats,
+      routeSites,
+      shoppingPreview: shopPreview,
+      schedulePreview: schedPreview,
+      sites: pool.slice(0, 120).map(g => ({
+        id: g.id,
+        name: getSiteTitle(g),
+        town: g.town || '',
+        address: g.address || '',
+        region: g.region || ''
+      })),
+      openTickets
+    };
+  }
+
+  async function callBorisCloudBrain(rawText) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
+    if (Date.now() < cloudUnavailableUntilTs) return null;
+    const endpoint = getBorisCloudEndpoint();
+    if (!endpoint) return null;
+
+    try {
+      const headers = await buildCloudRequestHeaders();
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 11000);
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        signal: ctrl.signal,
+        body: JSON.stringify({
+          mode: 'chat_and_parse',
+          text: rawText,
+          lang: isEn() ? 'en' : 'he',
+          assistantName: getAssistantName(),
+          role: getCurrentRoleKey(),
+          fatigue: borisFatigue,
+          wantAudio: isVoiceEnabled(),
+          history: cloudConversationLog.slice(-6),
+          context: buildBorisCloudContextPayload()
+        })
+      });
+      clearTimeout(timer);
+
+      if (resp.status === 404) {
+        // Edge Function not deployed yet — stay local for 3 minutes before retrying
+        cloudBrainState = 'local';
+        cloudUnavailableUntilTs = Date.now() + 180000;
+        updateCloudModeBadgeUi();
+        return null;
+      }
+      if (!resp.ok) return null;
+      const data = await resp.json();
+      if (!data || !data.ok) return null;
+
+      cloudBrainState = data.audioBase64 ? 'online_voice' : 'online_ai';
+      cloudLastProvider = data.voiceProvider || '';
+      updateCloudModeBadgeUi();
+      return data;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function convertCloudResponseToDraft(rawText, cloudData) {
+    const role = getCurrentRoleKey();
+    const intent = String(cloudData.intent || 'chat');
+    const dr = cloudData.draft || {};
+    const pool = getAllSitesPool();
+    const validSiteId = (id) => (id && pool.some(g => g.id === id)) ? id : '';
+
+    // Enforce teacher role guardrails even on cloud responses
+    if (role === 'teacher' && (intent === 'add_to_route' || intent === 'close_ticket' || intent === 'add_shopping')) {
+      return parseCommand(rawText, intent);
+    }
+
+    if (intent === 'voice_control') {
+      return {
+        raw: rawText,
+        cleaned: rawText,
+        intent: 'voice_control',
+        action: dr.voiceAction || 'mute',
+        cloudReply: cloudData.reply || ''
+      };
+    }
+
+    if (intent === 'nav_action') {
+      return {
+        raw: rawText,
+        cleaned: rawText,
+        intent: 'nav_action',
+        target: dr.navTarget || 'route',
+        cloudReply: cloudData.reply || ''
+      };
+    }
+
+    if (intent === 'answer_question') {
+      return {
+        raw: rawText,
+        cleaned: rawText,
+        intent: 'answer_question',
+        reply: cloudData.reply || '',
+        mood: cloudData.mood || '📊',
+        breath: cloudData.breath || 'sigh',
+        answerDetails: cloudData.answerDetails || null
+      };
+    }
+
+    if (intent === 'chat') {
+      return {
+        raw: rawText,
+        cleaned: rawText,
+        intent: 'chat',
+        topic: 'cloud_chat',
+        reply: cloudData.reply || '',
+        mood: cloudData.mood || '😮‍💨',
+        breath: cloudData.breath || 'sigh'
+      };
+    }
+
+    if (intent === 'open_ticket') {
+      let gId = validSiteId(dr.gardenId);
+      if (!gId) {
+        const hit = findBestSiteInText(rawText, pool);
+        if (hit && hit.garden) gId = hit.garden.id;
+      }
+      const g = pool.find(x => x.id === gId) || null;
+      const cleanTitle = String(dr.title || '').trim() || extractCleanTicketTitle(stripWakeWordAndFillers(rawText), g);
+      return {
+        raw: rawText,
+        cleaned: stripWakeWordAndFillers(rawText),
+        intent: 'open_ticket',
+        gardenId: gId,
+        unmatchedSiteHint: gId ? '' : extractUnmatchedSiteHint(rawText),
+        title: cleanTitle,
+        titleManuallyEdited: false,
+        category: dr.category || ((window.TenantEngine && window.TenantEngine.guessCategory) ? window.TenantEngine.guessCategory(cleanTitle) : 'כללי'),
+        priority: ['רגילה', 'גבוהה', 'דחופה'].includes(dr.priority) ? dr.priority : detectPriorityFromText(rawText),
+        notes: ''
+      };
+    }
+
+    if (intent === 'add_to_route') {
+      const ids = Array.isArray(dr.gardenIds) ? dr.gardenIds.map(validSiteId).filter(Boolean) : [];
+      if (!ids.length && dr.gardenId && validSiteId(dr.gardenId)) ids.push(validSiteId(dr.gardenId));
+      const fallbackDate = extractTargetDateFromText(rawText);
+      const targetMode = (dr.targetMode === 'schedule' || dr.targetMode === 'route') ? dr.targetMode : fallbackDate.mode;
+      return {
+        raw: rawText,
+        cleaned: stripWakeWordAndFillers(rawText),
+        intent: 'add_to_route',
+        gardenIds: ids.length ? ids : findMultipleSitesInText(rawText, pool).map(g => g.id),
+        targetMode,
+        dateIso: /^\d{4}-\d{2}-\d{2}$/.test(String(dr.dateIso || '')) ? dr.dateIso : fallbackDate.dateIso,
+        dateLabel: dr.dateLabel || fallbackDate.label,
+        timeSlot: dr.timeSlot || extractTimeWindowFromText(rawText),
+        scheduleNotes: dr.scheduleNotes || ''
+      };
+    }
+
+    if (intent === 'close_ticket') {
+      const allT = (typeof tickets !== 'undefined' && Array.isArray(tickets)) ? tickets : [];
+      let selId = dr.selectedTicketId && allT.some(t => String(t.id) === String(dr.selectedTicketId) && t.status !== 'טופלה')
+        ? dr.selectedTicketId
+        : '';
+      let gId = validSiteId(dr.gardenId);
+      if (selId && !gId) {
+        const tObj = allT.find(t => String(t.id) === String(selId));
+        if (tObj && typeof resolveTicketContext === 'function') gId = resolveTicketContext(tObj).garden?.id || '';
+      }
+      return {
+        raw: rawText,
+        cleaned: stripWakeWordAndFillers(rawText),
+        intent: 'close_ticket',
+        gardenId: gId,
+        hint: dr.title || '',
+        selectedTicketId: selId,
+        closeNotes: dr.closeNotes || ''
+      };
+    }
+
+    if (intent === 'add_shopping') {
+      const gId = validSiteId(dr.gardenId);
+      const localShop = extractShoppingDraft(stripWakeWordAndFillers(rawText), pool.find(x => x.id === gId) || null);
+      return {
+        raw: rawText,
+        cleaned: stripWakeWordAndFillers(rawText),
+        intent: 'add_shopping',
+        gardenId: gId,
+        itemName: String(dr.itemName || '').trim() || localShop.itemName,
+        qty: Math.max(1, parseInt(dr.qty, 10) || localShop.qty || 1),
+        category: dr.category || ((typeof guessShoppingCategoryFromText === 'function') ? guessShoppingCategoryFromText(dr.itemName || rawText) : 'כללי'),
+        notes: ''
+      };
+    }
+
+    if (intent === 'site_report') {
+      const localRep = parseCommand(rawText, 'site_report');
+      return {
+        ...localRep,
+        targetVal: dr.targetVal || localRep.targetVal || '__ALL__',
+        reportScope: ['active', 'done', 'urgent', 'waiting', 'all'].includes(dr.reportScope) ? dr.reportScope : localRep.reportScope,
+        reportDateScope: ['all', 'today', 'yesterday', 'week', 'month'].includes(dr.reportDateScope) ? dr.reportDateScope : localRep.reportDateScope,
+        actorScope: (dr.actorScope === 'mine' || dr.actorScope === 'all') ? dr.actorScope : localRep.actorScope
+      };
+    }
+
+    return parseCommand(rawText);
   }
 
   function getBorisAudioCtx() {
@@ -2282,6 +2834,7 @@ window.BorisAssistant = (function () {
   }
 
   function stopBorisSpeech(forceCancel = true) {
+    stopCloudAudioPlayback();
     if (borisSpeakTimer) {
       clearTimeout(borisSpeakTimer);
       borisSpeakTimer = null;
@@ -2515,26 +3068,70 @@ window.BorisAssistant = (function () {
     lastBorisMood = mood;
     lastBorisBreath = breath;
 
-    const hasTts = typeof window !== 'undefined' && 'speechSynthesis' in window;
-    const canSpeakAloud = isVoiceEnabled() && !isListening && !opts.silent && hasTts;
-    if (!hasTts && isVoiceEnabled()) {
+    const spoken = cleanTextForTts(finalText);
+    const cacheKey = `${isEn() ? 'en' : 'he'}|${spoken}`;
+    lastBorisAudioCacheKey = cacheKey;
+
+    // Cache incoming cloud human voice clip for instant replay
+    if (opts.audioBase64) {
+      if (cloudAudioCache.size > 30) {
+        const firstKey = cloudAudioCache.keys().next().value;
+        cloudAudioCache.delete(firstKey);
+      }
+      cloudAudioCache.set(cacheKey, {
+        audioBase64: opts.audioBase64,
+        audioMime: opts.audioMime || 'audio/mpeg',
+        voiceProvider: opts.voiceProvider || 'cloud'
+      });
+    }
+
+    const cachedClip = cloudAudioCache.get(cacheKey) || null;
+    const hasBrowserTts = typeof window !== 'undefined' && 'speechSynthesis' in window;
+    const canSpeakAloud = isVoiceEnabled() && !isListening && !opts.silent && (Boolean(cachedClip) || cloudBrainState === 'online_voice' || hasBrowserTts);
+
+    if (!canSpeakAloud && !hasBrowserTts && isVoiceEnabled() && !opts.silent) {
       lastTtsDiagnostic = isEn()
         ? 'This browser does not support voice synthesis.'
         : 'הדפדפן הזה לא תומך בהקראה קולית.';
+    } else if (cachedClip) {
+      lastTtsDiagnostic = '';
     }
 
     updateSpeechBubbleUi(finalText, mood, canSpeakAloud);
 
-    if (!canSpeakAloud) return;
-
-    const spoken = cleanTextForTts(finalText);
-    if (!spoken) return;
+    if (!canSpeakAloud || !spoken) return;
 
     if (borisSpeakTimer) { clearTimeout(borisSpeakTimer); borisSpeakTimer = null; }
     if (borisSpeakSafetyTimer) { clearTimeout(borisSpeakSafetyTimer); borisSpeakSafetyTimer = null; }
 
-    // Synchronous call preserves mobile Chrome/Android user-gesture activation!
-    // Only use a short delay when explicitly coming right out of SpeechRecognition mic release.
+    // Path A: Play Human Cloud Audio (ElevenLabs / Azure Neural / Gemini Expressive TTS)
+    if (cachedClip && cachedClip.audioBase64) {
+      playCloudAudioBase64(cachedClip.audioBase64, cachedClip.audioMime).then(ok => {
+        if (!ok && hasBrowserTts && isVoiceEnabled() && !isListening) {
+          dispatchTtsUtterance(spoken, breath, false);
+        }
+      });
+      return;
+    }
+
+    // Path B: If Cloud Human Voice is active on this workspace, fetch human TTS for confirmations/coffee/greetings too
+    if (cloudBrainState === 'online_voice' && !opts.localOnly) {
+      requestCloudTtsOnly(spoken).then(clip => {
+        if (clip && clip.audioBase64 && lastBorisAudioCacheKey === cacheKey) {
+          playCloudAudioBase64(clip.audioBase64, clip.audioMime).then(ok => {
+            if (!ok && hasBrowserTts && isVoiceEnabled() && !isListening) {
+              dispatchTtsUtterance(spoken, breath, false);
+            }
+          });
+        } else if (hasBrowserTts && isVoiceEnabled() && !isListening && lastBorisAudioCacheKey === cacheKey) {
+          dispatchTtsUtterance(spoken, breath, false);
+        }
+      });
+      return;
+    }
+
+    // Path C: Local browser TTS fallback (synchronous for Android Chrome user-gesture compliance)
+    if (!hasBrowserTts) return;
     const delayMs = Number(opts.delayMs || 0);
     if (delayMs > 0) {
       borisSpeakTimer = setTimeout(() => {
@@ -2895,6 +3492,7 @@ window.BorisAssistant = (function () {
               <div class="flex items-center gap-1.5 flex-wrap">
                 <h3 id="borisModalNameTitle" class="text-base sm:text-lg font-extrabold text-white leading-tight">בוריס</h3>
                 <span id="borisRoleBadge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border">👔 מנהל אזור</span>
+                <span id="borisBrainBadge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-amber-400/15 text-amber-200 border-amber-400/35">⚡ חכם</span>
               </div>
               <p id="borisModalSubtitle" class="text-[11px] font-semibold text-amber-200/90 truncate mt-0.5">איש שטח ותיק • תגיד מה צריך, אני סוגר לך פינה</p>
             </div>
@@ -3120,6 +3718,44 @@ window.BorisAssistant = (function () {
       executeNavTarget(d.target);
       return;
     }
+    if (d.intent === 'answer_question') {
+      speakBoris(d.reply, {
+        breath: d.breath || 'sigh',
+        mood: d.mood || '📊',
+        fatigueDelta: 6,
+        delayMs,
+        audioBase64: d._cloudAudioBase64 || null,
+        audioMime: d._cloudAudioMime || null,
+        voiceProvider: d._cloudVoiceProvider || ''
+      });
+      return;
+    }
+    if (d.intent === 'answer_question') {
+      const det = d.answerDetails || {};
+      const bullets = Array.isArray(det.bullets) ? det.bullets.filter(Boolean) : [];
+      const siteObj = det.siteId ? getAllSitesPool().find(x => x.id === det.siteId) : null;
+      box.innerHTML = `
+        <div class="bg-white border-2 border-sky-500 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-stone-900">💡 ${esc(det.title || (en ? 'Answer from your live data' : 'תשובה מהנתונים שלך'))}</span>
+            <span class="text-[10px] font-extrabold bg-sky-100 text-sky-900 px-2 py-0.5 rounded-full">${en ? 'Question' : 'שאלה'}</span>
+          </div>
+          ${bullets.length ? `
+            <ul class="space-y-1 text-xs font-bold text-stone-700 bg-stone-50 border border-stone-200 rounded-xl p-2.5">
+              ${bullets.map(item => `<li class="leading-snug">• ${esc(item)}</li>`).join('')}
+            </ul>
+          ` : ''}
+          ${siteObj ? `
+            <div class="flex flex-wrap gap-1.5 pt-0.5">
+              <button type="button" onclick="BorisAssistant.runSampleCommand('${escA(en ? 'Open ticket at ' + getSiteTitle(siteObj) : 'תפתח קריאה ב' + getSiteTitle(siteObj))}')" class="bg-stone-900 hover:bg-stone-800 text-amber-300 text-[11px] font-extrabold px-3 py-1.5 rounded-xl transition">➕ ${en ? 'Open Ticket Here' : 'פתח קריאה כאן'}</button>
+              <button type="button" onclick="BorisAssistant.runSampleCommand('${escA(en ? 'Defect report for ' + getSiteTitle(siteObj) : 'דוח ליקויים ב' + getSiteTitle(siteObj))}')" class="bg-stone-100 hover:bg-stone-200 border border-stone-300 text-stone-900 text-[11px] font-extrabold px-3 py-1.5 rounded-xl transition">📊 ${en ? 'Site Report' : 'דוח לאתר'}</button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+      return;
+    }
+
     if (d.intent === 'chat') {
       const moodMap = {
         hear_check: '👂',
@@ -3135,10 +3771,13 @@ window.BorisAssistant = (function () {
         goodbye: '👋'
       };
       speakBoris(d.reply, {
-        breath: d.topic === 'tired_talk' ? 'pant' : 'sigh',
-        mood: moodMap[d.topic] || '😮‍💨',
+        breath: d.breath || (d.topic === 'tired_talk' ? 'pant' : 'sigh'),
+        mood: d.mood || moodMap[d.topic] || '😮‍💨',
         fatigueDelta: d.topic === 'thanks_praise' ? -4 : 5,
-        delayMs
+        delayMs,
+        audioBase64: d._cloudAudioBase64 || null,
+        audioMime: d._cloudAudioMime || null,
+        voiceProvider: d._cloudVoiceProvider || ''
       });
       return;
     }
@@ -3208,9 +3847,16 @@ window.BorisAssistant = (function () {
     return false;
   }
 
-  function analyzeInputCommand(rawText, forcedIntent = '', opts = {}) {
-    unlockBorisTtsSync();
-    document.getElementById('borisFeedbackBox')?.classList.add('hidden');
+  function pushCloudConversationTurn(role, text) {
+    const clean = String(text || '').trim();
+    if (!clean) return;
+    cloudConversationLog.push({ role, text: clean.slice(0, 260) });
+    if (cloudConversationLog.length > 8) {
+      cloudConversationLog = cloudConversationLog.slice(-8);
+    }
+  }
+
+  function runLocalAnalyzeFlow(rawText, forcedIntent = '', opts = {}) {
     currentDraft = parseCommand(rawText, forcedIntent);
     const loadingArchive = ensureArchiveForReportIfNeeded();
     renderDraftCard();
@@ -3220,6 +3866,85 @@ window.BorisAssistant = (function () {
     } else {
       speakForCurrentDraft(delayMs);
     }
+  }
+
+  function analyzeInputCommand(rawText, forcedIntent = '', opts = {}) {
+    unlockBorisTtsSync();
+    document.getElementById('borisFeedbackBox')?.classList.add('hidden');
+
+    const cleanRaw = String(rawText || '').trim();
+    if (!cleanRaw) return;
+
+    // If user explicitly tapped a manual intent button or we are offline / cloud endpoint unavailable -> run local immediately
+    const endpoint = getBorisCloudEndpoint();
+    const canTryCloud = !forcedIntent && Boolean(endpoint) && (typeof navigator === 'undefined' || navigator.onLine !== false) && Date.now() >= cloudUnavailableUntilTs;
+
+    if (!canTryCloud) {
+      runLocalAnalyzeFlow(cleanRaw, forcedIntent, opts);
+      return;
+    }
+
+    const reqId = ++cloudRequestSeq;
+    stopBorisSpeech(true);
+    updateSpeechBubbleUi(
+      isEn() ? 'Hold on, let me think... my head is heavy today...' : 'שנייה, תן לי רגע לחשוב... הראש שלי כבד היום...',
+      '😮‍💨',
+      false
+    );
+    const prev = document.getElementById('borisPreviewArea');
+    if (prev) {
+      prev.innerHTML = `
+        <div class="bg-white border border-stone-300 rounded-2xl p-3 flex items-center justify-center gap-2 text-xs font-extrabold text-stone-600">
+          <span class="w-4 h-4 rounded-full border-2 border-amber-600 border-t-transparent animate-spin inline-block"></span>
+          <span>${isEn() ? 'Boris is checking your data...' : `${esc(getAssistantName())} בודק בנתונים...`}</span>
+        </div>
+      `;
+    }
+
+    callBorisCloudBrain(cleanRaw).then(cloudData => {
+      if (reqId !== cloudRequestSeq) return; // Superseded by a newer command
+      if (!cloudData) {
+        runLocalAnalyzeFlow(cleanRaw, forcedIntent, opts);
+        return;
+      }
+
+      pushCloudConversationTurn('user', cleanRaw);
+      if (cloudData.reply) pushCloudConversationTurn('assistant', cloudData.reply);
+
+      currentDraft = convertCloudResponseToDraft(cleanRaw, cloudData);
+      if (cloudData.audioBase64) {
+        currentDraft._cloudAudioBase64 = cloudData.audioBase64;
+        currentDraft._cloudAudioMime = cloudData.audioMime || 'audio/mpeg';
+        currentDraft._cloudVoiceProvider = cloudData.voiceProvider || 'cloud';
+      }
+
+      const loadingArchive = ensureArchiveForReportIfNeeded();
+      renderDraftCard();
+
+      // Always speak Boris's natural AI reply (with human cloud voice if returned!)
+      if (currentDraft.intent === 'voice_control' || currentDraft.intent === 'nav_action') {
+        speakForCurrentDraft(0);
+        return;
+      }
+
+      if (cloudData.reply) {
+        speakBoris(cloudData.reply, {
+          mood: cloudData.mood || '😮‍💨',
+          breath: cloudData.breath || 'sigh',
+          fatigueDelta: currentDraft.intent === 'chat' ? 5 : 10,
+          audioBase64: cloudData.audioBase64 || null,
+          audioMime: cloudData.audioMime || null,
+          voiceProvider: cloudData.voiceProvider || ''
+        });
+      } else if (loadingArchive) {
+        speakBorisScenario('draft_report_loading');
+      } else {
+        speakForCurrentDraft(0);
+      }
+    }).catch(() => {
+      if (reqId !== cloudRequestSeq) return;
+      runLocalAnalyzeFlow(cleanRaw, forcedIntent, opts);
+    });
   }
 
   function showExecutionSuccess(message, opts = {}) {
