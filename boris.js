@@ -1,11 +1,11 @@
-// MultiOrder AI Command Assistant ("Boris" - Grumpy Exhausted Veteran Field Hand) v4.1
+// MultiOrder AI Command Assistant ("Boris" - Grumpy Exhausted Veteran Field Hand) v4.2
 // Hybrid Cloud AI Brain (Supabase Edge Function -> Gemini + Neural/ElevenLabs Human Voice) + Full Offline Local Fallback
 window.BorisAssistant = (function () {
   const NAME_STORAGE_KEY = 'mo_boris_name_v1';
   const HISTORY_STORAGE_KEY = 'mo_boris_history_v1';
   const VOICE_STORAGE_KEY = 'mo_boris_voice_v1';
   const CLOUD_VOICE_OK_KEY = 'mo_boris_cloud_voice_ok_v1';
-  const AUDIO_IDB_NAME = 'mo_boris_audio_cache_v1';
+  const AUDIO_IDB_NAME = 'mo_boris_audio_cache_v2';
   const AUDIO_IDB_STORE = 'clips';
   const MAX_HISTORY = 6;
 
@@ -2451,6 +2451,7 @@ window.BorisAssistant = (function () {
   function openBorisAudioDb() {
     if (borisAudioDbPromise) return borisAudioDbPromise;
     if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+    try { indexedDB.deleteDatabase('mo_boris_audio_cache_v1'); } catch (e) {}
     borisAudioDbPromise = new Promise((resolve) => {
       try {
         const req = indexedDB.open(AUDIO_IDB_NAME, 1);
@@ -2472,7 +2473,10 @@ window.BorisAssistant = (function () {
   }
 
   async function getCachedClipPersistent(cacheKey) {
-    if (cloudAudioCache.has(cacheKey)) return cloudAudioCache.get(cacheKey);
+    if (cloudAudioCache.has(cacheKey)) {
+      const hit = cloudAudioCache.get(cacheKey);
+      if (!cloudLastProvider || !hit.voiceProvider || hit.voiceProvider === cloudLastProvider) return hit;
+    }
     try {
       const db = await openBorisAudioDb();
       if (!db) return null;
@@ -2483,7 +2487,7 @@ window.BorisAssistant = (function () {
           const req = store.get(cacheKey);
           req.onsuccess = () => {
             const rec = req.result;
-            if (rec && rec.audioBase64) {
+            if (rec && rec.audioBase64 && (!cloudLastProvider || !rec.voiceProvider || rec.voiceProvider === cloudLastProvider)) {
               const entry = {
                 audioBase64: rec.audioBase64,
                 audioMime: rec.audioMime || 'audio/wav',
