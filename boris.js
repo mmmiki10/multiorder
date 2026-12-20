@@ -1,11 +1,11 @@
-// MultiOrder AI Command Assistant ("Boris" - Grumpy Exhausted Veteran Field Hand) v4.3
+// MultiOrder AI Command Assistant ("Boris" - Grumpy Exhausted Veteran Field Hand) v4.4
 // Hybrid Cloud AI Brain (Supabase Edge Function -> Gemini + Neural/ElevenLabs Human Voice) + Full Offline Local Fallback
 window.BorisAssistant = (function () {
   const NAME_STORAGE_KEY = 'mo_boris_name_v1';
   const HISTORY_STORAGE_KEY = 'mo_boris_history_v1';
   const VOICE_STORAGE_KEY = 'mo_boris_voice_v1';
   const CLOUD_VOICE_OK_KEY = 'mo_boris_cloud_voice_ok_v1';
-  const AUDIO_IDB_NAME = 'mo_boris_audio_cache_v2';
+  const AUDIO_IDB_NAME = 'mo_boris_audio_cache_v3';
   const AUDIO_IDB_STORE = 'clips';
   const MAX_HISTORY = 6;
 
@@ -2351,7 +2351,10 @@ window.BorisAssistant = (function () {
     if (!badge) return;
     const en = isEn();
     if (cloudBrainState === 'online_voice') {
-      badge.textContent = en ? '🎙️ AI + Human Voice' : '🎙️ AI + קול אנושי';
+      const provTag = cloudLastProvider === 'elevenlabs'
+        ? 'ElevenLabs'
+        : (cloudLastProvider === 'azure_neural' ? 'Azure' : 'Gemini');
+      badge.textContent = en ? `🎙️ Boris (${provTag})` : `🎙️ בוריס (${provTag})`;
       badge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-emerald-400/20 text-emerald-200 border-emerald-400/40';
     } else if (cloudBrainState === 'online_ai') {
       badge.textContent = en ? '🧠 Cloud AI' : '🧠 AI חכם';
@@ -2454,7 +2457,7 @@ window.BorisAssistant = (function () {
   function openBorisAudioDb() {
     if (borisAudioDbPromise) return borisAudioDbPromise;
     if (typeof indexedDB === 'undefined') return Promise.resolve(null);
-    try { indexedDB.deleteDatabase('mo_boris_audio_cache_v1'); } catch (e) {}
+    try { indexedDB.deleteDatabase('mo_boris_audio_cache_v1'); indexedDB.deleteDatabase('mo_boris_audio_cache_v2'); } catch (e) {}
     borisAudioDbPromise = new Promise((resolve) => {
       try {
         const req = indexedDB.open(AUDIO_IDB_NAME, 1);
@@ -3208,28 +3211,32 @@ window.BorisAssistant = (function () {
     const canSpeakAloud = isVoiceEnabled() && !isListening && !opts.silent && (Boolean(memClip) || preferCloudVoice || hasBrowserTts);
 
     const serverErrCode = opts.ttsError || '';
+    const isTrulyOffline = !isOnlineNow || !hasCloudEndpoint || (cloudBrainState === 'local' && Date.now() < cloudUnavailableUntilTs);
+
     if (!canSpeakAloud && !hasBrowserTts && isVoiceEnabled() && !opts.silent) {
       lastTtsDiagnostic = isEn()
         ? 'This browser does not support voice synthesis.'
         : 'הדפדפן הזה לא תומך בהקראה קולית.';
     } else if (memClip) {
       lastTtsDiagnostic = '';
-    } else if (opts.skipCloudTtsFetch && serverErrCode) {
+    } else if (opts.skipCloudTtsFetch && !isTrulyOffline) {
+      // Server already attempted Gemini TTS and failed (e.g., 429 rate limit) — do NOT break character with robotic browser voice!
+      const errTag = serverErrCode ? ` (${serverErrCode})` : '';
       lastTtsDiagnostic = isEn()
-        ? `Cloud voice unavailable (${serverErrCode}) — using device voice.`
-        : `קול הענן לא זמין כרגע (${serverErrCode}) — משמיע בקול גיבוי.`;
+        ? `Boris is catching his breath${errTag} — tap 🔊 in a few seconds.`
+        : `בוריס תופס אוויר — עומס רגעי${errTag}. לחץ 🔊 בעוד כמה שניות.`;
     } else if (preferCloudVoice) {
       lastTtsDiagnostic = '';
     }
 
-    updateSpeechBubbleUi(finalText, mood, canSpeakAloud);
+    updateSpeechBubbleUi(finalText, mood, Boolean(memClip || preferCloudVoice || (isTrulyOffline && canSpeakAloud)));
 
     if (!canSpeakAloud || !spoken) return;
 
     if (borisSpeakTimer) { clearTimeout(borisSpeakTimer); borisSpeakTimer = null; }
     if (borisSpeakSafetyTimer) { clearTimeout(borisSpeakSafetyTimer); borisSpeakSafetyTimer = null; }
 
-    // Path A: Instant playback from memory cache (0ms, exact cloud voice)
+    // Path A: Instant playback from memory cache (0ms, exact original Boris voice)
     if (memClip && memClip.audioBase64) {
       playCloudAudioBase64(memClip.audioBase64, memClip.audioMime).then(ok => {
         if (!ok && lastBorisAudioCacheKey === cacheKey) {
@@ -3243,7 +3250,13 @@ window.BorisAssistant = (function () {
       return;
     }
 
-    // Path B: Cloud Voice (checks IndexedDB persistent cache -> 1 clean cloud TTS call; falls back gracefully with exact diagnostic if failed)
+    // If cloud brain already ran and Gemini TTS failed while online, stay silent cleanly (NEVER switch to a different voice!)
+    if (opts.skipCloudTtsFetch && !isTrulyOffline) {
+      setBorisSpeakingUi(false);
+      return;
+    }
+
+    // Path B: Original Boris Cloud Voice (checks IndexedDB persistent cache -> 1 clean cloud TTS call)
     if (preferCloudVoice) {
       setBorisSpeakingUi(true);
       requestCloudTtsOnly(spoken).then(clip => {
@@ -3264,22 +3277,23 @@ window.BorisAssistant = (function () {
           });
           return;
         }
-        // Cloud TTS returned no audio (e.g. 429 quota or network) -> show exact code and fall back to browser voice so Boris is NEVER silent
+        // Only fall back to device voice if genuinely offline or Edge Function missing (404)
+        if (cloudBrainState === 'local' || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+          if (hasBrowserTts) dispatchTtsUtterance(spoken, breath, false);
+          else setBorisSpeakingUi(false);
+          return;
+        }
         const errTag = lastCloudTtsError ? ` (${lastCloudTtsError})` : '';
         lastTtsDiagnostic = isEn()
-          ? `Cloud voice unavailable${errTag} — using backup voice.`
-          : `קול הענן לא החזיר שמע${errTag} — משמיע בקול גיבוי.`;
-        updateSpeechBubbleUi(lastBorisLine, lastBorisMood, hasBrowserTts);
-        if (hasBrowserTts) {
-          dispatchTtsUtterance(spoken, breath, false);
-        } else {
-          setBorisSpeakingUi(false);
-        }
+          ? `Boris is catching his breath${errTag} — tap 🔊 in a few seconds.`
+          : `בוריס תופס אוויר — עומס רגעי${errTag}. לחץ 🔊 בעוד כמה שניות.`;
+        setBorisSpeakingUi(false);
+        updateSpeechBubbleUi(lastBorisLine, lastBorisMood, false);
       });
       return;
     }
 
-    // Path C: Offline / Backup browser TTS fallback
+    // Path C: Offline-only browser TTS fallback
     if (!hasBrowserTts) return;
     const delayMs = Number(opts.delayMs || 0);
     if (delayMs > 0) {
@@ -3306,12 +3320,10 @@ window.BorisAssistant = (function () {
 
     const heBank = {
       open_modal: borisFatigue >= 60 ? [
-        'עוד פעם אתה? רק נשענתי שנייה על הקיר... נו, מה צריך?',
-        'אין לי אוויר היום, בחייאת... תגיד מהר מה צריך ונסגור עניין.'
+        'עוד פעם אתה? רק נשענתי שנייה על הקיר... נו, מה צריך?'
       ] : [
         'אוף... מה עכשיו? רק התיישבתי שנייה...',
-        'נו, דבר מהר, אין לי כוח לסיפורים ארוכים.',
-        'יאללה, מה נשבר הפעם? אני שומע...'
+        'נו, דבר מהר, אין לי כוח לסיפורים ארוכים.'
       ],
       draft_open_ticket: vars.site ? [
         `בסדר, בסדר... מכין לך פתיחת קריאה ב${site}. תבדוק ותאשר לפני שאני נרדם.`,
