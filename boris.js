@@ -1,11 +1,11 @@
-// MultiOrder AI Command Assistant ("Boris" - Grumpy Exhausted Veteran Field Hand) v4.4
+// MultiOrder AI Command Assistant ("Boris" - Grumpy Exhausted Veteran Field Hand) v4.5
 // Hybrid Cloud AI Brain (Supabase Edge Function -> Gemini + Neural/ElevenLabs Human Voice) + Full Offline Local Fallback
 window.BorisAssistant = (function () {
   const NAME_STORAGE_KEY = 'mo_boris_name_v1';
   const HISTORY_STORAGE_KEY = 'mo_boris_history_v1';
   const VOICE_STORAGE_KEY = 'mo_boris_voice_v1';
   const CLOUD_VOICE_OK_KEY = 'mo_boris_cloud_voice_ok_v1';
-  const AUDIO_IDB_NAME = 'mo_boris_audio_cache_v3';
+  const AUDIO_IDB_NAME = 'mo_boris_audio_cache_v4';
   const AUDIO_IDB_STORE = 'clips';
   const MAX_HISTORY = 6;
 
@@ -2457,7 +2457,7 @@ window.BorisAssistant = (function () {
   function openBorisAudioDb() {
     if (borisAudioDbPromise) return borisAudioDbPromise;
     if (typeof indexedDB === 'undefined') return Promise.resolve(null);
-    try { indexedDB.deleteDatabase('mo_boris_audio_cache_v1'); indexedDB.deleteDatabase('mo_boris_audio_cache_v2'); } catch (e) {}
+    try { indexedDB.deleteDatabase('mo_boris_audio_cache_v1'); indexedDB.deleteDatabase('mo_boris_audio_cache_v2'); indexedDB.deleteDatabase('mo_boris_audio_cache_v3'); } catch (e) {}
     borisAudioDbPromise = new Promise((resolve) => {
       try {
         const req = indexedDB.open(AUDIO_IDB_NAME, 1);
@@ -4061,6 +4061,7 @@ window.BorisAssistant = (function () {
       }
 
       if (cloudData.reply) {
+        const isQuotaErr = String(cloudData.ttsError || '').includes('429');
         speakBoris(cloudData.reply, {
           mood: cloudData.mood || '😮‍💨',
           breath: cloudData.breath || 'sigh',
@@ -4068,7 +4069,7 @@ window.BorisAssistant = (function () {
           audioBase64: cloudData.audioBase64 || null,
           audioMime: cloudData.audioMime || null,
           voiceProvider: cloudData.voiceProvider || '',
-          skipCloudTtsFetch: true,
+          skipCloudTtsFetch: Boolean(cloudData.audioBase64) || isQuotaErr,
           ttsError: cloudData.ttsError || ''
         });
       } else if (loadingArchive) {
