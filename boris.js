@@ -1,4 +1,4 @@
-// MultiOrder AI Command Assistant ("Boris" - Grumpy Exhausted Veteran Field Hand) v4.2
+// MultiOrder AI Command Assistant ("Boris" - Grumpy Exhausted Veteran Field Hand) v4.3
 // Hybrid Cloud AI Brain (Supabase Edge Function -> Gemini + Neural/ElevenLabs Human Voice) + Full Offline Local Fallback
 window.BorisAssistant = (function () {
   const NAME_STORAGE_KEY = 'mo_boris_name_v1';
@@ -43,6 +43,7 @@ window.BorisAssistant = (function () {
   })(); // 'auto' | 'online_voice' | 'online_ai' | 'local'
   let borisAudioDbPromise = null;
   let cloudLastProvider = '';
+  let lastCloudTtsError = '';
   let cloudRequestSeq = 0;
   let cloudUnavailableUntilTs = 0;
 
@@ -2391,29 +2392,31 @@ window.BorisAssistant = (function () {
     stopBorisSpeech(true);
     setBorisSpeakingUi(true);
 
-    // Primary path: Web Audio API (bypasses Android/Chrome async autoplay restrictions once unlocked!)
+    // Primary path: Web Audio API (only if AudioContext is truly running — never queue silently on a suspended context!)
     try {
       const ctx = getBorisAudioCtx();
       if (ctx) {
         if (ctx.state === 'suspended') {
           await ctx.resume().catch(() => {});
         }
-        const ab = base64ToArrayBuffer(audioBase64);
-        const decoded = await ctx.decodeAudioData(ab.slice(0));
-        if (isListening || !isVoiceEnabled()) {
-          setBorisSpeakingUi(false);
-          return false;
+        if (ctx.state === 'running') {
+          const ab = base64ToArrayBuffer(audioBase64);
+          const decoded = await ctx.decodeAudioData(ab.slice(0));
+          if (isListening || !isVoiceEnabled()) {
+            setBorisSpeakingUi(false);
+            return false;
+          }
+          const src = ctx.createBufferSource();
+          src.buffer = decoded;
+          src.connect(ctx.destination);
+          borisActiveAudioSrc = src;
+          src.onended = () => {
+            if (borisActiveAudioSrc === src) borisActiveAudioSrc = null;
+            setBorisSpeakingUi(false);
+          };
+          src.start(0);
+          return true;
         }
-        const src = ctx.createBufferSource();
-        src.buffer = decoded;
-        src.connect(ctx.destination);
-        borisActiveAudioSrc = src;
-        src.onended = () => {
-          if (borisActiveAudioSrc === src) borisActiveAudioSrc = null;
-          setBorisSpeakingUi(false);
-        };
-        src.start(0);
-        return true;
       }
     } catch (e) {}
 
@@ -2530,7 +2533,7 @@ window.BorisAssistant = (function () {
     }).catch(() => {});
   }
 
-  async function requestCloudTtsOnly(text, allowRetry = true) {
+  async function requestCloudTtsOnly(text) {
     if (!text || !isVoiceEnabled() || isListening) return null;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
     if (cloudBrainState === 'local' && Date.now() < cloudUnavailableUntilTs) return null;
@@ -2544,47 +2547,48 @@ window.BorisAssistant = (function () {
       return cached;
     }
 
-    const attempts = allowRetry ? 2 : 1;
-    for (let i = 0; i < attempts; i++) {
-      try {
-        const headers = await buildCloudRequestHeaders();
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 15500);
-        const resp = await fetch(endpoint, {
-          method: 'POST',
-          headers,
-          signal: ctrl.signal,
-          body: JSON.stringify({
-            mode: 'tts_only',
-            text,
-            lang: isEn() ? 'en' : 'he',
-            fatigue: borisFatigue
-          })
-        });
-        clearTimeout(timer);
-        if (resp.status === 404) {
-          cloudBrainState = 'local';
-          cloudUnavailableUntilTs = Date.now() + 180000;
-          updateCloudModeBadgeUi();
-          return null;
-        }
-        if (resp.ok) {
-          const data = await resp.json();
-          if (data && data.ok && data.audioBase64) {
-            const entry = {
-              audioBase64: data.audioBase64,
-              audioMime: data.audioMime || 'audio/wav',
-              voiceProvider: data.voiceProvider || 'cloud'
-            };
-            saveClipPersistent(cacheKey, entry);
-            markCloudVoiceConfirmed(entry.voiceProvider);
-            return entry;
-          }
-        }
-      } catch (e) {}
-      if (i === 0 && attempts > 1) {
-        await new Promise((r) => setTimeout(r, 650));
+    try {
+      const headers = await buildCloudRequestHeaders();
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 16500);
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        signal: ctrl.signal,
+        body: JSON.stringify({
+          mode: 'tts_only',
+          text,
+          lang: isEn() ? 'en' : 'he',
+          fatigue: borisFatigue
+        })
+      });
+      clearTimeout(timer);
+      if (resp.status === 404) {
+        cloudBrainState = 'local';
+        cloudUnavailableUntilTs = Date.now() + 180000;
+        lastCloudTtsError = 'HTTP_404';
+        updateCloudModeBadgeUi();
+        return null;
       }
+      if (!resp.ok) {
+        lastCloudTtsError = `HTTP_${resp.status}`;
+        return null;
+      }
+      const data = await resp.json();
+      if (data && data.ok && data.audioBase64) {
+        lastCloudTtsError = '';
+        const entry = {
+          audioBase64: data.audioBase64,
+          audioMime: data.audioMime || 'audio/wav',
+          voiceProvider: data.voiceProvider || 'cloud'
+        };
+        saveClipPersistent(cacheKey, entry);
+        markCloudVoiceConfirmed(entry.voiceProvider);
+        return entry;
+      }
+      lastCloudTtsError = (data && data.ttsError) ? String(data.ttsError) : 'NO_AUDIO_RETURNED';
+    } catch (e) {
+      lastCloudTtsError = (e && e.name === 'AbortError') ? 'CLIENT_TIMEOUT' : 'NETWORK_ERR';
     }
     return null;
   }
@@ -3199,15 +3203,22 @@ window.BorisAssistant = (function () {
     const memClip = cloudAudioCache.get(cacheKey) || null;
     const isOnlineNow = (typeof navigator === 'undefined' || navigator.onLine !== false);
     const hasCloudEndpoint = Boolean(getBorisCloudEndpoint());
-    const preferCloudVoice = !opts.localOnly && hasCloudEndpoint && isOnlineNow && !(cloudBrainState === 'local' && Date.now() < cloudUnavailableUntilTs);
+    const preferCloudVoice = !opts.localOnly && !opts.skipCloudTtsFetch && hasCloudEndpoint && isOnlineNow && !(cloudBrainState === 'local' && Date.now() < cloudUnavailableUntilTs);
     const hasBrowserTts = typeof window !== 'undefined' && 'speechSynthesis' in window;
     const canSpeakAloud = isVoiceEnabled() && !isListening && !opts.silent && (Boolean(memClip) || preferCloudVoice || hasBrowserTts);
 
+    const serverErrCode = opts.ttsError || '';
     if (!canSpeakAloud && !hasBrowserTts && isVoiceEnabled() && !opts.silent) {
       lastTtsDiagnostic = isEn()
         ? 'This browser does not support voice synthesis.'
         : 'הדפדפן הזה לא תומך בהקראה קולית.';
-    } else if (memClip || preferCloudVoice) {
+    } else if (memClip) {
+      lastTtsDiagnostic = '';
+    } else if (opts.skipCloudTtsFetch && serverErrCode) {
+      lastTtsDiagnostic = isEn()
+        ? `Cloud voice unavailable (${serverErrCode}) — using device voice.`
+        : `קול הענן לא זמין כרגע (${serverErrCode}) — משמיע בקול גיבוי.`;
+    } else if (preferCloudVoice) {
       lastTtsDiagnostic = '';
     }
 
@@ -3218,21 +3229,24 @@ window.BorisAssistant = (function () {
     if (borisSpeakTimer) { clearTimeout(borisSpeakTimer); borisSpeakTimer = null; }
     if (borisSpeakSafetyTimer) { clearTimeout(borisSpeakSafetyTimer); borisSpeakSafetyTimer = null; }
 
-    // Path A: Instant playback from memory cache (0ms, exact human voice)
+    // Path A: Instant playback from memory cache (0ms, exact cloud voice)
     if (memClip && memClip.audioBase64) {
       playCloudAudioBase64(memClip.audioBase64, memClip.audioMime).then(ok => {
         if (!ok && lastBorisAudioCacheKey === cacheKey) {
+          lastTtsDiagnostic = isEn()
+            ? 'Browser blocked audio — tap 🔊 to hear Boris.'
+            : 'הדפדפן חסם השמעה — לחץ על 🔊 בבועה כדי לשמוע.';
+          updateSpeechBubbleUi(lastBorisLine, lastBorisMood, false);
           setBorisSpeakingUi(false);
         }
       });
       return;
     }
 
-    // Path B: Cloud Human Voice First (checks IndexedDB persistent cache -> fetches cloud TTS with retry)
-    // Never randomly falls back to robotic built-in TTS while online and cloud voice is active!
+    // Path B: Cloud Voice (checks IndexedDB persistent cache -> 1 clean cloud TTS call; falls back gracefully with exact diagnostic if failed)
     if (preferCloudVoice) {
       setBorisSpeakingUi(true);
-      requestCloudTtsOnly(spoken, true).then(clip => {
+      requestCloudTtsOnly(spoken).then(clip => {
         if (lastBorisAudioCacheKey !== cacheKey || isListening || !isVoiceEnabled()) {
           if (lastBorisAudioCacheKey === cacheKey) setBorisSpeakingUi(false);
           return;
@@ -3241,31 +3255,31 @@ window.BorisAssistant = (function () {
           lastTtsDiagnostic = '';
           playCloudAudioBase64(clip.audioBase64, clip.audioMime).then(ok => {
             if (!ok && lastBorisAudioCacheKey === cacheKey) {
+              lastTtsDiagnostic = isEn()
+                ? 'Browser blocked audio — tap 🔊 to hear Boris.'
+                : 'הדפדפן חסם השמעה — לחץ על 🔊 בבועה כדי לשמוע.';
+              updateSpeechBubbleUi(lastBorisLine, lastBorisMood, false);
               setBorisSpeakingUi(false);
             }
           });
           return;
         }
-        // Only fall back to built-in browser TTS if Edge Function is truly missing (404 -> local) or offline
-        if (cloudBrainState === 'local' || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
-          if (hasBrowserTts) {
-            dispatchTtsUtterance(spoken, breath, false);
-          } else {
-            setBorisSpeakingUi(false);
-          }
-          return;
-        }
-        // Cloud voice is active but hit a brief rate-limit/timeout — stay silent cleanly instead of jarring robotic voice
-        setBorisSpeakingUi(false);
+        // Cloud TTS returned no audio (e.g. 429 quota or network) -> show exact code and fall back to browser voice so Boris is NEVER silent
+        const errTag = lastCloudTtsError ? ` (${lastCloudTtsError})` : '';
         lastTtsDiagnostic = isEn()
-          ? 'Cloud voice is briefly busy (rate limit). Tap 🔊 to play.'
-          : 'עומס רגעי בקול החדש — לחץ על 🔊 בבועה להשמעה.';
-        updateSpeechBubbleUi(lastBorisLine, lastBorisMood, false);
+          ? `Cloud voice unavailable${errTag} — using backup voice.`
+          : `קול הענן לא החזיר שמע${errTag} — משמיע בקול גיבוי.`;
+        updateSpeechBubbleUi(lastBorisLine, lastBorisMood, hasBrowserTts);
+        if (hasBrowserTts) {
+          dispatchTtsUtterance(spoken, breath, false);
+        } else {
+          setBorisSpeakingUi(false);
+        }
       });
       return;
     }
 
-    // Path C: Offline / Local-only browser TTS fallback
+    // Path C: Offline / Backup browser TTS fallback
     if (!hasBrowserTts) return;
     const delayMs = Number(opts.delayMs || 0);
     if (delayMs > 0) {
@@ -4041,7 +4055,9 @@ window.BorisAssistant = (function () {
           fatigueDelta: currentDraft.intent === 'chat' ? 5 : 10,
           audioBase64: cloudData.audioBase64 || null,
           audioMime: cloudData.audioMime || null,
-          voiceProvider: cloudData.voiceProvider || ''
+          voiceProvider: cloudData.voiceProvider || '',
+          skipCloudTtsFetch: true,
+          ttsError: cloudData.ttsError || ''
         });
       } else if (loadingArchive) {
         speakBorisScenario('draft_report_loading');
