@@ -1,8 +1,9 @@
-// MultiOrder Local Command Assistant ("Boris" - Veteran Field Hand) v2.0
-// 100% Local, Zero External AI Cost, Offline-Ready, Rich Hebrew/English NLP, Role-Aware & Premium-Gated
+// MultiOrder Local Command Assistant ("Boris" - Grumpy Exhausted Veteran Field Hand) v2.1
+// 100% Local, Zero External AI Cost, Offline-Ready, Web Speech TTS + Breath/Sigh Synth + Rich Hebrew/English NLP
 window.BorisAssistant = (function () {
   const NAME_STORAGE_KEY = 'mo_boris_name_v1';
   const HISTORY_STORAGE_KEY = 'mo_boris_history_v1';
+  const VOICE_STORAGE_KEY = 'mo_boris_voice_v1';
   const MAX_HISTORY = 6;
 
   let recognition = null;
@@ -12,6 +13,18 @@ window.BorisAssistant = (function () {
   let visibilityInterval = null;
   let archiveLoadingForBoris = false;
   let svgUidSeq = 0;
+
+  // Boris Grumpy Voice & Fatigue State
+  let borisAudioCtx = null;
+  let cachedVoices = [];
+  let isBorisSpeaking = false;
+  let borisSpeakTimer = null;
+  let borisSpeakSafetyTimer = null;
+  let borisFatigue = 28; // Already slightly worn out from waking up early
+  let lastBorisActivityTs = Date.now();
+  let lastBorisLine = '';
+  let lastBorisMood = '😮‍💨';
+  let lastBorisBreath = 'sigh';
 
   // ==================== GRITTY HARD-WORKING PERSONA AVATAR (INLINE SVG) ====================
   function getBorisAvatarSvg(size = 36) {
@@ -1281,6 +1294,7 @@ window.BorisAssistant = (function () {
     showExecutionSuccess(isEn()
       ? `Done. Opened work order at ${getSiteTitle(g)}: "${title}"`
       : `סגור — פתחתי קריאה ב${getSiteTitle(g)}: "${title}"`);
+    speakBorisScenario('exec_open_ticket', { site: getSiteTitle(g) });
   }
 
   async function executeAddToRoute() {
@@ -1332,6 +1346,7 @@ window.BorisAssistant = (function () {
         extraBtnLabel: isEn() ? '🚐 Open Today\'s Route' : '🚐 פתח את הסבב של היום',
         extraBtnAction: "BorisAssistant.closeModal(); if(typeof openDailyRouteModal==='function') openDailyRouteModal('route');"
       });
+      speakBorisScenario('exec_route', { isSched: false });
       return;
     }
 
@@ -1391,6 +1406,7 @@ window.BorisAssistant = (function () {
       extraBtnLabel: isEn() ? '📅 Open Schedule' : '📅 פתח לו״ז קרוב',
       extraBtnAction: "BorisAssistant.closeModal(); if(typeof openUpcomingScheduleFromMenu==='function') openUpcomingScheduleFromMenu();"
     });
+    speakBorisScenario('exec_route', { isSched: true, date: dateVal });
   }
 
   async function executeCloseTicket(openWorkModalInstead = false) {
@@ -1434,6 +1450,7 @@ window.BorisAssistant = (function () {
     showExecutionSuccess(isEn()
       ? `Done & closed: "${t.title}"`
       : `טופל ונסגר: "${t.title}"`);
+    speakBorisScenario('exec_close');
   }
 
   async function executeAddShopping() {
@@ -1489,6 +1506,7 @@ window.BorisAssistant = (function () {
       extraBtnLabel: isEn() ? '🛒 Open Supplies' : '🛒 פתח רשימת קניות',
       extraBtnAction: "BorisAssistant.closeModal(); if(typeof openShoppingModal==='function') openShoppingModal('list');"
     });
+    speakBorisScenario('exec_shopping', { item: name });
   }
 
   function getDateScopeHumanLabel(dateScope) {
@@ -1535,7 +1553,8 @@ window.BorisAssistant = (function () {
     pushCommandHistory(currentDraft.raw);
 
     if (actionType === 'card') {
-      closeModal();
+      closeModal(true);
+      speakBorisScenario('exec_report_card', { count: list.length });
       if (typeof openCompletionCardModalMultiple === 'function') {
         openCompletionCardModalMultiple(list, { primaryId: String(list[0].id), autoExpandPicker: false });
       }
@@ -1547,6 +1566,7 @@ window.BorisAssistant = (function () {
     if (!msg) return;
 
     if (actionType === 'copy') {
+      speakBorisScenario('exec_report_copy', { count: list.length });
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(msg).then(() => {
           const btn = document.getElementById('borisReportCopyBtn');
@@ -1567,6 +1587,577 @@ window.BorisAssistant = (function () {
     showExecutionSuccess(isEn()
       ? `Report (${list.length} items) is ready to send!`
       : `הדוח המרוכז (${list.length} קריאות) עלה לוואטסאפ — רק תבחר למי לשלוח.`);
+    speakBorisScenario('exec_report_whatsapp', { count: list.length });
+  }
+
+  // ==================== BORIS GRUMPY SPEECH & EXHAUSTED BREATH ENGINE ====================
+  function isVoiceEnabled() {
+    try {
+      const saved = (typeof orgStorageGet === 'function')
+        ? orgStorageGet(VOICE_STORAGE_KEY)
+        : localStorage.getItem(VOICE_STORAGE_KEY);
+      if (saved === 'off' || saved === '0' || saved === 'false') return false;
+    } catch (e) {}
+    return true;
+  }
+
+  function setVoiceEnabled(enabled) {
+    const val = enabled ? 'on' : 'off';
+    try {
+      if (typeof orgStorageSet === 'function') orgStorageSet(VOICE_STORAGE_KEY, val);
+      else localStorage.setItem(VOICE_STORAGE_KEY, val);
+    } catch (e) {}
+    if (!enabled) stopBorisSpeech();
+    updateVoiceToggleUi();
+  }
+
+  function toggleVoiceOutput() {
+    const next = !isVoiceEnabled();
+    setVoiceEnabled(next);
+    if (next) {
+      const line = isEn()
+        ? 'Alright, alright... voice is back on. Just make it quick.'
+        : 'אוף, בסדר... החזרתי את הקול. רק תעשה את זה קצר.';
+      speakBoris(line, { breath: 'sigh', mood: '😮‍💨', fatigueDelta: 4 });
+    } else {
+      const line = isEn()
+        ? 'Muted. Finally some peace and quiet.'
+        : 'השתקת אותי. סוף סוף קצת שקט...';
+      updateSpeechBubbleUi(line, '🤫', false);
+    }
+  }
+
+  function updateVoiceToggleUi() {
+    const btn = document.getElementById('borisVoiceToggleBtn');
+    if (!btn) return;
+    const on = isVoiceEnabled();
+    btn.textContent = on ? '🔊' : '🔇';
+    btn.title = on
+      ? (isEn() ? 'Mute Boris voice' : 'השתק את הקול של בוריס')
+      : (isEn() ? 'Unmute Boris voice' : 'הפעל את הקול של בוריס');
+    btn.className = on
+      ? 'bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 text-xs font-extrabold w-8 h-8 rounded-xl flex items-center justify-center transition'
+      : 'bg-white/10 hover:bg-white/20 border border-white/15 text-stone-400 text-xs font-extrabold w-8 h-8 rounded-xl flex items-center justify-center transition';
+  }
+
+  function loadAvailableVoices() {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
+    try {
+      const v = window.speechSynthesis.getVoices();
+      if (Array.isArray(v) && v.length) cachedVoices = v;
+    } catch (e) {}
+    return cachedVoices;
+  }
+
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      loadAvailableVoices();
+      window.speechSynthesis.onvoiceschanged = loadAvailableVoices;
+    } catch (e) {}
+  }
+
+  function pickBorisVoice(enMode) {
+    const voices = cachedVoices.length ? cachedVoices : loadAvailableVoices();
+    if (!voices.length) return null;
+
+    const langPrefixes = enMode ? ['en-us', 'en-gb', 'en'] : ['he-il', 'he', 'iw'];
+    const matching = voices.filter(v => {
+      const l = String(v.lang || '').toLowerCase();
+      return langPrefixes.some(p => l.startsWith(p));
+    });
+    if (!matching.length) return null;
+
+    // Prefer male / gruff-sounding voice names when multiple voices exist
+    const maleHints = enMode
+      ? ['male', 'david', 'mark', 'george', 'daniel', 'guy', 'alex', 'fred', 'google us english']
+      : ['asaf', 'male', 'avi', 'dan', 'yossi', 'omer', 'guy', 'google'];
+
+    for (let i = 0; i < maleHints.length; i++) {
+      const h = maleHints[i];
+      const hit = matching.find(v => String(v.name || '').toLowerCase().includes(h));
+      if (hit) return hit;
+    }
+    return matching[0];
+  }
+
+  function getBorisAudioCtx() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!borisAudioCtx) borisAudioCtx = new AC();
+      if (borisAudioCtx.state === 'suspended') {
+        borisAudioCtx.resume().catch(() => {});
+      }
+      return borisAudioCtx;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // Synthesize realistic soft weary sigh / panting / huffing via filtered noise (100% local, zero MP3s)
+  function playBorisBreath(type = 'sigh') {
+    if (!type || type === 'none' || !isVoiceEnabled()) return;
+    const ctx = getBorisAudioCtx();
+    if (!ctx) return;
+
+    try {
+      const now = ctx.currentTime;
+
+      const schedulePuff = (startOffset, duration, startFreq, endFreq, peakGain) => {
+        const sampleRate = ctx.sampleRate || 44100;
+        const length = Math.max(1, Math.floor(sampleRate * duration));
+        const buffer = ctx.createBuffer(1, length, sampleRate);
+        const data = buffer.getChannelData(0);
+        // Soft pink-ish breath noise
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < length; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.997 * b0 + white * 0.029;
+          b1 = 0.985 * b1 + white * 0.032;
+          b2 = 0.950 * b2 + white * 0.048;
+          data[i] = (b0 + b1 + b2 + white * 0.08) * 1.6;
+        }
+
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.Q.setValueAtTime(1.5, now + startOffset);
+        filter.frequency.setValueAtTime(startFreq, now + startOffset);
+        filter.frequency.exponentialRampToValueAtTime(Math.max(120, endFreq), now + startOffset + duration);
+
+        const gain = ctx.createGain();
+        const atk = Math.min(0.11, duration * 0.22);
+        gain.gain.setValueAtTime(0.0001, now + startOffset);
+        gain.gain.linearRampToValueAtTime(peakGain, now + startOffset + atk);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + duration);
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+
+        src.start(now + startOffset);
+        src.stop(now + startOffset + duration + 0.02);
+      };
+
+      if (type === 'pant') {
+        // Two quick tired huffs / heavy breaths
+        schedulePuff(0.0, 0.28, 860, 410, 0.13);
+        schedulePuff(0.36, 0.34, 760, 320, 0.14);
+      } else if (type === 'relief') {
+        // Warm satisfied coffee exhale ("אחח...")
+        schedulePuff(0.0, 0.55, 620, 440, 0.11);
+      } else {
+        // Heavy weary sigh ("פווווף...")
+        schedulePuff(0.0, 0.62, 920, 290, 0.15);
+      }
+    } catch (e) {}
+  }
+
+  function applyIdleFatigueRecovery() {
+    const elapsedMin = Math.floor((Date.now() - lastBorisActivityTs) / 60000);
+    if (elapsedMin > 0) {
+      borisFatigue = Math.max(20, borisFatigue - elapsedMin * 6);
+    }
+    lastBorisActivityTs = Date.now();
+  }
+
+  function bumpBorisFatigue(delta = 14) {
+    applyIdleFatigueRecovery();
+    borisFatigue = Math.min(100, Math.max(8, borisFatigue + delta));
+  }
+
+  function getBorisStaminaPct() {
+    return Math.max(5, Math.min(100, Math.round(100 - borisFatigue)));
+  }
+
+  function setBorisSpeakingUi(active) {
+    isBorisSpeaking = Boolean(active);
+    const av = document.getElementById('borisHeaderAvatar');
+    const wave = document.getElementById('borisSpeakingWave');
+    if (av) {
+      av.classList.toggle('ring-2', isBorisSpeaking);
+      av.classList.toggle('ring-amber-400', isBorisSpeaking);
+    }
+    if (wave) {
+      wave.classList.toggle('hidden', !isBorisSpeaking);
+    }
+  }
+
+  function stopBorisSpeech() {
+    if (borisSpeakTimer) {
+      clearTimeout(borisSpeakTimer);
+      borisSpeakTimer = null;
+    }
+    if (borisSpeakSafetyTimer) {
+      clearTimeout(borisSpeakSafetyTimer);
+      borisSpeakSafetyTimer = null;
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+    }
+    setBorisSpeakingUi(false);
+  }
+
+  function cleanTextForTts(text) {
+    return String(text || '')
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ' ')
+      .replace(/["״׳*#_~`]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function updateSpeechBubbleUi(text, moodEmoji = '😮‍💨', showSpeakingWave = false) {
+    const box = document.getElementById('borisSpeechBubble');
+    if (!box) return;
+    const en = isEn();
+    const stamina = getBorisStaminaPct();
+    const isExhausted = stamina <= 35;
+    const barColor = stamina > 60 ? 'bg-amber-500' : (stamina > 30 ? 'bg-orange-500' : 'bg-rose-600');
+    const staminaLabel = en
+      ? (isExhausted ? `Exhausted: ${stamina}%` : `Energy: ${stamina}%`)
+      : (isExhausted ? `גמור מעייפות: ${stamina}%` : `כוח: ${stamina}%`);
+
+    box.classList.remove('hidden');
+    box.innerHTML = `
+      <div class="bg-stone-900 text-stone-100 rounded-2xl p-3 border border-amber-500/50 shadow-sm space-y-2">
+        <div class="flex items-start gap-2.5">
+          <span class="text-xl leading-none shrink-0 mt-0.5">${esc(moodEmoji)}</span>
+          <div class="flex-1 min-w-0">
+            <div class="text-xs sm:text-[13px] font-bold text-amber-50 leading-snug">
+              "${esc(text)}"
+            </div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <span id="borisSpeakingWave" class="${showSpeakingWave ? '' : 'hidden'} text-[10px] font-extrabold text-amber-300 bg-amber-500/20 border border-amber-400/40 px-1.5 py-0.5 rounded-full animate-pulse">${en ? 'Talking...' : 'מדבר...'}</span>
+            <button type="button" onclick="BorisAssistant.replayLastLine()" title="${en ? 'Say again' : 'תגיד שוב'}" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-amber-200 text-xs flex items-center justify-center transition">🔊</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10">
+          <div class="flex items-center gap-2 flex-1 min-w-0">
+            <span class="text-[10px] font-extrabold ${isExhausted ? 'text-rose-300' : 'text-stone-300'} whitespace-nowrap">${esc(staminaLabel)}</span>
+            <div class="flex-1 max-w-[110px] h-1.5 bg-stone-700 rounded-full overflow-hidden">
+              <div class="${barColor} h-full rounded-full transition-all duration-500" style="width: ${stamina}%"></div>
+            </div>
+          </div>
+          <button type="button" onclick="BorisAssistant.giveCoffee()" class="shrink-0 ${isExhausted ? 'bg-amber-400 hover:bg-amber-300 text-stone-950 animate-pulse' : 'bg-white/10 hover:bg-white/20 text-amber-200'} text-[10px] font-extrabold px-2.5 py-1 rounded-lg transition">
+            ☕ ${en ? 'Black Coffee' : 'קפה שחור'}
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function speakBoris(text, opts = {}) {
+    const cleanDisplay = String(text || '').trim();
+    if (!cleanDisplay) return;
+
+    if (typeof opts.fatigueDelta === 'number' && opts.fatigueDelta !== 0) {
+      bumpBorisFatigue(opts.fatigueDelta);
+    }
+
+    const stamina = getBorisStaminaPct();
+    const mood = opts.mood || (stamina <= 30 ? '🥵' : (stamina <= 55 ? '😮‍💨' : '😤'));
+    let breath = opts.breath;
+    if (!breath) {
+      breath = stamina <= 40 ? 'pant' : 'sigh';
+    }
+
+    // Add tired grumble suffix occasionally when Boris is worn out
+    let finalText = cleanDisplay;
+    if (opts.allowExhaustedTail && stamina <= 35 && Math.random() < 0.72) {
+      const tailsHe = [
+        ' תן שנייה לנשום...',
+        ' אין לי כבר אוויר היום...',
+        ' נשבר לי הגב...',
+        ' תביא איזה קפה שחור בחייאת...'
+      ];
+      const tailsEn = [
+        ' Gimme a second to breathe...',
+        ' My back is killing me...',
+        ' I need black coffee...'
+      ];
+      const pool = isEn() ? tailsEn : tailsHe;
+      finalText += pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    lastBorisLine = finalText;
+    lastBorisMood = mood;
+    lastBorisBreath = breath;
+
+    const canSpeakAloud = isVoiceEnabled() && !isListening && !opts.silent && (typeof window !== 'undefined' && 'speechSynthesis' in window);
+    updateSpeechBubbleUi(finalText, mood, canSpeakAloud);
+
+    if (!canSpeakAloud) return;
+
+    stopBorisSpeech();
+    setBorisSpeakingUi(true);
+
+    // Play subtle tired sigh/pant right before he talks
+    playBorisBreath(breath);
+
+    const delayMs = breath === 'pant' ? 460 : (breath === 'sigh' ? 300 : (breath === 'relief' ? 280 : 60));
+    borisSpeakTimer = setTimeout(() => {
+      borisSpeakTimer = null;
+      if (isListening || !isVoiceEnabled()) {
+        setBorisSpeakingUi(false);
+        return;
+      }
+      try {
+        const spoken = cleanTextForTts(finalText);
+        if (!spoken) {
+          setBorisSpeakingUi(false);
+          return;
+        }
+        const utter = new SpeechSynthesisUtterance(spoken);
+        const enMode = isEn();
+        utter.lang = enMode ? 'en-US' : 'he-IL';
+        const chosenVoice = pickBorisVoice(enMode);
+        if (chosenVoice) utter.voice = chosenVoice;
+
+        // Deeper & slower as Boris gets more exhausted
+        const tiredFactor = Math.min(1, Math.max(0, borisFatigue / 100));
+        utter.pitch = Number((0.83 - tiredFactor * 0.11).toFixed(2)); // 0.83 -> 0.72 (gruff veteran)
+        utter.rate = Number((0.93 - tiredFactor * 0.11).toFixed(2));  // 0.93 -> 0.82 (dragging & tired)
+        utter.volume = 1.0;
+
+        utter.onstart = () => setBorisSpeakingUi(true);
+        utter.onend = () => {
+          if (borisSpeakSafetyTimer) { clearTimeout(borisSpeakSafetyTimer); borisSpeakSafetyTimer = null; }
+          setBorisSpeakingUi(false);
+        };
+        utter.onerror = () => {
+          if (borisSpeakSafetyTimer) { clearTimeout(borisSpeakSafetyTimer); borisSpeakSafetyTimer = null; }
+          setBorisSpeakingUi(false);
+        };
+
+        try { window.speechSynthesis.resume(); } catch (e) {}
+        window.speechSynthesis.speak(utter);
+
+        // Safety stop in case an Android WebView fails to fire onend
+        const estMs = Math.max(3500, Math.min(12000, spoken.length * 105));
+        borisSpeakSafetyTimer = setTimeout(() => {
+          setBorisSpeakingUi(false);
+        }, estMs);
+      } catch (e) {
+        setBorisSpeakingUi(false);
+      }
+    }, delayMs);
+  }
+
+  function pickLine(arr) {
+    if (!Array.isArray(arr) || !arr.length) return '';
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function speakBorisScenario(scenario, vars = {}) {
+    const en = isEn();
+    const site = vars.site || (en ? 'that site' : 'האתר הזה');
+    const count = typeof vars.count === 'number' ? vars.count : 0;
+    const date = vars.date || '';
+    const item = vars.item || '';
+
+    const heBank = {
+      open_modal: borisFatigue >= 60 ? [
+        'עוד פעם אתה? רק נשענתי שנייה על הקיר... נו, מה צריך?',
+        'אין לי אוויר היום, בחייאת... תגיד מהר מה צריך ונסגור עניין.',
+        'וואי וואי, עוד לא נגמר היום הזה... דבר, אני שומע.'
+      ] : [
+        'אוף... מה עכשיו? רק התיישבתי שנייה...',
+        'נו, דבר מהר, אין לי כוח לסיפורים ארוכים.',
+        'יאללה, מה נשבר הפעם? אני שומע...',
+        'תן שנייה לקחת אוויר... נו, מה צריך לעשות?'
+      ],
+      draft_open_ticket: vars.site ? [
+        `בסדר, בסדר... מכין לך פתיחת קריאה ב${site}. תבדוק ותאשר לפני שאני נרדם.`,
+        `אוף, עוד תקלה ב${site}... הכנתי לך את הקריאה, רק תלחץ אישור.`,
+        `יאללה, רשמתי לך טיוטה לקריאה ב${site}. תאשר ונסיים עם זה.`
+      ] : [
+        'לא זיהיתי באיזה אתר זה... אין לי כוח לנחש, תבחר מהרשימה.',
+        'איפה זה קרה? בחייאת תבחר את האתר מהרשימה ונפתח.'
+      ],
+      exec_open_ticket: [
+        `אני פותח לך את הקריאה ב${site}. זהו, רשום. תן לי רגע לנוח.`,
+        `יאללה, פתחתי לך את הקריאה ב${site}. עוד עבודה על הראש...`,
+        `סגור, הקריאה ב${site} פתוחה. רק שלא יפתחו עוד עשר היום.`
+      ],
+      draft_report: count > 0 ? [
+        `אוף... טוב, אני מכין לך דוח מרוכז עם ${count} קריאות. הכל מוכן פה, רק תשלח ותעזוב אותי בשקט.`,
+        `יאללה, ריכזתי לך ${count} קריאות לדוח אחד. תעיף מבט ותשלח.`,
+        `בסדר, הכנתי לך את הדוח המרוכז, ${count} קריאות בפנים. רק תלחץ שליחה.`
+      ] : [
+        'חיפשתי בכל הארכיון, אין כלום בסינון הזה. לפחות עבודה אחת פחות היום...',
+        'אין פה קריאות בתאריך הזה. תנסה לשנות למעלה לכל התאריכים, אני גמור.'
+      ],
+      draft_report_loading: [
+        'שנייה, תן לי לנשום... אני שולף לך את הארכיון מהענן ומכין דוח מרוכז.'
+      ],
+      exec_report_whatsapp: [
+        `העליתי לך את הדוח המרוכז לוואטסאפ. תעביר למי שצריך, אני הולך לשבת רגע.`,
+        `זהו, הדוח עם ${count} קריאות עלה לוואטסאפ. סיימתי פה.`
+      ],
+      exec_report_copy: [
+        'העתקתי לך את הדוח. תדביק איפה שבא לך, רק תן לי לנשום.'
+      ],
+      exec_report_card: [
+        'פותח לך כרטיס ממותג. הכל צריך להיראות יפה היום, אה...'
+      ],
+      draft_route: vars.isSched ? [
+        `בסדר, מכין לך שיבוץ בלוז לתאריך ${date}. תאשר ונמשיך.`,
+        `עוד נסיעות... הכנתי לך לוז לתאריך ${date}, תבדוק ותאשר.`
+      ] : [
+        `עוד סיבובים על הכביש... הכנתי לך ${count} תחנות לסבב של היום. תאשר.`,
+        `יאללה, שמתי לך ${count} אתרים בטיוטה לסבב. תאשר לפני שנגמר לי הכוח.`
+      ],
+      exec_route: vars.isSched ? [
+        `שיבצתי לך בלוז לתאריך ${date}. רשום, סגור, נגמר הסיפור.`,
+        `הכנסתי לך ללוז. רק שלא תשכח לצאת בזמן.`
+      ] : [
+        'הכנסתי לך לסבב של היום. רק הדלק והפקקים מעייפים אותי...',
+        'סגור, הוספתי לך לסבב. סע בזהירות ותן לי רגע לנוח.'
+      ],
+      draft_close: [
+        'אה, סוף סוף משהו נגמר היום! תבדוק שזאת הקריאה הנכונה ותאשר סגירה.',
+        'ברוך השם, קריאה אחת פחות. תאשר לי לסגור אותה.'
+      ],
+      exec_close: [
+        'סגרתי לך את הקריאה. ברוך שפטרנו, אחת ירדה מהגב.',
+        'טופל ונסגר. הלוואי שכל היום היה נגמר ככה מהר.'
+      ],
+      draft_shopping: [
+        `עוד קניות... הכנתי לך את ${item || 'הפריט'} לרשימת ההצטיידות. תאשר.`
+      ],
+      exec_shopping: [
+        `רשמתי לך ברשימת קניות. רק תזכור באמת לקנות את זה...`
+      ],
+      unknown: [
+        'מה? לא הבנתי מילה, אני עייף מדי בשביל חידות... תבחר פה למטה מה רצית.',
+        'שמע, הראש שלי כבר לא עובד היום... תלחץ למטה על הפעולה שרצית.'
+      ],
+      blocked_role: [
+        'אין לך הרשאה לזה, ואין לי כוח לריב עם המערכת. דבר עם המנהל.'
+      ],
+      coffee: [
+        'אחח... סוף סוף קפה שחור בלי סוכר. תודה אחי, חזרו לי קצת הכוחות. נו, מה עוד?',
+        'או! עכשיו יש על מה לדבר. יאללה, זרקתי את העייפות לשתי דקות, תן פקודה.'
+      ]
+    };
+
+    const enBank = {
+      open_modal: borisFatigue >= 60 ? [
+        'Again? I literally just leaned against the wall... alright, what now?',
+        'Man, I am wiped out today... make it quick, I am listening.'
+      ] : [
+        'Ugh... what now? I just sat down for a second...',
+        'Alright, talk fast, I got zero energy for long stories.',
+        'What broke this time? Go ahead, I am listening...'
+      ],
+      draft_open_ticket: vars.site ? [
+        `Alright, alright... preparing a work order at ${site}. Check it and confirm before I fall asleep.`
+      ] : [
+        'Did not catch which site... too tired to guess, pick it from the list.'
+      ],
+      exec_open_ticket: [
+        `Opening the work order at ${site} for you. Done. Now let me catch my breath.`,
+        `Work order at ${site} is open. One more job on the pile...`
+      ],
+      draft_report: count > 0 ? [
+        `Ugh... alright, I am preparing a consolidated report with ${count} items. Just hit send and let me rest.`
+      ] : [
+        'Nothing matched that filter. Hey, less work for me today...'
+      ],
+      draft_report_loading: [
+        'Hold on, let me catch my breath... pulling the closed archive and building your report.'
+      ],
+      exec_report_whatsapp: [
+        `Sent your report of ${count} items to WhatsApp. I am going to sit down.`
+      ],
+      exec_report_copy: [
+        'Copied the report. Paste it wherever, just give me a minute.'
+      ],
+      exec_report_card: [
+        'Opening the branded card. Everything has to look fancy these days...'
+      ],
+      draft_route: vars.isSched ? [
+        `Alright, preparing your schedule for ${date}. Check it and confirm.`
+      ] : [
+        `More driving... lined up ${count} stops for today's route. Confirm it.`
+      ],
+      exec_route: vars.isSched ? [
+        `Scheduled it for ${date}. Written down, done.`
+      ] : [
+        'Added to today\'s route. Just thinking about traffic makes me tired...'
+      ],
+      draft_close: [
+        'Finally, something is actually finished! Confirm so I can close it.'
+      ],
+      exec_close: [
+        'Ticket closed. One less headache off our back.'
+      ],
+      draft_shopping: [
+        `More supplies to buy... lined up ${item || 'the item'}. Hit confirm.`
+      ],
+      exec_shopping: [
+        'Added to the supplies list. Just remember to actually pick it up.'
+      ],
+      unknown: [
+        'Huh? Did not catch that, way too tired for riddles... tap what you want below.'
+      ],
+      blocked_role: [
+        'No permission for that, and I am too tired to argue with the system.'
+      ],
+      coffee: [
+        'Ahh... black coffee, no sugar. Thanks, got a little life back in me. What is next?'
+      ]
+    };
+
+    const bank = en ? enBank : heBank;
+    const line = pickLine(bank[scenario]);
+    if (!line) return;
+
+    const deltaMap = {
+      open_modal: 5,
+      draft_open_ticket: 10,
+      exec_open_ticket: 18,
+      draft_report: 12,
+      draft_report_loading: 6,
+      exec_report_whatsapp: 14,
+      exec_report_copy: 8,
+      exec_report_card: 12,
+      draft_route: 10,
+      exec_route: 16,
+      draft_close: 6,
+      exec_close: 8,
+      draft_shopping: 8,
+      exec_shopping: 12,
+      unknown: 10,
+      blocked_role: 6,
+      coffee: 0
+    };
+
+    const breathType = scenario === 'coffee'
+      ? 'relief'
+      : (scenario.startsWith('exec_') || borisFatigue >= 55 ? 'pant' : 'sigh');
+
+    speakBoris(line, {
+      breath: breathType,
+      mood: scenario === 'coffee' ? '☕' : (scenario === 'draft_close' || scenario === 'exec_close' ? '😮‍💨' : undefined),
+      fatigueDelta: deltaMap[scenario] || 8,
+      allowExhaustedTail: scenario.startsWith('exec_') || scenario === 'draft_report'
+    });
+  }
+
+  function giveCoffee() {
+    borisFatigue = 10;
+    lastBorisActivityTs = Date.now();
+    speakBorisScenario('coffee');
+  }
+
+  function replayLastLine() {
+    if (!lastBorisLine) return;
+    if (!isVoiceEnabled()) setVoiceEnabled(true);
+    speakBoris(lastBorisLine, { breath: lastBorisBreath || 'sigh', mood: lastBorisMood || '😮‍💨', fatigueDelta: 3 });
   }
 
   // ==================== VOICE RECOGNITION (WEB SPEECH API) ====================
@@ -1583,6 +2174,12 @@ window.BorisAssistant = (function () {
       stopVoiceListening();
       return;
     }
+    stopBorisSpeech();
+    updateSpeechBubbleUi(
+      isEn() ? 'Listening... keep it short, I am wiped out.' : 'שומע... דבר קצר ולעניין, אין לי כוח להרצאות.',
+      '👂',
+      false
+    );
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) {
       alert(isEn()
@@ -1697,6 +2294,7 @@ window.BorisAssistant = (function () {
             </div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" id="borisVoiceToggleBtn" onclick="BorisAssistant.toggleVoiceOutput()" title="השתק / הפעל קול" class="bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 text-xs font-extrabold w-8 h-8 rounded-xl flex items-center justify-center transition">🔊</button>
             <button type="button" onclick="BorisAssistant.promptRename()" title="שנה שם" class="bg-white/10 hover:bg-white/20 border border-white/15 text-stone-100 text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl transition">✏️ שם</button>
             <button type="button" onclick="BorisAssistant.closeModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold flex items-center justify-center">✕</button>
           </div>
@@ -1715,6 +2313,7 @@ window.BorisAssistant = (function () {
 
           <!-- Scrollable Body -->
           <div id="borisBodyScroll" class="overflow-y-auto flex-1 space-y-3 pr-0.5">
+            <div id="borisSpeechBubble" class="hidden"></div>
             <div id="borisFeedbackBox" class="hidden"></div>
             <div id="borisPreviewArea"></div>
             <div id="borisExamplesSection" class="space-y-2"></div>
@@ -1806,6 +2405,7 @@ window.BorisAssistant = (function () {
     currentDraft = null;
     syncModalHeaderUi();
     updateVoiceButtonUi();
+    updateVoiceToggleUi();
 
     const inp = document.getElementById('borisCommandInput');
     if (inp) inp.value = '';
@@ -1815,11 +2415,13 @@ window.BorisAssistant = (function () {
 
     renderExamplesAndHistory();
     document.getElementById('borisAssistantModal')?.classList.remove('hidden');
+    speakBorisScenario('open_modal');
     setTimeout(() => { if (inp) inp.focus(); }, 70);
   }
 
-  function closeModal() {
+  function closeModal(keepSpeech = false) {
     stopVoiceListening();
+    if (!keepSpeech) stopBorisSpeech();
     document.getElementById('borisAssistantModal')?.classList.add('hidden');
     currentDraft = null;
   }
@@ -1856,10 +2458,46 @@ window.BorisAssistant = (function () {
     analyzeInputCommand(text);
   }
 
+  function speakForCurrentDraft() {
+    if (!currentDraft) return;
+    const d = currentDraft;
+    if (d.blockedByRole) {
+      speakBorisScenario('blocked_role');
+      return;
+    }
+    if (d.intent === 'open_ticket') {
+      const g = getAllSitesPool().find(x => x.id === d.gardenId);
+      speakBorisScenario('draft_open_ticket', { site: g ? getSiteTitle(g) : '' });
+      return;
+    }
+    if (d.intent === 'site_report') {
+      const list = getFilteredTicketsForReportDraft(d);
+      speakBorisScenario('draft_report', { count: list.length });
+      return;
+    }
+    if (d.intent === 'add_to_route') {
+      speakBorisScenario('draft_route', {
+        isSched: d.targetMode === 'schedule',
+        count: (d.gardenIds || []).length,
+        date: d.dateLabel || d.dateIso
+      });
+      return;
+    }
+    if (d.intent === 'close_ticket') {
+      speakBorisScenario('draft_close');
+      return;
+    }
+    if (d.intent === 'add_shopping') {
+      speakBorisScenario('draft_shopping', { item: d.itemName });
+      return;
+    }
+    speakBorisScenario('unknown');
+  }
+
   function ensureArchiveForReportIfNeeded() {
-    if (!currentDraft || currentDraft.intent !== 'site_report') return;
+    if (!currentDraft || currentDraft.intent !== 'site_report') return false;
     const needsClosed = currentDraft.reportScope === 'done' || currentDraft.reportScope === 'all';
-    if (!needsClosed) return;
+    if (!needsClosed) return false;
     if (typeof ensureArchiveLoaded === 'function' && typeof archiveLoaded !== 'undefined' && !archiveLoaded && !archiveLoadingForBoris) {
       archiveLoadingForBoris = true;
       renderDraftCard();
@@ -1871,19 +2509,28 @@ window.BorisAssistant = (function () {
             if (mineHit.length > 0) currentDraft.actorScope = 'mine';
           }
           renderDraftCard();
+          speakForCurrentDraft();
         }
       }).catch(() => {
         archiveLoadingForBoris = false;
         renderDraftCard();
+        speakForCurrentDraft();
       });
+      return true;
     }
+    return false;
   }
 
   function analyzeInputCommand(rawText, forcedIntent = '') {
     document.getElementById('borisFeedbackBox')?.classList.add('hidden');
     currentDraft = parseCommand(rawText, forcedIntent);
-    ensureArchiveForReportIfNeeded();
+    const loadingArchive = ensureArchiveForReportIfNeeded();
     renderDraftCard();
+    if (loadingArchive) {
+      speakBorisScenario('draft_report_loading');
+    } else {
+      speakForCurrentDraft();
+    }
   }
 
   function showExecutionSuccess(message, opts = {}) {
@@ -2461,6 +3108,10 @@ window.BorisAssistant = (function () {
     saveAssistantName,
     getBorisAvatarSvg,
     toggleVoice: toggleVoiceListening,
+    toggleVoiceOutput,
+    giveCoffee,
+    replayLastLine,
+    stopSpeech: stopBorisSpeech,
     submitForm,
     runSampleCommand,
     parseCommand,
