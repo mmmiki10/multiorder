@@ -1,4 +1,4 @@
-// MultiOrder Local Command Assistant ("Boris" - Grumpy Exhausted Veteran Field Hand) v2.2
+// MultiOrder Local Command Assistant ("Boris" - Grumpy Exhausted Veteran Field Hand) v3.0
 // 100% Local, Zero External AI Cost, Offline-Ready, Web Speech TTS + Breath/Sigh Synth + Rich Hebrew/English NLP
 window.BorisAssistant = (function () {
   const NAME_STORAGE_KEY = 'mo_boris_name_v1';
@@ -353,7 +353,10 @@ window.BorisAssistant = (function () {
   }
 
   const GENERIC_SITE_WORDS = new Set([
-    'גנ', 'גני', 'מעונ', 'מוסד', 'מרכז', 'יומ', 'בית', 'ספר', 'רחוב', 'ברחוב', 'שכונת', 'אזור', 'מבנה', 'אתר', 'כל', 'הכל'
+    'גנ', 'גני', 'מעונ', 'מעונות', 'מוסד', 'מרכז', 'יומ', 'בית', 'ספר', 'רחוב', 'ברחוב', 'שכונת', 'אזור', 'מבנה', 'אתר', 'סניפ', 'בניינ', 'מתחמ', 'כל', 'הכל'
+  ]);
+  const HE_STOP_2 = new Set([
+    'של', 'את', 'על', 'אל', 'או', 'עמ', 'גמ', 'רק', 'לא', 'כנ', 'יש', 'אי', 'פה', 'שמ', 'זה', 'זו', 'הנ', 'המ', 'לי', 'לו', 'לה', 'בו', 'בה', 'מנ', 'בנ', 'לכ', 'מה', 'מי'
   ]);
 
   function getAllSitesPool() {
@@ -387,7 +390,7 @@ window.BorisAssistant = (function () {
       if (bestSim >= 0.75 && bestIdx >= 0) {
         titleHits++;
         matchedIndices.add(bestIdx);
-        const isGeneric = GENERIC_SITE_WORDS.has(tt) || tt.length <= 2;
+        const isGeneric = GENERIC_SITE_WORDS.has(tt) || tt.length < 2 || (tt.length === 2 && HE_STOP_2.has(tt));
         if (!isGeneric) {
           nonGenericTitleHits++;
           score += Math.round(bestSim * 45);
@@ -633,7 +636,52 @@ window.BorisAssistant = (function () {
     return 'all';
   }
 
-  // ==================== EXPANSIVE VOCABULARY & SMART INTENT ENGINE ====================
+  // ==================== EXPANSIVE VOCABULARY, CONVERSATION & SMART INTENT ENGINE ====================
+  const MAINTENANCE_VOCAB = [
+    // Plumbing & Water
+    'נזילה', 'נוזל', 'נוזלת', 'מטפטף', 'מטפטפת', 'טפטוף', 'דולף', 'דולפת', 'ברז', 'ברז ניל', 'סיפון',
+    'ניאגרה', 'אסלה', 'שירותים', 'מושב אסלה', 'מצוף', 'כיור', 'סתימה', 'סתום', 'סתומה', 'ביוב', 'ניקוז',
+    'צינור', 'פיצוץ', 'דוד', 'דוד שמש', 'מים חמים', 'מים קרים', 'אין מים', 'תמי 4', 'תמי ארבע', 'בר מים',
+    'קולר', 'פילטר מים', 'רטיבות', 'הצפה', 'לחץ מים', 'משאבה', 'שעון מים', 'שסתום', 'מגוף', 'צינורית',
+    // Electrical & Lighting
+    'קצר', 'מקצר', 'פחת', 'ממסר פחת', 'פקק', 'קופץ הפקק', 'קופץ הפחת', 'לוח חשמל', 'חשמל', 'אין חשמל',
+    'מפסק', 'מתג', 'שקע', 'תקע', 'נורה', 'נורות', 'פלורסנט', 'לד', 'פאנל לד', 'פרוזקטור', 'תאורה',
+    'תאורת חירום', 'אינטרקום', 'קודן', 'פעמון', 'זמזם', 'מאוורר', 'ונטה', 'כבל', 'חוט חשוף', 'הארקה',
+    'טיימר', 'שעון שבת', 'גוף תאורה', 'שנאי', 'מצלמה', 'מצלמות', 'חיישן',
+    // HVAC / AC
+    'מזגן', 'מזגנים', 'שלט מזגן', 'גז מזגן', 'ניקוז מזגן', 'פילטר מזגן', 'עיבוי', 'לא מקרר', 'לא מחמם',
+    'מדחס', 'מנוע מזגן', 'תריס מזגן', 'רשת מזגן', 'מיזוג',
+    // Gardening, Yard & Playgrounds
+    'מפוח', 'לעשות מפוח', 'עלים', 'גיזום', 'לגזום', 'כיסוח', 'לכסח', 'עשבייה', 'עשבים', 'עשב', 'דשא',
+    'דשא סינטטי', 'השקיה', 'טפטפות', 'ממטרה', 'ברז גינה', 'ענפים', 'ענף', 'עץ', 'גדר', 'שער', 'שער חשמלי',
+    'הצללה', 'רשת צל', 'סככה', 'פרגולה', 'ארגז חול', 'חול', 'מתקן', 'מתקנים', 'נדנדה', 'מגלשה', 'פינוי',
+    'גזם', 'ניקיון חצר', 'חצר', 'אבנים משתלבות', 'ריצוף חצר', 'מדשאה', 'ספסל חצר', 'מחסן', 'גגון',
+    // Carpentry, Doors, Windows & Aluminum
+    'דלת', 'דלתות', 'ידית', 'ידיות', 'מנעול', 'צילינדר', 'מפתח', 'משקוף', 'ציר', 'צירים', 'מחזיר דלת',
+    'מגן אצבעות', 'חלון', 'חלונות', 'תריס', 'תריסים', 'רשת יתושים', 'רשת', 'זכוכית', 'שמשה', 'סדק',
+    'ארון', 'ארונות', 'מגירה', 'מדף', 'מדפים', 'שולחן', 'כיסא', 'כיסאות', 'ספסל', 'לוח מודעות', 'פרגוד',
+    'פנל', 'דלת ממד', 'דלת הזזה', 'מסילה', 'מגנט לדלת', 'מעצור דלת', 'שלט לדלת', 'בריח',
+    // Metalwork, Construction, Painting & Waterproofing
+    'ריתוך', 'לרתך', 'ברזל', 'פרופיל', 'מעקה', 'סורג', 'סורגים', 'גג', 'איטום', 'לאטום', 'זפת', 'מרזב',
+    'גבס', 'קיר גבס', 'קיר', 'טיח', 'צבע', 'צביעה', 'לצבוע', 'שפכטל', 'קילוף', 'מתקלף', 'עובש', 'ריצוף',
+    'בלטה', 'אריח', 'קרמיקה', 'רובה', 'סיליקון', 'מדרגה', 'בטון', 'בור', 'שקע ברצפה', 'טיח מתפורר',
+    // Safety, Kitchen & General Fixtures
+    'מטף', 'גלאי עשן', 'שילוט', 'פינה חדה', 'בורג בולט', 'בורג', 'ברגים', 'סכנה', 'מפגע', 'בטיחות',
+    'מקרר', 'תנור', 'מדיח', 'כיריים', 'קומקום', 'מיקרוגל', 'מתקן נייר', 'דיספנסר', 'סבון', 'מראה',
+    'מתלה', 'מתלים', 'קולב', 'שעון קיר', 'מגבת', 'פח', 'מכסה',
+    // Fault & Action Words
+    'תקלה', 'בעיה', 'ליקוי', 'שבור', 'שבורה', 'נשבר', 'נשברה', 'תקול', 'תקולה', 'מקולקל', 'מקולקלת',
+    'לא עובד', 'לא עובדת', 'לא נדלק', 'לא נדלקת', 'לא נפתח', 'לא נפתחת', 'לא נסגר', 'לא נסגרת',
+    'לא ננעל', 'לא ננעלת', 'רופף', 'רופפת', 'מתנדנד', 'מתנדנדת', 'קרוע', 'קרועה', 'נקרע', 'נקרעה',
+    'חלודה', 'חלוד', 'נפל', 'נפלה', 'נתקע', 'נתקעה', 'התפרק', 'התפרקה', 'יצא מהמקום', 'חורק', 'חורקת',
+    'נשרף', 'נשרפה', 'הלך', 'הלכה', 'חסר', 'חסרה', 'לתקן', 'תיקון', 'להחליף', 'החלפה', 'להתקין',
+    'התקנה', 'לסדר', 'לחזק', 'חיזוק', 'לקבע', 'קיבוע', 'לשמן', 'שימון', 'לכוון', 'כיוון', 'לנקות',
+    'ניקוי', 'לבדוק', 'בדיקה', 'לפרק', 'פירוק', 'להרכיב', 'הרכבה', 'לתלות', 'תלייה', 'לקדוח',
+    // English maintenance terms
+    'leak', 'faucet', 'sink', 'toilet', 'clog', 'pipe', 'ac', 'hvac', 'light', 'bulb', 'outlet', 'breaker',
+    'door', 'lock', 'hinge', 'window', 'fence', 'gate', 'blower', 'leaf', 'trim', 'paint', 'weld', 'broken', 'fix', 'replace', 'install'
+  ];
+
   function stripWakeWordAndFillers(rawText) {
     let s = String(rawText || '').trim();
     const customName = getAssistantName();
@@ -641,16 +689,170 @@ window.BorisAssistant = (function () {
     const escapedNames = wakeNames.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
 
     if (escapedNames) {
-      const wakeRx = new RegExp(`^(?:(?:היי|הי|שלום|אהלן|תקשיב|תשמע|שמע|תגיד|אחי|גבר|חבר|hey|hi|ok|okay|yo)\\s+)?(?:${escapedNames})[,!:\\s\\-–]*`, 'i');
+      const wakeRx = new RegExp(`^(?:(?:היי|הי|שלום|אהלן|תקשיב|תשמע|שמע|תגיד|אחי|גבר|חבר|נו|יאללה|hey|hi|ok|okay|yo)\\s+)?(?:${escapedNames})[,!:\\s\\-–?]*`, 'i');
       s = s.replace(wakeRx, '').trim();
     }
     for (let pass = 0; pass < 3; pass++) {
-      s = s.replace(/^(?:היי|הי|שלום|אהלן|בבקשה|תקשיב|תשמע|שמע|תגיד|אחי|גבר|תעשה טובה|תעשה לי טובה|אם אפשר|אפשר|תוכל|יכול|צריך ש|אני צריך ש|רציתי ש|please|hey|hi|can you|could you)[,!:\s\-–]+/i, '').trim();
+      s = s.replace(/^(?:בבקשה|תקשיב|תשמע|שמע|תגיד|תגיד לי|אחי|גבר|חבר|תעשה טובה|תעשה לי טובה|אם אפשר|אפשר|תוכל|יכול|צריך ש|אני צריך ש|רציתי ש|בא לי ש|please|can you|could you)[,!:\s\-–]+/i, '').trim();
     }
     return s;
   }
 
-  function detectIntent(cleanedText) {
+  function detectConversationalOrUtility(rawOriginal, cleanedText) {
+    const rawLow = normText(rawOriginal);
+    const low = normText(cleanedText || rawOriginal);
+    const fin = normHeFinals(low);
+    const words = low.split(' ').filter(Boolean);
+
+    // If it clearly contains operational nouns/sites + task, don't hijack as small-talk
+    const hasOperationalNoun = hasAnyPhrase(low, fin, [
+      'קריאה', 'קריאות', 'תקלה', 'תקלות', 'משימה', 'משימות', 'ליקויים', 'דוח', 'דו ח', 'סיכום', 'מרוכז',
+      'סבב', 'סיבוב', 'מסלול', 'לוז', 'לו ז', 'קניות', 'לקנות', 'ticket', 'report', 'route', 'schedule', 'shopping'
+    ]);
+
+    // 1. Voice Control Commands (Mute / Unmute / Coffee / Close)
+    if (hasAnyPhrase(low, fin, [
+      'תשתוק', 'שתוק', 'שקט', 'תהיה בשקט', 'תפסיק לדבר', 'די לחפור', 'אל תדבר', 'תכבה קול', 'כבה קול', 'השתק', 'בלי קול',
+      'mute', 'shut up', 'be quiet', 'stop talking'
+    ]) && words.length <= 6) {
+      return { intent: 'voice_control', action: 'mute' };
+    }
+    if (hasAnyPhrase(low, fin, [
+      'תחזיר קול', 'הפעל קול', 'תפעיל קול', 'תפתח קול', 'תדבר', 'דבר אלי', 'דבר איתי', 'unmute', 'turn on voice'
+    ]) && words.length <= 5) {
+      return { intent: 'voice_control', action: 'unmute' };
+    }
+    if (hasAnyPhrase(low, fin, [
+      'קח קפה', 'קפה שחור', 'תשתה קפה', 'בא לך קפה', 'תביא קפה', 'קח אספרסו', 'תתעורר', 'תתאפס', 'give coffee', 'black coffee', 'wake up'
+    ]) && !hasOperationalNoun) {
+      return { intent: 'voice_control', action: 'coffee' };
+    }
+
+    // 2. Direct App Navigation Commands (only when no site/task to add)
+    if (words.length <= 6 && /(?:תפתח|פתח|תראה לי|תראה|כנס ל|עבור ל|open|show)/.test(low) && !/(?:קריאה|תקלה|משימה|ליקוי|דוח|סיכום)/.test(low)) {
+      if (hasAnyPhrase(low, fin, ['הסבב', 'סבב', 'מסלול', 'route'])) return { intent: 'nav_action', target: 'route' };
+      if (hasAnyPhrase(low, fin, ['קניות', 'הצטיידות', 'shopping'])) return { intent: 'nav_action', target: 'shopping' };
+      if (hasAnyPhrase(low, fin, ['לוז', 'לו ז', 'יומן', 'schedule'])) return { intent: 'nav_action', target: 'schedule' };
+      if (hasAnyPhrase(low, fin, ['מפה', 'המפה', 'map'])) return { intent: 'nav_action', target: 'map' };
+      if (hasAnyPhrase(low, fin, ['אתרים', 'גנים', 'מבנים', 'sites'])) return { intent: 'nav_action', target: 'sites' };
+    }
+
+    // 3. Live Field Status Queries (counts / quick overview — NOT asking to build a sendable report)
+    const asksForSendableReport = hasAnyPhrase(low, fin, ['דוח', 'דוחות', 'דו ח', 'מרוכז', 'מרוכזת', 'לשליחה', 'וואטסאפ', 'תעלה', 'תכין', 'תוציא', 'תפיק', 'כרטיס', 'שלח', 'תשלח', 'report', 'send']);
+    if (!asksForSendableReport) {
+      if (hasAnyPhrase(low, fin, [
+        'כמה קריאות פתוחות', 'כמה פתוחות', 'כמה תקלות פתוחות', 'כמה משימות פתוחות', 'כמה עבודה יש', 'כמה עבודה נשאר',
+        'כמה נשאר', 'מה המצב היום', 'מה המצב בשטח', 'תמונת מצב', 'יש הרבה עבודה', 'כמה דחופות', 'יש משהו דחוף', 'מה דחוף',
+        'מה יש בסבב', 'כמה תחנות בסבב', 'מה יש בקניות', 'מה צריך לקנות', 'מה יש בלוז', 'מה הלוז', 'כמה אתרים יש',
+        'how many open', 'whats urgent', 'what is urgent', 'status today', 'how much work'
+      ])) {
+        let topic = 'overview';
+        if (hasAnyPhrase(low, fin, ['דחוף', 'דחופות', 'urgent'])) topic = 'urgent';
+        else if (hasAnyPhrase(low, fin, ['סבב', 'מסלול', 'תחנות', 'route'])) topic = 'route';
+        else if (hasAnyPhrase(low, fin, ['קניות', 'לקנות', 'הצטיידות', 'shopping'])) topic = 'shopping';
+        else if (hasAnyPhrase(low, fin, ['לוז', 'לו ז', 'schedule'])) topic = 'schedule';
+        return { intent: 'status_query', topic };
+      }
+    }
+
+    // 4. Hearing / Presence Check ("אתה שומע אותי?", "אתה שם?", "שומע?", "הלו?", "בדיקה")
+    if (hasAnyPhrase(low, fin, [
+      'אתה שומע', 'שומע אותי', 'שומע', 'אתה ער', 'ער', 'אתה שם', 'אתה פה', 'אתה איתי', 'אתה מקשיב', 'מקשיב לי',
+      'אתה עובד', 'אתה חי', 'הלו', 'בדיקה', 'בדיקת מיקרופון', 'טסט', 'אחד שתיים', '1 2',
+      'can you hear me', 'do you hear me', 'are you there', 'are you awake', 'hello', 'testing', 'test'
+    ]) && words.length <= 6 && !hasOperationalNoun) {
+      return { intent: 'chat', topic: 'hear_check' };
+    }
+
+    // 5. Help / Capabilities
+    if (hasAnyPhrase(low, fin, [
+      'מה אתה יודע', 'מה אפשר להגיד', 'מה הפקודות', 'איך עובדים איתך', 'איך אתה עובד', 'תעזור לי', 'עזרה',
+      'מה אתה עושה', 'מה תפקידך', 'what can you do', 'help', 'commands'
+    ]) && !hasOperationalNoun) {
+      return { intent: 'chat', topic: 'help' };
+    }
+
+    // 6. Who are you / Identity
+    if (hasAnyPhrase(low, fin, [
+      'מי אתה', 'איך קוראים לך', 'מה השם שלך', 'מה שמך', 'בן כמה אתה', 'מאיפה אתה', 'ספר על עצמך',
+      'who are you', 'what is your name', 'whats your name'
+    ]) && !hasOperationalNoun) {
+      return { intent: 'chat', topic: 'who_are_you' };
+    }
+
+    // 7. Time / Date check
+    if (hasAnyPhrase(low, fin, [
+      'מה השעה', 'איזו שעה', 'כמה השעה', 'איזה יום היום', 'איזה יום', 'מה התאריך', 'what time', 'what day', 'what date'
+    ]) && !hasOperationalNoun) {
+      return { intent: 'chat', topic: 'time_date' };
+    }
+
+    // 8. Jokes
+    if (hasAnyPhrase(low, fin, ['בדיחה', 'תצחיק אותי', 'ספר בדיחה', 'tell me a joke', 'joke'])) {
+      return { intent: 'chat', topic: 'joke' };
+    }
+
+    // 9. Tired / Tough Day / Life Grumble ("חיים שחורים", "אתה עייף?", "איך הגב?")
+    if (hasAnyPhrase(low, fin, [
+      'אתה עייף', 'למה אתה עייף', 'עייף', 'קשה לך', 'אין לך כוח', 'לך לישון', 'תנוח', 'איך הגב', 'כואב לך',
+      'חיים שחורים', 'יום קשה', 'עבודה קשה', 'אין לי כוח', 'נמאס לי', 'נשבר לי', 'שחוק', 'גמור', 'מת מעייפות',
+      'are you tired', 'hard day', 'exhausted', 'no energy'
+    ]) && !hasOperationalNoun) {
+      return { intent: 'chat', topic: 'tired_talk' };
+    }
+
+    // 10. Venting / Frustration Empathy
+    if (hasAnyPhrase(low, fin, [
+      'משגעים אותי', 'כולם חופרים', 'עצבים', 'סיוט', 'בא לי לברוח', 'אין שקט', 'לא נותנים לעבוד', 'הורגים אותי'
+    ]) && !hasOperationalNoun) {
+      return { intent: 'chat', topic: 'vent_empathy' };
+    }
+
+    // 11. Teasing / Insults
+    if (hasAnyPhrase(low, fin, [
+      'עצלן', 'יא עצלן', 'נו כבר', 'יא זקן', 'חופר', 'מטומטם', 'דביל', 'טמבל', 'לא מבין כלום', 'lazy', 'stupid'
+    ]) && !hasOperationalNoun) {
+      return { intent: 'chat', topic: 'tease' };
+    }
+
+    // 12. Thanks / Praise / Slang ("פיפיקוקו", "תודה", "אלוף", "תותח")
+    if (hasAnyPhrase(low, fin, [
+      'תודה', 'תודה רבה', 'תודה אחי', 'אלוף', 'מלך', 'תותח', 'כל הכבוד', 'יפה מאוד', 'אין עליך', 'פיפיקוקו',
+      'סבבה', 'מעולה', 'אחלה', 'מצוין', 'יופי', 'גבר', 'תותח על', 'thanks', 'thank you', 'awesome', 'great', 'good job', 'nice'
+    ]) && words.length <= 5 && !hasOperationalNoun) {
+      return { intent: 'chat', topic: 'thanks_praise' };
+    }
+
+    // 13. Goodbye / Cancel
+    if (hasAnyPhrase(low, fin, [
+      'ביי', 'יאללה ביי', 'להתראות', 'נתראה', 'זזתי', 'שחרר', 'עזוב', 'לא משנה', 'כלום', 'סגור חלון', 'תסגור חלון',
+      'bye', 'goodbye', 'never mind', 'nothing', 'cancel'
+    ]) && words.length <= 4 && !hasOperationalNoun) {
+      return { intent: 'chat', topic: 'goodbye' };
+    }
+
+    // 14. Greetings & How are you ("בוקר טוב", "מה שלומך", "מה קורה", "אהלן", "שלום", "בוריס")
+    if (hasAnyPhrase(low, fin, [
+      'בוקר טוב', 'צהריים טובים', 'ערב טוב', 'לילה טוב', 'שבוע טוב', 'שבת שלום',
+      'מה שלומך', 'מה קורה', 'מה נשמע', 'מה המצב', 'איך אתה', 'הכל טוב', 'איך הולך', 'איך היום',
+      'אהלן', 'שלום', 'היי', 'הי', 'שלום בוריס', 'היי בוריס',
+      'good morning', 'good afternoon', 'good evening', 'how are you', 'whats up', 'hi', 'hey'
+    ]) && words.length <= 6 && !hasOperationalNoun) {
+      return { intent: 'chat', topic: 'greeting' };
+    }
+
+    // Bare wake-word only (e.g. user literally just said "בוריס")
+    if (!low && rawLow) {
+      return { intent: 'chat', topic: 'hear_check' };
+    }
+
+    return null;
+  }
+
+  function detectIntent(cleanedText, rawOriginal = '') {
+    const conv = detectConversationalOrUtility(rawOriginal || cleanedText, cleanedText);
+    if (conv) return conv.intent;
+
     const low = normText(cleanedText);
     const fin = normHeFinals(low);
 
@@ -688,12 +890,12 @@ window.BorisAssistant = (function () {
     // --- 2. ADD TO SHOPPING / SUPPLIES LIST ---
     const shoppingStrong = [
       'רשימת קניות', 'לרשימת קניות', 'לרשימת הקניות', 'קניות', 'לקניות', 'לקנות', 'צריך לקנות',
-      'להצטייד', 'להצטיידות', 'הצטיידות', 'להזמין חלק', 'תזמין חלק', 'חסר חלק', 'חלק חסר',
+      'להצטייד', 'להצטיידות', 'הצטיידות', 'להזמין חלק', 'תזמין חלק', 'חסר חלק', 'חלק חסר', 'להביא מהחנות', 'טמבוריה',
       'shopping list', 'add to shopping', 'need to buy', 'order part'
     ];
     shoppingStrong.forEach(kw => {
       if (low.includes(kw) || fin.includes(normHeFinals(kw))) {
-        scores.add_shopping += kw.includes(' ') ? 55 : 40;
+        scores.add_shopping += kw.includes(' ') ? 58 : 44;
       }
     });
 
@@ -731,34 +933,43 @@ window.BorisAssistant = (function () {
     ];
     routeStrong.forEach(kw => {
       if (low.includes(kw) || fin.includes(normHeFinals(kw))) {
-        scores.add_to_route += kw.includes(' ') ? 50 : 38;
+        scores.add_to_route += kw.includes(' ') ? 52 : 40;
       }
     });
 
-    // --- 5. OPEN NEW TICKET ---
+    // --- 5. OPEN NEW TICKET (Handles "תוסיף לי מפוח בגן תות", "שים לי נזילה בגן אגס", etc.) ---
     const openStrong = [
       'תפתח לי קריאה', 'תפתח קריאה', 'פתח קריאה', 'לפתוח קריאה', 'פתיחת קריאה', 'קריאה חדשה', 'קריאת תחזוקה',
       'תפתח תקלה', 'פתח תקלה', 'דווח על תקלה', 'תרשום קריאה', 'רשום קריאה', 'תוסיף קריאה', 'הוסף קריאה',
-      'תכניס קריאה', 'תפתח משימה', 'פתח משימה', 'משימה חדשה', 'תרשום תקלה', 'תרשום לי', 'תפתח לי',
-      'צריך לתקן', 'צריך להחליף', 'צריך להתקין', 'צריך לעשות', 'צריך לסדר', 'צריך לרתך', 'צריך לצבוע', 'צריך לבדוק', 'צריך לחזק', 'צריך לקבע',
+      'תכניס קריאה', 'תפתח משימה', 'פתח משימה', 'משימה חדשה', 'תרשום תקלה', 'תפתח לי', 'תרשום לי',
+      'תוסיף לי', 'הוסף לי', 'תכניס לי', 'הכנס לי', 'תשים לי', 'שים לי', 'תכתוב לי', 'תזכיר לי',
+      'צריך לתקן', 'צריך להחליף', 'צריך להתקין', 'צריך לעשות', 'צריך לסדר', 'צריך לרתך', 'צריך לצבוע',
+      'צריך לבדוק', 'צריך לחזק', 'צריך לקבע', 'צריך לאטום', 'צריך לנקות', 'צריך לגזום',
       'יש נזילה', 'יש קצר', 'יש סתימה', 'יש בעיה', 'יש תקלה', 'יש הצפה', 'יש עובש', 'יש רטיבות',
-      'open ticket', 'new ticket', 'create ticket', 'report issue', 'new work order', 'open work order', 'need to fix'
+      'open ticket', 'new ticket', 'create ticket', 'report issue', 'new work order', 'open work order', 'need to fix', 'add task'
     ];
     openStrong.forEach(kw => {
       if (low.includes(kw) || fin.includes(normHeFinals(kw))) {
-        scores.open_ticket += kw.includes(' ') ? 46 : 30;
+        scores.open_ticket += kw.includes(' ') ? 34 : 26;
       }
     });
 
-    const faultIndicators = [
-      'תפתח', 'פתח', 'תקלה', 'בעיה', 'ליקוי', 'מפגע', 'נזילה', 'נוזל', 'נוזלת', 'מטפטף', 'דולף',
-      'סתימה', 'סתום', 'הצפה', 'שבור', 'שבורה', 'נשבר', 'תקול', 'תקולה', 'מקולקל', 'מקולקלת',
-      'קצר', 'לא עובד', 'לא עובדת', 'לא נדלק', 'לא נפתח', 'לא נסגר', 'לא ננעל', 'לא מקרר', 'לא מחמם',
-      'רופף', 'קרוע', 'נקרע', 'חלודה', 'עובש', 'רטיבות', 'קילוף',
-      'לעשות', 'לתקן', 'להחליף', 'להתקין', 'לסדר', 'לרתך', 'לצבוע', 'לאטום', 'לנקות', 'מפוח', 'גיזום'
-    ];
-    if (!hasHardReportWord && hasAnyPhrase(low, fin, faultIndicators)) {
-      scores.open_ticket += 24;
+    // Standalone add/open verbs when not route/shopping/report
+    if (!hasHardReportWord && /^(?:תוסיף|הוסף|תרשום|רשום|תכניס|הכנס|תפתח|פתח|תשים|שים|תכתוב|כתוב|תדווח|דווח)\b/.test(low)) {
+      scores.open_ticket += 22;
+    }
+
+    // Broad maintenance field vocabulary boost
+    if (!hasHardReportWord && hasAnyPhrase(low, fin, MAINTENANCE_VOCAB)) {
+      scores.open_ticket += 30;
+    }
+
+    // If a known site was explicitly mentioned + at least 1 descriptive word, lean toward open_ticket if nothing else scored higher
+    if (!hasHardReportWord && scores.open_ticket === 0 && scores.close_ticket === 0 && scores.add_to_route === 0 && scores.add_shopping === 0) {
+      const siteProbe = findBestSiteInText(cleanedText);
+      if (siteProbe && low.split(' ').length >= 3) {
+        scores.open_ticket += 22;
+      }
     }
 
     let bestIntent = 'unknown';
@@ -773,39 +984,59 @@ window.BorisAssistant = (function () {
     return bestScore >= 20 ? bestIntent : 'unknown';
   }
 
+  function extractUnmatchedSiteHint(text) {
+    const m = String(text || '').match(/(?:^|\s)(?:ב|ל|מ|של\s+)?(?:גן|גני|מעון|מוסד|אתר|מבנה|בניין|מתחם|מרכז|סניף)\s+([א-ת0-9]{2,}(?:\s+[א-ת0-9]{2,})?)/);
+    if (!m) return '';
+    return m[0].trim().replace(/^[בלמ](?=גן|מעון|מוסד|אתר|מבנה|בניין|מתחם|מרכז|סניף)/, '');
+  }
+
   function extractCleanTicketTitle(cleanedText, matchedSiteObj) {
     let s = String(cleanedText || '').trim();
-    s = s.replace(/\bבבקשה\b/g, ' ').trim();
 
+    // Remove polite fillers anywhere
+    s = s.replace(/(?:^|\s)(?:בבקשה|תעשה טובה|תעשה לי טובה|אם אפשר|בחייאת)(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
+
+    // Multi-pass leading command verb + optional pronoun + optional ticket-noun stripping
+    // Fixes: "תוסיף לי מפוח בגן תות" -> "מפוח בגן תות" -> "מפוח"
     const cmdPatterns = [
-      /^(?:תפתח|פתח|לפתוח|תרשום|רשום|תוסיף|הוסף|תדווח|דווח|תכניס|הכנס|תזין|הזן)\s+(?:לי\s+)?(?:קריאת\s+תחזוקה|קריאה\s+חדשה|קריאה|תקלה\s+חדשה|תקלה|משימה\s+חדשה|משימה|בעיה|עבודה)\s*(?:חדשה\s+)?(?:ב|ל|על|עבור|של)?/i,
-      /^(?:open|create|add|new|report)\s+(?:a\s+)?(?:new\s+)?(?:work\s+order|ticket|issue|task)\s*(?:at|for|in)?/i,
-      /^(?:קריאה|תקלה|משימה)\s+(?:חדשה\s+)?(?:ב|ל)?/i,
-      /^(?:הגננת\s+התקשרה\s+ש|דיווחו\s+מ|הודיעו\s+מ)/i
+      /^(?:תפתח|פתח|לפתוח|תרשום|רשום|לרשום|תוסיף|הוסף|להוסיף|תדווח|דווח|לדווח|תכניס|הכנס|להכניס|תזין|הזן|תשים|שים|תכתוב|כתוב|תעלה|העלה|תייצר|צור|תזכיר|הזכר|תעדכן|עדכן|תארגן|ארגן|תעשה)\s+(?:לי\s+|לנו\s+|כאן\s+|פה\s+|עכשיו\s+|מהר\s+|עוד\s+|גם\s+)*(?:את\s+)?(?:קריאת\s+תחזוקה|קריאת\s+שירות|קריאה\s+חדשה|קריאה\s+דחופה|קריאה|תקלה\s+חדשה|תקלה\s+דחופה|תקלה|משימה\s+חדשה|משימה\s+דחופה|משימה|ליקוי\s+חדש|ליקוי|בעיה|עבודה|פנייה|תזכורת|הערה)?\s*(?:חדשה\s+|חדש\s+|דחופה\s+|דחוף\s+)?(?:לי\s+|לנו\s+)?(?:על\s+|עבור\s+|לגבי\s+|בנושא\s+|את\s+|שיש\s+|שצריך\s+)?/i,
+      /^(?:open|create|add|new|report|log)\s+(?:me\s+)?(?:a\s+)?(?:new\s+|urgent\s+)?(?:work\s+order|ticket|issue|task|job)?\s*(?:for\s+|at\s+|in\s+|about\s+)?/i,
+      /^(?:קריאת\s+תחזוקה|קריאה|תקלה|משימה|ליקוי)\s+(?:חדשה\s+|חדש\s+|דחופה\s+|דחוף\s+)?(?:ב|ל|על|עבור)?(?=\s|$)/i,
+      /^(?:הגננת\s+התקשרה\s+ש|הגננת\s+אמרה\s+ש|המנהלת\s+אמרה\s+ש|דיווחו\s+מ|הודיעו\s+מ|אמרו\s+לי\s+ש)/i
     ];
-    cmdPatterns.forEach(rx => { s = s.replace(rx, ' ').trim(); });
+    for (let pass = 0; pass < 2; pass++) {
+      cmdPatterns.forEach(rx => { s = s.replace(rx, ' ').trim(); });
+    }
 
+    // Strip matched site tokens + their prepositions/site-type prefixes cleanly
     if (matchedSiteObj) {
       const rawWords = s.split(/\s+/).filter(Boolean);
       const siteTokens = normForMatch(`${getSiteTitle(matchedSiteObj)} ${matchedSiteObj.town || ''} ${matchedSiteObj.address || ''}`)
         .split(' ')
         .filter(w => w.length >= 2);
 
+      const prepOrSiteTypeRx = /^(?:ב|ל|מ|של|את|עבור|בשביל|אצל|בתוכ|ברחוב|בגנ|לגנ|מגנ|גנ|גני|במעונ|למעונ|מעונ|באתר|לאתר|אתר|במוסד|למוסד|מוסד|במרכז|למרכז|מרכז|במבנה|למבנה|מבנה|בבניינ|לבניינ|בניינ|במתחמ|למתחמ|מתחמ|בסניפ|לסניפ|סניפ|בבית|לבית|ספר|at|in|for|the|to)$/;
+
       const keepWords = [];
       for (let i = 0; i < rawWords.length; i++) {
         const wNorm = normForMatch(rawWords[i]);
-        const isPrepOnly = /^(?:ב|ל|מ|של|את|ברחוב|בגנ|לגנ|במעונ|למעונ|באתר|במוסד|במרכז|למרכז|at|in|for|the)$/.test(wNorm);
+        const isPrepOnly = prepOrSiteTypeRx.test(wNorm);
         const matchesSite = siteTokens.some(st => fuzzyTokenMatch(wNorm, st) >= 0.78);
 
         if (matchesSite) {
-          if (keepWords.length > 0 && /^(?:ב|ל|מ|של|את|ברחוב|בגנ|לגנ|במעונ|למעונ|באתר|במוסד|at|in|for)$/i.test(normForMatch(keepWords[keepWords.length - 1]))) {
+          // Pop up to 2 preceding prepositions / site-type words (e.g. "של גן", "ב גן", "עבור מעון")
+          let popped = 0;
+          while (keepWords.length > 0 && popped < 2 && prepOrSiteTypeRx.test(normForMatch(keepWords[keepWords.length - 1]))) {
             keepWords.pop();
+            popped++;
           }
           continue;
         }
         if (isPrepOnly && i + 1 < rawWords.length) {
           const nextNorm = normForMatch(rawWords[i + 1]);
-          if (siteTokens.some(st => fuzzyTokenMatch(nextNorm, st) >= 0.78)) {
+          const next2Norm = (i + 2 < rawWords.length) ? normForMatch(rawWords[i + 2]) : '';
+          if (siteTokens.some(st => fuzzyTokenMatch(nextNorm, st) >= 0.78) ||
+             (prepOrSiteTypeRx.test(nextNorm) && next2Norm && siteTokens.some(st => fuzzyTokenMatch(next2Norm, st) >= 0.78))) {
             continue;
           }
         }
@@ -814,13 +1045,28 @@ window.BorisAssistant = (function () {
       s = keepWords.join(' ');
     }
 
+    // Final cleanup of dangling connectors, leading "יש "/"ש", trailing dangling prepositions
     s = s
       .replace(/^[,:\-–—\s]+|[,:\-–—\s]+$/g, '')
-      .replace(/^(?:ש|על|את|לגבי|בנושא|שיש|שצריך|that|to)\s+/i, '')
+      .replace(/^(?:ש|על|את|לגבי|בנושא|שיש|יש|שצריך|עבור|בשביל|that|to|there is)\s+/i, '')
+      .replace(/\s+(?:ב|ל|מ|של|עבור|בשביל|אצל|בגן|לגן|במעון|למעון|באתר|במבנה|את)$/i, '')
       .replace(/\s{2,}/g, ' ')
       .trim();
 
     return s;
+  }
+
+  function extractScheduleNote(cleanedText, matchedSites) {
+    let s = String(cleanedText || '').trim();
+    s = s
+      .replace(/^(?:תוסיף|הוסף|תכניס|הכנס|תשבץ|שבץ|שים|תשים|תתזמן|תזמן|תקבע|קבע|תצרף|צרף)\s+(?:לי\s+|בבקשה\s+)*/i, '')
+      .replace(/\b(?:בבקשה|לסבב\s+שלי|לסבב|בסבב|לסיבוב|למסלול\s+שלי|למסלול|ללוז\s+שלי|ללוז|ללו״ז|ללו"ז|ליומן|את|היום|להיום|מחר|למחר|מחרתיים|למחרתיים|בבוקר|בצהריים|אחהצ|ליום\s+[א-ת]+|ביום\s+[א-ת]+|יום\s+[א-ת]+|שבוע\s+הבא|בשעה\s+\d{1,2}(?::\d{2})?|add\s+to\s+route|add\s+to\s+schedule|tomorrow|today)\b/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    (matchedSites || []).forEach(g => {
+      s = extractCleanTicketTitle(s, g);
+    });
+    return s.length >= 2 ? s : '';
   }
 
   function extractCloseHint(cleanedText, matchedSiteObj) {
@@ -1024,14 +1270,243 @@ window.BorisAssistant = (function () {
     return [];
   }
 
+  function computeLiveFieldSnapshot() {
+    const allTickets = (typeof tickets !== 'undefined' && Array.isArray(tickets)) ? tickets : [];
+    const openTickets = allTickets.filter(t => t.status !== 'טופלה');
+    const urgentTickets = openTickets.filter(t => t.priority === 'דחופה');
+    const waitingTickets = openTickets.filter(t => t.status === 'ממתין לחלק');
+    const todayIso = toIsoDate(new Date());
+    const closedToday = allTickets.filter(t => t.status === 'טופלה' && ticketMatchesDateScope(t, 'today', 'done'));
+    const routeCount = (typeof dailyRoute !== 'undefined' && Array.isArray(dailyRoute.gardenIds)) ? dailyRoute.gardenIds.length : 0;
+    const shopToBuy = (typeof shoppingItems !== 'undefined' && Array.isArray(shoppingItems))
+      ? shoppingItems.filter(it => it && it.status !== 'bought').length
+      : 0;
+    const upcomingCount = (typeof upcomingSchedule !== 'undefined' && Array.isArray(upcomingSchedule))
+      ? upcomingSchedule.filter(it => it && !it.done && (!it.date || it.date >= todayIso)).length
+      : 0;
+    return {
+      openCount: openTickets.length,
+      urgentCount: urgentTickets.length,
+      waitingCount: waitingTickets.length,
+      closedTodayCount: closedToday.length,
+      routeCount,
+      shopToBuy,
+      upcomingCount,
+      sitesCount: getAllSitesPool().length
+    };
+  }
+
+  function buildChatReply(topic) {
+    const en = isEn();
+    const name = getAssistantName();
+    const hour = new Date().getHours();
+    const heDays = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+    const enDays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const now = new Date();
+    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const dayStr = en ? enDays[now.getDay()] : `יום ${heDays[now.getDay()]}`;
+
+    if (en) {
+      const enReplies = {
+        hear_check: [
+          'Yeah, yeah, I hear you... ears still work despite all the drilling. What do you need?',
+          'Loud and clear, boss. Just keep it short, I am wiped out.',
+          'I am here, I am awake... unfortunately. Go ahead.'
+        ],
+        greeting: hour < 12 ? [
+          'Morning... nothing good about waking up before the sun. What broke today?'
+        ] : (hour >= 19 ? [
+          'Still working at this hour? I am ready to pass out. Tell me what you need.'
+        ] : [
+          'Hey... hanging in there, long shift. What do you need me to handle?'
+        ]),
+        thanks_praise: [
+          'Yeah, yeah, anytime... just bring black coffee next time.',
+          'Alright, glad I could help. Now let me sit down for five minutes.'
+        ],
+        who_are_you: [
+          `I am ${name}. Twenty years in the field, zero patience for paperwork, but I get your tickets, routes and reports done.`
+        ],
+        help: [
+          'Keep it simple: tell me to open a ticket, close a ticket, add sites to your route, add supplies, or pull a report. That is it.'
+        ],
+        time_date: [
+          `It is ${timeStr}, ${dayStr}. Feels like three hours past quitting time already...`
+        ],
+        joke: [
+          'Site manager says: it is just one tiny screw. Two hours later you are replacing the whole door frame and electrical panel. Alright, back to work.'
+        ],
+        tired_talk: [
+          'Tired? I was born tired. Back hurts, knees creak, but the work will not do itself. What is next?'
+        ],
+        vent_empathy: [
+          'I hear you, everyone thinks we got a magic wand. Take a breath, tell me what is urgent and we will knock it out.'
+        ],
+        tease: [
+          'Hey, easy there... I have been carrying this whole crew since 6 AM. Give me a command already.'
+        ],
+        goodbye: [
+          'Finally some peace and quiet. Catch you later.'
+        ]
+      };
+      return pickLine(enReplies[topic] || enReplies.hear_check);
+    }
+
+    const heReplies = {
+      hear_check: [
+        'שומע, שומע... האוזניים שלי עוד עובדות למרות הקונגו והמפוח. נו, מה צריך?',
+        'כן אחי, שומע אותך מצוין. רק תדבר קצר, אין לי אוויר היום.',
+        'ער, ער... לצערי. שומע אותך, תן פקודה ונסגור פינה.'
+      ],
+      greeting: hour < 12 ? [
+        'בוקר... איזה טוב ואיזה נעליים, קמתי לפני השמש. נו, מה נשבר על הבוקר?',
+        'בוקר טוב אחי. תן לי רגע לשתות שלוק קפה ותגיד מה בוער.'
+      ] : (hour >= 19 ? [
+        'עוד עובד בשעות האלה? אני כבר מת לשים את הראש. דבר מהר מה צריך.',
+        'ערב טוב... מרגיש כאילו המשמרת הזאת לא נגמרת. מה נשאר לסגור?'
+      ] : [
+        'אהלן... סוחב, אתה יודע, יום ארוך. מה צריך לעשות?',
+        'מה קורה אחי? הגב קצת תפוס אבל עדיין עומד על הרגליים. דבר.'
+      ]),
+      thanks_praise: [
+        'פיפיקוקו, פיפיקוקו... רק תביא איזה קפה שחור בפעם הבאה.',
+        'יאללה בכיף אחי. עכשיו תן לי חמש דקות לשבת בצל.',
+        'אין בעד מה, רק אל תתרגל שאני כזה נחמד כל יום.'
+      ],
+      who_are_you: [
+        `אני ${name}. עשרים שנה בשטח, אפס סבלנות לבירוקרטיה, אבל מתקתק לך קריאות, דוחות וסבבים.`
+      ],
+      help: [
+        'פשוט מאוד, בלי חפירות: תגיד לי לפתוח קריאה, לסגור קריאה, להכניס אתר לסבב או ללוז, להוסיף לקניות, או להכין דוח מרוכז. פתחתי לך למטה דוגמאות.'
+      ],
+      time_date: [
+        `השעה עכשיו ${timeStr}, ${dayStr}. מרגיש לי כמו שלוש שעות אחרי סוף המשמרת...`
+      ],
+      joke: [
+        'גננת מתקשרת ואומרת זה רק בורג אחד קטן שזז. שעתיים אחר כך אתה כבר מרתך שער, מחליף משקוף ופותח לוח חשמל. נו, צחקת? יאללה לעבודה.',
+        'אמרו לי תבוא לחמש דקות לבדוק נזילה קטנה. חזרתי באוטו רטוב כאילו צללתי בכנרת. נו, מה צריך היום?'
+      ],
+      tired_talk: [
+        'חיים שחורים אחי, הגב צועק והרגליים גמורות... אבל העבודה לא תעשה את עצמה. מה צריך?',
+        'עייף? אני נולדתי עייף. תן לי שנייה לקחת אוויר ותגיד מה הדבר הבא.'
+      ],
+      vent_empathy: [
+        'מבין אותך לגמרי אחי. כולם חושבים שיש לנו מטה קסמים בכיס. תנשום עמוק, תגיד מה הכי דחוף ונוריד את זה מהראש.'
+      ],
+      tease: [
+        'היי היי, תרגיע... אני סוחב פה את כל השטח עוד לפני שהתנעת את האוטו. תן פקודה ונסגור עניין.'
+      ],
+      goodbye: [
+        'סוף סוף קצת שקט... יאללה ביי, סע בזהירות.'
+      ]
+    };
+    return pickLine(heReplies[topic] || heReplies.hear_check);
+  }
+
+  function buildStatusQueryReply(topic, snap) {
+    const en = isEn();
+    if (en) {
+      if (topic === 'urgent') {
+        return snap.urgentCount > 0
+          ? `You have ${snap.urgentCount} urgent work orders waiting right now. Better handle those before someone calls.`
+          : 'Zero urgent tickets right now. Thank goodness, finally a quiet moment.';
+      }
+      if (topic === 'route') {
+        return snap.routeCount > 0
+          ? `You have ${snap.routeCount} stops lined up in today's route.`
+          : 'Today\'s route is empty right now. Tell me which sites to add.';
+      }
+      if (topic === 'shopping') {
+        return snap.shopToBuy > 0
+          ? `There are ${snap.shopToBuy} items waiting on the supplies list.`
+          : 'Supplies list is empty. Nothing to buy right now.';
+      }
+      if (topic === 'schedule') {
+        return snap.upcomingCount > 0
+          ? `You have ${snap.upcomingCount} jobs scheduled ahead.`
+          : 'Upcoming schedule is clear right now.';
+      }
+      return `Right now you have ${snap.openCount} open work orders, ${snap.urgentCount} of them urgent, ${snap.closedTodayCount} closed today, and ${snap.routeCount} stops on today's route.`;
+    }
+
+    if (topic === 'urgent') {
+      return snap.urgentCount > 0
+        ? `יש לך כרגע ${snap.urgentCount} קריאות דחופות על הראש. עדיף לטפל בהן לפני שהטלפון יתחיל לצלצל.`
+        : 'אפס קריאות דחופות כרגע. ברוך השם, סוף סוף קצת שקט.';
+    }
+    if (topic === 'route') {
+      return snap.routeCount > 0
+        ? `יש לך כרגע ${snap.routeCount} תחנות בסבב של היום. רק הדלק מעייף אותי...`
+        : 'הסבב של היום ריק כרגע. תגיד לי אילו אתרים להכניס.';
+    }
+    if (topic === 'shopping') {
+      return snap.shopToBuy > 0
+        ? `מחכים לך ${snap.shopToBuy} פריטים ברשימת הקניות.`
+        : 'רשימת הקניות ריקה. לפחות לא צריך לעצור בטמבוריה היום.';
+    }
+    if (topic === 'schedule') {
+      return snap.upcomingCount > 0
+        ? `יש לך ${snap.upcomingCount} עבודות משובצות בלוז הקרוב.`
+        : 'הלוז הקרוב נקי כרגע.';
+    }
+    return `תמונת מצב מהירה: יש לך ${snap.openCount} קריאות פתוחות, מתוכן ${snap.urgentCount} דחופות. היום נסגרו ${snap.closedTodayCount}, ובסבב יושבות ${snap.routeCount} תחנות.`;
+  }
+
   // ==================== MASTER PARSE FUNCTION ====================
   function parseCommand(rawInput, forcedIntent = '') {
     const original = String(rawInput || '').trim();
     const cleaned = stripWakeWordAndFillers(original);
-    const intent = forcedIntent || detectIntent(cleaned);
+    const convMatch = forcedIntent ? null : detectConversationalOrUtility(original, cleaned);
+    const intent = forcedIntent || (convMatch ? convMatch.intent : detectIntent(cleaned, original));
     const role = getCurrentRoleKey();
     const sitesPool = getAllSitesPool();
     const teacherPinned = role === 'teacher' ? getTeacherPinnedSites() : [];
+
+    // Voice control (mute / unmute / coffee)
+    if (intent === 'voice_control' && convMatch) {
+      return {
+        raw: original,
+        cleaned,
+        intent: 'voice_control',
+        action: convMatch.action
+      };
+    }
+
+    // Direct navigation action
+    if (intent === 'nav_action' && convMatch) {
+      return {
+        raw: original,
+        cleaned,
+        intent: 'nav_action',
+        target: convMatch.target
+      };
+    }
+
+    // Conversational chitchat ("אתה שומע אותי?", "מה שלומך?", "פיפיקוקו", "מה השעה?")
+    if (intent === 'chat') {
+      const topic = (convMatch && convMatch.topic) || 'hear_check';
+      return {
+        raw: original,
+        cleaned,
+        intent: 'chat',
+        topic,
+        reply: buildChatReply(topic)
+      };
+    }
+
+    // Live field status query ("כמה קריאות פתוחות?", "מה המצב היום?")
+    if (intent === 'status_query') {
+      const topic = (convMatch && convMatch.topic) || 'overview';
+      const snap = computeLiveFieldSnapshot();
+      return {
+        raw: original,
+        cleaned,
+        intent: 'status_query',
+        topic,
+        snap,
+        reply: buildStatusQueryReply(topic, snap)
+      };
+    }
 
     if (role === 'teacher' && (intent === 'add_to_route' || intent === 'close_ticket' || intent === 'add_shopping')) {
       return {
@@ -1059,6 +1534,7 @@ window.BorisAssistant = (function () {
       if (!garden && teacherPinned.length === 1) {
         garden = teacherPinned[0];
       }
+      const unmatchedSiteHint = garden ? '' : extractUnmatchedSiteHint(cleaned);
       const title = extractCleanTicketTitle(cleaned, garden);
       const category = (window.TenantEngine && window.TenantEngine.guessCategory)
         ? window.TenantEngine.guessCategory(title || cleaned)
@@ -1070,7 +1546,9 @@ window.BorisAssistant = (function () {
         cleaned,
         intent: 'open_ticket',
         gardenId: garden ? garden.id : '',
+        unmatchedSiteHint,
         title,
+        titleManuallyEdited: false,
         category,
         priority,
         notes: ''
@@ -1087,6 +1565,7 @@ window.BorisAssistant = (function () {
         .trim();
 
       const matchedSites = findMultipleSitesInText(sitesClause || cleaned, sitesPool);
+      const scheduleNotes = dateInfo.mode === 'schedule' ? extractScheduleNote(cleaned, matchedSites) : '';
       return {
         raw: original,
         cleaned,
@@ -1096,7 +1575,7 @@ window.BorisAssistant = (function () {
         dateIso: dateInfo.dateIso,
         dateLabel: dateInfo.label,
         timeSlot,
-        scheduleNotes: ''
+        scheduleNotes
       };
     }
 
@@ -2586,11 +3065,90 @@ window.BorisAssistant = (function () {
     analyzeInputCommand(text);
   }
 
+  function executeNavTarget(target) {
+    const en = isEn();
+    const lines = {
+      route: en ? "Opening today's route. Here we go again..." : 'פותח לך את הסבב של היום. יאללה עוד נסיעות...',
+      shopping: en ? 'Opening the supplies list.' : 'פותח לך את רשימת הקניות.',
+      schedule: en ? 'Opening the upcoming schedule.' : 'פותח לך את הלוז הקרוב.',
+      map: en ? 'Opening the regional map.' : 'פותח לך את המפה.',
+      sites: en ? 'Opening sites management.' : 'פותח לך את רשימת האתרים.'
+    };
+    speakBoris(lines[target] || (en ? 'Opening it now.' : 'פותח לך עכשיו.'), { breath: 'sigh', fatigueDelta: 6 });
+    closeModal(true);
+    setTimeout(() => {
+      if (target === 'route' && typeof openDailyRouteModal === 'function') openDailyRouteModal('route');
+      else if (target === 'shopping' && typeof openShoppingModal === 'function') openShoppingModal('list');
+      else if (target === 'schedule' && typeof openUpcomingScheduleFromMenu === 'function') openUpcomingScheduleFromMenu();
+      else if (target === 'sites' && typeof openDirectoryModal === 'function') openDirectoryModal('gardens');
+      else if (target === 'map' && typeof switchRole === 'function') {
+        switchRole('admin', true);
+        setTimeout(() => {
+          document.getElementById('adminNationalMapCard')?.scrollIntoView({ behavior: 'smooth' });
+        }, 250);
+      }
+    }, 120);
+  }
+
   function speakForCurrentDraft(delayMs = 0) {
     if (!currentDraft) return;
     const d = currentDraft;
     if (d.blockedByRole) {
       speakBorisScenario('blocked_role', { delayMs });
+      return;
+    }
+    if (d.intent === 'voice_control') {
+      if (d.action === 'mute') {
+        setVoiceEnabled(false);
+        updateSpeechBubbleUi(
+          isEn() ? 'Muted. Finally some peace and quiet.' : 'סגור, שותק. סוף סוף קצת שקט בשטח...',
+          '🤫',
+          false
+        );
+      } else if (d.action === 'unmute') {
+        setVoiceEnabled(true);
+        speakBoris(
+          isEn() ? 'Voice is back on. Go ahead, make it quick.' : 'החזרתי קול. נו, דבר קצר ולעניין.',
+          { breath: 'sigh', mood: '🔊', fatigueDelta: 4, delayMs }
+        );
+      } else if (d.action === 'coffee') {
+        giveCoffee();
+      }
+      return;
+    }
+    if (d.intent === 'nav_action') {
+      executeNavTarget(d.target);
+      return;
+    }
+    if (d.intent === 'chat') {
+      const moodMap = {
+        hear_check: '👂',
+        greeting: '😮‍💨',
+        thanks_praise: '😏',
+        who_are_you: '👷',
+        help: '🛠️',
+        time_date: '⏰',
+        joke: '😏',
+        tired_talk: '🥵',
+        vent_empathy: '🤝',
+        tease: '😤',
+        goodbye: '👋'
+      };
+      speakBoris(d.reply, {
+        breath: d.topic === 'tired_talk' ? 'pant' : 'sigh',
+        mood: moodMap[d.topic] || '😮‍💨',
+        fatigueDelta: d.topic === 'thanks_praise' ? -4 : 5,
+        delayMs
+      });
+      return;
+    }
+    if (d.intent === 'status_query') {
+      speakBoris(d.reply, {
+        breath: 'sigh',
+        mood: '📊',
+        fatigueDelta: 6,
+        delayMs
+      });
       return;
     }
     if (d.intent === 'open_ticket') {
@@ -2757,6 +3315,83 @@ window.BorisAssistant = (function () {
       return;
     }
 
+    if (d.intent === 'voice_control' || d.intent === 'nav_action') {
+      box.innerHTML = '';
+      return;
+    }
+
+    if (d.intent === 'chat') {
+      if (d.topic === 'help') {
+        const role = getCurrentRoleKey();
+        box.innerHTML = `
+          <div class="bg-white border-2 border-amber-500 rounded-2xl p-3.5 space-y-2.5 shadow-xs">
+            <div class="text-xs font-extrabold text-stone-900">🛠️ ${en ? 'What I can do for you:' : 'מה אפשר לבקש ממני (בקול או בטקסט):'}</div>
+            <ul class="text-[11px] font-bold text-stone-700 space-y-1.5 leading-relaxed">
+              <li>➕ <b>${en ? 'Open Ticket:' : 'פתיחת קריאה:'}</b> ${en ? '"Add leaf blowing at Site X" / "Leaking sink at..."' : '"תוסיף לי מפוח בגן תות" / "יש נזילה בכיור בגן אגס"'}</li>
+              <li>📊 <b>${en ? 'Consolidated Report:' : 'דוח מרוכז:'}</b> ${en ? '"Summary of what I closed today"' : '"תכין לי דוח מרוכז של כל הקריאות שטיפלתי בהם היום"'}</li>
+              ${role !== 'teacher' ? `
+                <li>🚐 <b>${en ? 'Route / Schedule:' : 'סבב ולו״ז:'}</b> ${en ? '"Add Site X to my route" / "Schedule Site X for tomorrow"' : '"תוסיף לסבב שלי את גן אגס" / "תשבץ למחר בגן תות"'}</li>
+                <li>✅ <b>${en ? 'Mark Completed:' : 'סגירת קריאה:'}</b> ${en ? '"Mark Site X ticket done"' : '"סמן שהקריאה בגן אגס טופלה" / "תיקנתי את הברז"'}</li>
+                <li>🛒 <b>${en ? 'Supplies List:' : 'רשימת קניות:'}</b> ${en ? '"Buy 3 valves for Site X"' : '"צריך לקנות 3 ברזי ניל לגן תות"'}</li>
+                <li>📈 <b>${en ? 'Live Status:' : 'תמונת מצב:'}</b> ${en ? '"How many open tickets?" / "What is urgent?"' : '"כמה קריאות פתוחות יש?" / "יש משהו דחוף?" / "מה השעה?"'}</li>
+              ` : ''}
+            </ul>
+          </div>
+        `;
+        return;
+      }
+      if (d.topic === 'goodbye') {
+        box.innerHTML = `
+          <div class="flex justify-end">
+            <button type="button" onclick="BorisAssistant.closeModal()" class="bg-stone-900 hover:bg-stone-800 text-amber-300 text-xs font-extrabold px-4 py-2 rounded-xl transition">👋 ${en ? 'Close' : 'סגור חלון'}</button>
+          </div>
+        `;
+        return;
+      }
+      box.innerHTML = '';
+      return;
+    }
+
+    if (d.intent === 'status_query' && d.snap) {
+      const s = d.snap;
+      const role = getCurrentRoleKey();
+      box.innerHTML = `
+        <div class="bg-white border-2 border-amber-500 rounded-2xl p-3.5 space-y-3 shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-stone-900">📊 ${en ? 'Live Field Snapshot' : 'תמונת מצב חיה מהשטח'}</span>
+            <span class="text-[10px] font-extrabold bg-stone-900 text-amber-300 px-2 py-0.5 rounded-full">${s.sitesCount} ${en ? 'sites' : 'אתרים'}</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+            <div class="bg-stone-50 border border-stone-200 rounded-xl p-2">
+              <div class="text-lg font-extrabold text-stone-900">${s.openCount}</div>
+              <div class="text-[10px] font-bold text-stone-500">${en ? 'Open' : 'פתוחות'}</div>
+            </div>
+            <div class="bg-rose-50 border border-rose-200 rounded-xl p-2">
+              <div class="text-lg font-extrabold text-rose-700">${s.urgentCount}</div>
+              <div class="text-[10px] font-bold text-rose-700">${en ? 'Urgent' : 'דחופות'}</div>
+            </div>
+            <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2">
+              <div class="text-lg font-extrabold text-emerald-700">${s.closedTodayCount}</div>
+              <div class="text-[10px] font-bold text-emerald-700">${en ? 'Done Today' : 'טופלו היום'}</div>
+            </div>
+            <div class="bg-amber-50 border border-amber-200 rounded-xl p-2">
+              <div class="text-lg font-extrabold text-amber-800">${s.routeCount}</div>
+              <div class="text-[10px] font-bold text-amber-800">${en ? 'On Route' : 'בסבב היום'}</div>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="BorisAssistant.runSampleCommand('${en ? 'Prepare a summary of all tickets I completed today' : 'תכין לי דוח מרוכז של כל הקריאות שטיפלתי בהם היום'}')" class="bg-stone-900 hover:bg-stone-800 text-amber-300 text-[11px] font-extrabold px-3 py-2 rounded-xl transition">📊 ${en ? "Today's Report" : 'דוח שטופלו היום'}</button>
+            ${role !== 'teacher' ? `
+              <button type="button" onclick="BorisAssistant.executeNavTarget('route')" class="bg-stone-100 hover:bg-stone-200 border border-stone-300 text-stone-900 text-[11px] font-extrabold px-3 py-2 rounded-xl transition">🚐 ${en ? 'Route' : 'סבב'} (${s.routeCount})</button>
+              <button type="button" onclick="BorisAssistant.executeNavTarget('shopping')" class="bg-stone-100 hover:bg-stone-200 border border-stone-300 text-stone-900 text-[11px] font-extrabold px-3 py-2 rounded-xl transition">🛒 ${en ? 'Supplies' : 'קניות'} (${s.shopToBuy})</button>
+              <button type="button" onclick="BorisAssistant.executeNavTarget('schedule')" class="bg-stone-100 hover:bg-stone-200 border border-stone-300 text-stone-900 text-[11px] font-extrabold px-3 py-2 rounded-xl transition">📅 ${en ? 'Schedule' : 'לו״ז'} (${s.upcomingCount})</button>
+            ` : ''}
+          </div>
+        </div>
+      `;
+      return;
+    }
+
     if (d.intent === 'unknown') {
       const role = getCurrentRoleKey();
       box.innerHTML = `
@@ -2787,7 +3422,7 @@ window.BorisAssistant = (function () {
         <div class="bg-white border-2 border-amber-500 rounded-2xl p-3.5 space-y-3 shadow-sm">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-extrabold text-stone-900">🛠️ ${en ? 'Open New Work Order' : 'הבנתי: פתיחת קריאה חדשה'}</span>
-            ${g ? `<span class="text-[10px] font-extrabold bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded-full">✓ ${en ? 'Site matched' : 'אתר זוהה'}</span>` : `<span class="text-[10px] font-extrabold bg-amber-200 text-amber-950 px-2 py-0.5 rounded-full">⚠️ ${en ? 'Select site' : 'בחר אתר'}</span>`}
+            ${g ? `<span class="text-[10px] font-extrabold bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded-full">✓ ${en ? 'Site matched' : 'אתר זוהה'}</span>` : `<span class="text-[10px] font-extrabold bg-amber-200 text-amber-950 px-2 py-0.5 rounded-full">⚠️ ${d.unmatchedSiteHint ? (en ? 'Not found: ' + esc(d.unmatchedSiteHint) : 'לא נמצא: ' + esc(d.unmatchedSiteHint)) : (en ? 'Select site' : 'בחר אתר')}</span>`}
           </div>
 
           <div class="space-y-2">
@@ -2799,7 +3434,7 @@ window.BorisAssistant = (function () {
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600 mb-1">📝 ${en ? 'Issue / Task:' : 'מהות הקריאה:'}</label>
-              <input id="borisOpenTitleInp" type="text" value="${escA(d.title)}" oninput="BorisAssistant.updateDraftField('title', this.value, true)" placeholder="${en ? 'What needs fixing?' : 'מה התקלה או המשימה?'}" class="w-full bg-stone-50 border border-stone-300 focus:border-amber-600 rounded-xl px-3 py-2 text-xs sm:text-sm font-extrabold text-slate-900 outline-none" />
+              <input id="borisOpenTitleInp" type="text" value="${escA(d.title)}" oninput="BorisAssistant.updateDraftField('title', this.value, true); BorisAssistant.updateDraftField('titleManuallyEdited', true, true);" placeholder="${en ? 'What needs fixing?' : 'מה התקלה או המשימה?'}" class="w-full bg-stone-50 border border-stone-300 focus:border-amber-600 rounded-xl px-3 py-2 text-xs sm:text-sm font-extrabold text-slate-900 outline-none" />
             </div>
             <div class="grid grid-cols-2 gap-2">
               <div>
@@ -3158,6 +3793,13 @@ window.BorisAssistant = (function () {
   function updateDraftField(field, value, skipRerender = false) {
     if (!currentDraft) return;
     currentDraft[field] = value;
+    if (field === 'gardenId' && currentDraft.intent === 'open_ticket' && !currentDraft.titleManuallyEdited) {
+      const g = getAllSitesPool().find(x => x.id === value) || null;
+      if (g) {
+        currentDraft.title = extractCleanTicketTitle(currentDraft.cleaned, g);
+        currentDraft.unmatchedSiteHint = '';
+      }
+    }
     if (!skipRerender) renderDraftCard();
   }
 
@@ -3258,6 +3900,7 @@ window.BorisAssistant = (function () {
     executeAddToRoute,
     executeCloseTicket,
     executeAddShopping,
-    executeReportAction
+    executeReportAction,
+    executeNavTarget
   };
 })();
