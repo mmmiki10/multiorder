@@ -237,6 +237,10 @@ window.BillingEngine = (function () {
     return Boolean(window.TenantEngine && window.TenantEngine.isGuestMode && window.TenantEngine.isGuestMode());
   }
 
+  function isTeamInviteActive() {
+    return Boolean(window.TenantEngine && window.TenantEngine.isTeamInviteMode && window.TenantEngine.isTeamInviteMode());
+  }
+
   function escHtml(str) {
     return String(str || '').replace(/[&<>"']/g, (c) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -807,28 +811,46 @@ window.BillingEngine = (function () {
   }
 
   function showAccountAuthGate(initialView = 'welcome') {
+    let pendingJoin = '';
+    try { pendingJoin = (sessionStorage.getItem('mo_pending_join_code_v1') || '').trim(); } catch (e) {}
+    if (!pendingJoin) {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        pendingJoin = (params.get('join') || '').trim();
+      } catch (e) {}
+    }
+
+    // Direct team join from invite link — bypass account sign-in/registration completely
+    if (pendingJoin && window.TenantEngine && typeof window.TenantEngine.joinOrgByInviteCode === 'function') {
+      try { sessionStorage.removeItem('mo_pending_join_code_v1'); } catch (e) {}
+      window.TenantEngine.joinOrgByInviteCode(sbClient, pendingJoin, { asTeamMember: true })
+        .then(() => {
+          try {
+            const cleanUrl = window.location.origin + window.location.pathname;
+            window.history.replaceState({}, document.title, cleanUrl);
+          } catch (e) {}
+          window.location.reload();
+        })
+        .catch(() => {
+          if (window.TenantEngine && typeof window.TenantEngine.openQuickJoinModal === 'function') {
+            window.TenantEngine.openQuickJoinModal(pendingJoin);
+          }
+        });
+      return;
+    }
+
     ['orgSetupScreen', 'loginGateScreen', 'lockedAppShell', 'bottomQuickBar', 'mainRoleNav', 'syncBadge', 'headerRefreshBtn', 'headerMenuBtn'].forEach((id) => {
       document.getElementById(id)?.classList.add('hidden');
     });
     const gate = document.getElementById('accountAuthGateScreen');
     if (gate) gate.classList.remove('hidden');
 
-    let pendingJoin = '';
-    try { pendingJoin = sessionStorage.getItem('mo_pending_join_code_v1') || ''; } catch (e) {}
-
     const joinNotice = document.getElementById('gateAuthJoinNotice');
     if (joinNotice) {
-      if (pendingJoin) {
-        joinNotice.textContent = isEn()
-          ? `🤝 Sign in or create an account to join team code: ${pendingJoin}`
-          : `🤝 התחבר או הירשם כדי להצטרף לצוות עם קוד ההזמנה: ${pendingJoin}`;
-        joinNotice.classList.remove('hidden');
-      } else {
-        joinNotice.classList.add('hidden');
-      }
+      joinNotice.classList.add('hidden');
     }
 
-    if (pendingJoin || initialView === 'signin' || initialView === 'signup') {
+    if (initialView === 'signin' || initialView === 'signup') {
       showGateLoginPanel(initialView === 'signup' ? 'signup' : 'signin');
     } else {
       showGateWelcomePanel();
@@ -2197,13 +2219,18 @@ window.BillingEngine = (function () {
 
   function renderOwnerAccountBadges() {
     const en = isEn();
+    const teamInvite = isTeamInviteActive();
     const menuAccLbl = document.getElementById('menuOwnerAccountLabel');
     const menuAccBadge = document.getElementById('menuOwnerAccountBadge');
     if (menuAccLbl && menuAccBadge) {
-      if (currentAuthUser) {
+      if (currentAuthUser && !teamInvite) {
         menuAccLbl.textContent = currentAuthUser.email || (en ? 'Cloud Account' : 'חשבון ענן');
         menuAccBadge.textContent = en ? 'Synced ✓' : 'מסונכרן ✓';
         menuAccBadge.className = 'shrink-0 bg-emerald-600 text-white text-[10px] px-2 py-0.5 rounded-full';
+      } else if (teamInvite) {
+        menuAccLbl.textContent = en ? 'Team Member (Synced)' : 'חבר צוות (מחובר לענן)';
+        menuAccBadge.textContent = en ? 'Team ✓' : 'צוות ✓';
+        menuAccBadge.className = 'shrink-0 bg-teal-700 text-white text-[10px] px-2 py-0.5 rounded-full';
       } else {
         menuAccLbl.textContent = isGuestActive()
           ? (en ? 'Sign In to Existing Account' : 'התחבר לחשבון קיים / שדרג לענן')
@@ -2213,11 +2240,13 @@ window.BillingEngine = (function () {
       }
     }
 
-    const emailText = (currentAuthUser && currentAuthUser.email) ? currentAuthUser.email : '';
+    const emailText = (!teamInvite && currentAuthUser && currentAuthUser.email) ? currentAuthUser.email : '';
     const setupEmailEl = document.getElementById('setupSignedInEmail');
     if (setupEmailEl) setupEmailEl.textContent = emailText;
     const gateEmailEl = document.getElementById('gateSignedInEmail');
     if (gateEmailEl) gateEmailEl.textContent = emailText;
+    const gateEmailBar = document.getElementById('gateSignedInEmailBar');
+    if (gateEmailBar) gateEmailBar.classList.toggle('hidden', !emailText);
 
     const menuPlanBadge = document.getElementById('menuBillingPlanBadge');
     if (menuPlanBadge) {
@@ -2535,8 +2564,9 @@ window.BillingEngine = (function () {
         : (en ? 'Every list edit saves an automatic rollback point on this device (up to 20 versions). Upgrade for cloud sync & backup.' : 'כל שינוי ברשימת האתרים שומר אוטומטית נקודת חזרה לאחור במכשיר (עד 20 גרסאות). לגיבוי ענן אוטומטי נדרש מנוי.');
     }
 
-    // 13. Guest Free Mode Menu Polish (clear Sign-In / Cloud Backup CTA, hide PINs)
+    // 13. Guest Free Mode & Team Invite Menu Polish
     const guest = isGuestActive();
+    const teamInvite = isTeamInviteActive();
     document.getElementById('menuChangePinBtn')?.classList.toggle('hidden', guest);
     const lockBtn = document.getElementById('menuLockBtn');
     const signOutBtn = document.getElementById('menuSignOutBtn');
@@ -2559,8 +2589,13 @@ window.BillingEngine = (function () {
         lockBtn.setAttribute('onclick', 'closeAppMenuModal(); lockEditMode();');
       }
       if (signOutBtn) {
-        signOutBtn.textContent = en ? '🚪 Sign Out Account' : '🚪 התנתק מהחשבון';
-        signOutBtn.setAttribute('onclick', 'closeAppMenuModal(); BillingEngine.signOutOwnerAccount(false);');
+        if (teamInvite && !currentAuthUser) {
+          signOutBtn.textContent = en ? '🏠 Welcome Screen' : '🏠 מסך פתיחה';
+          signOutBtn.setAttribute('onclick', 'closeAppMenuModal(); TenantEngine.leaveGuestToWelcome();');
+        } else {
+          signOutBtn.textContent = en ? '🚪 Sign Out Account' : '🚪 התנתק מהחשבון';
+          signOutBtn.setAttribute('onclick', 'closeAppMenuModal(); BillingEngine.signOutOwnerAccount(false);');
+        }
       }
     }
   }
@@ -2570,6 +2605,9 @@ window.BillingEngine = (function () {
     renderOwnerAccountBadges();
     applyPlanUiAdaptation();
     applyPlayStoreComplianceUi();
+    if (window.TenantEngine && typeof window.TenantEngine.updateGateEmailVisibility === 'function') {
+      window.TenantEngine.updateGateEmailVisibility();
+    }
   }
 
   async function checkPostCheckoutReturn() {
@@ -2677,6 +2715,7 @@ window.BillingEngine = (function () {
     startGuestFreeMode,
     migrateGuestWorkspaceToCloud,
     isGuestActive,
+    isTeamInviteActive,
     switchGateAuthTab,
     submitGateAuthForm,
     signInWithGoogle,

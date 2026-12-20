@@ -222,6 +222,10 @@
           <button type="button" onclick="BillingEngine.showGateLoginPanel('signin')" class="w-full bg-slate-100 hover:bg-slate-200 active:scale-[0.99] border border-slate-200 text-slate-800 font-extrabold text-sm py-3.5 px-4 rounded-2xl flex items-center justify-center gap-2 transition">
             <span>🔑 כבר יש לי חשבון</span>
           </button>
+
+          <button type="button" onclick="TenantEngine.openQuickJoinModal()" class="w-full bg-teal-50 hover:bg-teal-100 active:scale-[0.99] border border-teal-200 text-teal-900 font-extrabold text-sm py-3 px-4 rounded-2xl flex items-center justify-center gap-2 transition">
+            <span>🤝 הצטרף לצוות קיים (עם קוד)</span>
+          </button>
         </div>
 
         <p class="text-[11px] font-semibold text-slate-400 text-center leading-relaxed">
@@ -290,6 +294,10 @@
           <p id="gateAuthInfo" class="hidden text-xs font-extrabold text-emerald-700 leading-relaxed"></p>
           <button type="submit" id="gateAuthSubmitBtn" class="w-full bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white font-extrabold text-sm py-3 rounded-xl shadow transition">התחבר לחשבון</button>
         </form>
+
+        <button type="button" onclick="TenantEngine.openQuickJoinModal()" class="w-full bg-teal-50 hover:bg-teal-100 active:scale-[0.99] border border-teal-200 text-teal-900 font-extrabold text-xs py-2.5 px-3 rounded-xl transition">
+          🤝 יש לי קוד צוות — הצטרף ישירות בלי הרשמה
+        </button>
       </div>
 
       <!-- Public Pricing & Legal Links (Accessible before sign-in for customers & billing compliance) -->
@@ -466,7 +474,7 @@
   <div id="loginGateScreen" class="hidden max-w-md mx-auto px-4 pt-8 pb-12">
     <div class="bg-white rounded-3xl p-6 card-shadow border border-slate-200/90 text-center space-y-5">
       <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-1.5 min-w-0 text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-xl border border-slate-200">
+        <div id="gateSignedInEmailBar" class="hidden flex items-center gap-1.5 min-w-0 text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-xl border border-slate-200">
           <span>👤</span>
           <span id="gateSignedInEmail" class="truncate max-w-[140px]" dir="ltr"></span>
           <button type="button" onclick="BillingEngine.signOutOwnerAccount(false)" class="text-rose-700 font-extrabold hover:underline shrink-0">התנתק</button>
@@ -518,7 +526,7 @@
         </button>
         <p class="text-[11px] font-semibold text-slate-400 pt-0.5">💾 המכשיר זוכר את הכניסה אוטומטית לפעמים הבאות (עד התנתקות)</p>
         <div class="pt-2.5 border-t border-slate-100 space-y-2">
-          <button type="button" onclick="TenantEngine.openSetupScreen('create')" class="block w-full text-xs font-extrabold text-teal-800 hover:underline">🏢 החלף עסק / הצטרף לצוות עם קוד</button>
+          <button type="button" onclick="TenantEngine.openTeamSwitchOrJoin()" class="block w-full text-xs font-extrabold text-teal-800 hover:underline">🏢 החלף עסק / הצטרף לצוות עם קוד</button>
           <button type="button" onclick="TenantEngine.removeActiveOrgFromDevice()" class="w-full bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-extrabold text-xs py-2.5 rounded-xl transition">🗑️ מחק / הסר עסק זה מהמכשיר</button>
         </div>
       </form>
@@ -3797,9 +3805,40 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL: QUICK JOIN EXISTING TEAM (NO LOGIN / EMAIL HIDDEN) ==================== -->
+  <div id="quickJoinTeamModal" onclick="if(event.target===this) TenantEngine.closeQuickJoinModal()" style="z-index: 85;" class="hidden fixed inset-0 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+        <div class="flex items-center gap-2">
+          <span class="w-9 h-9 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center text-lg">🤝</span>
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">הצטרפות לצוות קיים</h3>
+            <p class="text-[11px] text-slate-500">כניסה ישירה עם קוד חברה • ללא הרשמה</p>
+          </div>
+        </div>
+        <button type="button" onclick="TenantEngine.closeQuickJoinModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center">✕</button>
+      </div>
+
+      <div class="bg-sky-50 border border-sky-200 rounded-xl p-2.5 text-[11px] font-semibold text-sky-950 leading-relaxed">
+        קיבלת ממנהל החברה <b>קוד הזמנה לצוות</b> (למשל <code class="bg-white px-1 py-0.5 rounded border border-sky-200">MO-7K4P9X</code>)? הזן אותו כאן להתחברות מיידית.
+      </div>
+
+      <form autocomplete="off" onsubmit="TenantEngine.submitQuickJoinModal(event)" class="space-y-3">
+        <div>
+          <label for="quickJoinCodeInput" class="block text-xs font-extrabold text-slate-700 mb-1.5 text-center">קוד הזמנה של החברה:</label>
+          <input name="mo_v3_quickJoinCodeInput" data-lpignore="true" id="quickJoinCodeInput" type="text" dir="ltr" required autocomplete="off" placeholder="MO-XXXXXX" class="w-full text-center uppercase tracking-[0.25em] text-xl font-extrabold bg-slate-50 border-2 border-slate-300 focus:border-teal-600 rounded-xl py-3 outline-none" />
+          <p id="quickJoinError" class="hidden text-center text-xs font-extrabold text-rose-600 mt-1.5"></p>
+        </div>
+        <button type="submit" id="quickJoinSubmitBtn" class="w-full bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white font-extrabold text-sm py-3 rounded-xl shadow transition">
+          🚀 התחבר ישירות לצוות
+        </button>
+      </form>
+    </div>
+  </div>
+
   <script src="app-config.js?v=multiorder-v15"></script>
   <script src="i18n.js?v=multiorder-v15"></script>
-  <script src="tenant-engine.js?v=multiorder-v15"></script>
+  <script src="tenant-engine.js?v=multiorder-v16"></script>
   <script src="billing-engine.js?v=multiorder-v15"></script>
   <script src="app-core.js?v=multiorder-v15"></script>
   <script src="app-features.js?v=multiorder-v15"></script>

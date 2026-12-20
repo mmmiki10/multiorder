@@ -1564,7 +1564,7 @@ window.TenantEngine = (function () {
       logo_url: o.logo_url || '',
       lang: o.lang || 'he',
       owner_user_id: o.owner_user_id || null,
-      owner_email: o.owner_email || '',
+      owner_email: o.is_team_invite ? '' : (o.owner_email || ''),
       plan: o.plan || 'free',
       billing_cycle: o.billing_cycle || 'monthly',
       subscription_status: o.subscription_status || 'active',
@@ -1573,6 +1573,7 @@ window.TenantEngine = (function () {
       billing_provider: o.billing_provider || '',
       parent_org_id: o.parent_org_id || '',
       is_guest: Boolean(o.is_guest),
+      is_team_invite: Boolean(o.is_team_invite),
       created_at: o.created_at || new Date().toISOString()
     };
   }
@@ -2122,7 +2123,8 @@ window.TenantEngine = (function () {
           custom_labels: data.custom_labels || {},
           custom_categories: data.custom_categories || [],
           owner_user_id: data.owner_user_id || activeOrg.owner_user_id || null,
-          owner_email: data.owner_email || activeOrg.owner_email || '',
+          owner_email: activeOrg.is_team_invite ? '' : (data.owner_email || activeOrg.owner_email || ''),
+          is_team_invite: Boolean(activeOrg.is_team_invite),
           plan: data.plan || activeOrg.plan || 'free',
           billing_cycle: data.billing_cycle || activeOrg.billing_cycle || 'monthly',
           subscription_status: data.subscription_status || activeOrg.subscription_status || 'active',
@@ -2146,23 +2148,75 @@ window.TenantEngine = (function () {
     return false;
   }
 
-  async function joinOrgByInviteCode(sbClient, rawCode) {
+  function isTeamInviteMode() {
+    return Boolean(activeOrg && activeOrg.is_team_invite);
+  }
+
+  function sanitizeOrgForTeamMember(org) {
+    if (!org) return org;
+    return {
+      ...org,
+      owner_email: '',
+      is_guest: false,
+      is_team_invite: true
+    };
+  }
+
+  function getEffectiveSupabaseClient(sbClient) {
+    if (sbClient) return sbClient;
+    if (typeof window !== 'undefined' && window.sb) return window.sb;
+    if (typeof sb !== 'undefined' && sb) return sb;
+    try {
+      const cfg = getConfig();
+      if (hasCloudConfig() && window.supabase && typeof window.supabase.createClient === 'function') {
+        return window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function updateGateEmailVisibility() {
+    const bar = document.getElementById('gateSignedInEmailBar');
+    const emailEl = document.getElementById('gateSignedInEmail');
+    const authUser = (window.BillingEngine && window.BillingEngine.getCurrentAuthUser)
+      ? window.BillingEngine.getCurrentAuthUser()
+      : null;
+    const hideForTeam = isTeamInviteMode();
+    const shouldShow = Boolean(authUser && authUser.email && !hideForTeam);
+    if (bar) bar.classList.toggle('hidden', !shouldShow);
+    if (emailEl) emailEl.textContent = shouldShow ? authUser.email : '';
+  }
+
+  async function joinOrgByInviteCode(sbClient, rawCode, options = {}) {
     const code = String(rawCode || '').trim().toUpperCase();
     if (!code) throw new Error('נא להזין קוד הצטרפות של החברה');
+    const client = getEffectiveSupabaseClient(sbClient);
+    const authUser = (window.BillingEngine && window.BillingEngine.getCurrentAuthUser)
+      ? window.BillingEngine.getCurrentAuthUser()
+      : null;
+    const asTeamMember = Boolean(options.asTeamMember || !authUser);
+
+    const finalizeOrg = (org) => {
+      const finalOrg = asTeamMember ? sanitizeOrgForTeamMember(org) : org;
+      saveActiveOrg(finalOrg);
+      return finalOrg;
+    };
+
     const localMatch = getSavedOrgsList().find(o => String(o.invite_code || '').toUpperCase() === code);
-    if (!sbClient) {
+    if (!client) {
       if (localMatch) {
-        saveActiveOrg(localMatch);
-        return localMatch;
+        return finalizeOrg(localMatch);
       }
       throw new Error('אין חיבור לענן כרגע — ודא שיש חיבור לאינטרנט ונסה שוב.');
     }
-    const { data, error } = await sbClient.rpc('find_organization_by_invite', { p_code: code });
+    const { data, error } = await client.rpc('find_organization_by_invite', { p_code: code });
     if (error) {
-      const direct = await sbClient.from('organizations').select('*').ilike('invite_code', code).maybeSingle();
+      const direct = await client.from('organizations').select('*').ilike('invite_code', code).maybeSingle();
       if (!direct.error && direct.data) {
-        saveActiveOrg(direct.data);
-        return direct.data;
+        return finalizeOrg(direct.data);
+      }
+      if (localMatch) {
+        return finalizeOrg(localMatch);
       }
       throw new Error('לא נמצאה חברה עם קוד ההזמנה הזה. בדוק את הקוד ונסה שוב.');
     }
@@ -2170,8 +2224,99 @@ window.TenantEngine = (function () {
     if (!found || !found.id) {
       throw new Error('לא נמצאה חברה עם קוד ההזמנה הזה.');
     }
-    saveActiveOrg(found);
-    return found;
+    return finalizeOrg(found);
+  }
+
+  function openQuickJoinModal(prefillCode = '') {
+    const modal = document.getElementById('quickJoinTeamModal');
+    const inp = document.getElementById('quickJoinCodeInput');
+    const errEl = document.getElementById('quickJoinError');
+    if (errEl) errEl.classList.add('hidden');
+    if (inp) {
+      inp.value = prefillCode || '';
+      setTimeout(() => inp.focus(), 60);
+    }
+    if (modal) modal.classList.remove('hidden');
+  }
+
+  function closeQuickJoinModal() {
+    document.getElementById('quickJoinTeamModal')?.classList.add('hidden');
+  }
+
+  async function submitQuickJoinModal(e) {
+    if (e) e.preventDefault();
+    const inp = document.getElementById('quickJoinCodeInput');
+    const errEl = document.getElementById('quickJoinError');
+    const btn = document.getElementById('quickJoinSubmitBtn');
+    if (errEl) errEl.classList.add('hidden');
+    const code = (inp ? inp.value : '').trim();
+    if (!code) return;
+    if (btn) btn.disabled = true;
+    try {
+      await joinOrgByInviteCode(null, code, { asTeamMember: true });
+      try {
+        const cleanUrl = window.location.origin + window.location.pathname;
+        window.history.replaceState({}, document.title, cleanUrl);
+      } catch (err2) {}
+      window.location.reload();
+    } catch (err) {
+      if (errEl) {
+        errEl.textContent = '❌ ' + (err.message || 'שגיאה בהצטרפות לצוות');
+        errEl.classList.remove('hidden');
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function openTeamSwitchOrJoin() {
+    const authUser = (window.BillingEngine && window.BillingEngine.getCurrentAuthUser)
+      ? window.BillingEngine.getCurrentAuthUser()
+      : null;
+    if (authUser && !isTeamInviteMode()) {
+      openSetupScreen('join');
+    } else {
+      openQuickJoinModal();
+    }
+  }
+
+  async function tryAutoJoinFromUrl() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const joinCode = (params.get('join') || '').trim().toUpperCase();
+      if (!joinCode) return false;
+
+      if (activeOrg && String(activeOrg.invite_code || '').toUpperCase() === joinCode) {
+        try {
+          const cleanUrl = window.location.origin + window.location.pathname;
+          window.history.replaceState({}, document.title, cleanUrl);
+        } catch (e2) {}
+        updateGateEmailVisibility();
+        return true;
+      }
+
+      const joined = await joinOrgByInviteCode(null, joinCode, { asTeamMember: true });
+      if (joined && joined.id) {
+        try {
+          const cleanUrl = window.location.origin + window.location.pathname;
+          window.history.replaceState({}, document.title, cleanUrl);
+        } catch (e2) {}
+        window.location.reload();
+        return true;
+      }
+    } catch (err) {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const joinCode = (params.get('join') || '').trim().toUpperCase();
+        openQuickJoinModal(joinCode);
+        const errEl = document.getElementById('quickJoinError');
+        if (errEl) {
+          errEl.textContent = '❌ ' + (err.message || 'לא ניתן היה להצטרף אוטומטית — נסה שוב');
+          errEl.classList.remove('hidden');
+        }
+      } catch (e3) {}
+    }
+    return false;
   }
 
   function applyCategoriesToSelects() {
@@ -2481,6 +2626,7 @@ window.TenantEngine = (function () {
     applyScannerUiToDom();
     renderQuickTagsForActiveTemplate();
     renderRequesterPresetsForActiveTemplate();
+    updateGateEmailVisibility();
   }
 
   // ==================== ONBOARDING UI (FIRST INSTALL) ====================
@@ -2779,8 +2925,12 @@ window.TenantEngine = (function () {
   }
 
   function openSetupScreen(defaultTab = 'create', prefillInviteCode = '') {
-    // Hard auth gate: nobody can open onboarding / create / join without Email+Password or Google auth
+    // Allow direct team join by invite code without forcing email/Google registration
     if (window.BillingEngine && window.BillingEngine.getCurrentAuthUser && !window.BillingEngine.getCurrentAuthUser()) {
+      if (defaultTab === 'join' || prefillInviteCode) {
+        openQuickJoinModal(prefillInviteCode);
+        return;
+      }
       window.BillingEngine.showAccountAuthGate();
       return;
     }
@@ -3478,11 +3628,26 @@ window.TenantEngine = (function () {
 
   loadActiveOrg();
 
+  if (typeof document !== 'undefined') {
+    const _initTeamJoinBoot = () => {
+      updateGateEmailVisibility();
+      setTimeout(updateGateEmailVisibility, 600);
+      setTimeout(updateGateEmailVisibility, 1800);
+      tryAutoJoinFromUrl();
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', _initTeamJoinBoot);
+    } else {
+      _initTeamJoinBoot();
+    }
+  }
+
   return {
     BACKUP_SCHEMA_VERSION,
     getLockedIndustry: () => LOCKED_INDUSTRY,
     isSingleIndustryMode: () => Boolean(LOCKED_INDUSTRY),
     isGuestMode,
+    isTeamInviteMode,
     hasSavedGuestWorkspace,
     getGuestStatsSummary,
     enterGuestMode,
@@ -3557,6 +3722,12 @@ window.TenantEngine = (function () {
     closeCustomIndustryModal,
     sendCustomIndustryViaWhatsApp,
     sendCustomIndustryViaEmail,
-    copyCustomIndustryMessage
+    copyCustomIndustryMessage,
+    openQuickJoinModal,
+    closeQuickJoinModal,
+    submitQuickJoinModal,
+    openTeamSwitchOrJoin,
+    updateGateEmailVisibility,
+    tryAutoJoinFromUrl
   };
 })();
