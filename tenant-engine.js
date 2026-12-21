@@ -2210,19 +2210,18 @@ window.TenantEngine = (function () {
       throw new Error('אין חיבור לענן כרגע — ודא שיש חיבור לאינטרנט ונסה שוב.');
     }
     const { data, error } = await client.rpc('find_organization_by_invite', { p_code: code });
-    if (error) {
+    let found = (!error && data) ? (Array.isArray(data) ? data[0] : data) : null;
+    if (!found || !found.id) {
       const direct = await client.from('organizations').select('*').ilike('invite_code', code).maybeSingle();
-      if (!direct.error && direct.data) {
-        return finalizeOrg(direct.data);
+      if (!direct.error && direct.data && direct.data.id) {
+        found = direct.data;
       }
+    }
+    if (!found || !found.id) {
       if (localMatch) {
         return finalizeOrg(localMatch);
       }
       throw new Error('לא נמצאה חברה עם קוד ההזמנה הזה. בדוק את הקוד ונסה שוב.');
-    }
-    const found = Array.isArray(data) ? data[0] : data;
-    if (!found || !found.id) {
-      throw new Error('לא נמצאה חברה עם קוד ההזמנה הזה.');
     }
     return finalizeOrg(found);
   }
@@ -3632,8 +3631,6 @@ window.TenantEngine = (function () {
     const _initTeamJoinBoot = () => {
       updateGateEmailVisibility();
       setTimeout(updateGateEmailVisibility, 600);
-      setTimeout(updateGateEmailVisibility, 1800);
-      tryAutoJoinFromUrl();
     };
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', _initTeamJoinBoot);

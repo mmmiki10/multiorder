@@ -818,22 +818,10 @@ window.BillingEngine = (function () {
     const gate = document.getElementById('accountAuthGateScreen');
     if (gate) gate.classList.remove('hidden');
 
-    let pendingJoin = '';
-    try { pendingJoin = sessionStorage.getItem('mo_pending_join_code_v1') || ''; } catch (e) {}
-
     const joinNotice = document.getElementById('gateAuthJoinNotice');
-    if (joinNotice) {
-      if (pendingJoin) {
-        joinNotice.textContent = isEn()
-          ? `🤝 Sign in or create an account to join team code: ${pendingJoin}`
-          : `🤝 התחבר או הירשם כדי להצטרף לצוות עם קוד ההזמנה: ${pendingJoin}`;
-        joinNotice.classList.remove('hidden');
-      } else {
-        joinNotice.classList.add('hidden');
-      }
-    }
+    if (joinNotice) joinNotice.classList.add('hidden');
 
-    if (pendingJoin || initialView === 'signin' || initialView === 'signup') {
+    if (initialView === 'signin' || initialView === 'signup') {
       showGateLoginPanel(initialView === 'signup' ? 'signup' : 'signin');
     } else {
       showGateWelcomePanel();
@@ -1066,16 +1054,25 @@ window.BillingEngine = (function () {
     if (!modal) return;
     const guestNotice = document.getElementById('ownerGuestMigrationNotice');
     if (guestNotice) {
-      if (isGuestActive() && !currentAuthUser) {
+      if (!currentAuthUser) {
         const en = isEn();
-        guestNotice.textContent = forUpgrade
-          ? (en
-              ? '☁️ Create a quick account (Google or Email) to activate your subscription & back up all your local data to the cloud automatically.'
-              : '☁️ כדי להפעיל מנוי ולגבות את הנתונים שלך בענן, צור חשבון קצר (Google או אימייל) — כל האתרים והקריאות שכבר הזנת במכשיר יועלו אוטומטית!')
-          : (en
-              ? '☁️ Sign up or sign in to back up all your local sites & work orders to the cloud and access them from any device.'
-              : '☁️ הירשם או התחבר כדי לגבות אוטומטית לענן את כל האתרים והקריאות שכבר הזנת במכשיר זה ולגשת מכל מכשיר.');
-        guestNotice.classList.remove('hidden');
+        if (isGuestActive()) {
+          guestNotice.textContent = forUpgrade
+            ? (en
+                ? '☁️ Create a quick account (Google or Email) to activate your subscription & back up all your local data to the cloud automatically.'
+                : '☁️ כדי להפעיל מנוי ולגבות את הנתונים שלך בענן, צור חשבון קצר (Google או אימייל) — כל האתרים והקריאות שכבר הזנת במכשיר יועלו אוטומטית!')
+            : (en
+                ? '☁️ Sign up or sign in to back up all your local sites & work orders to the cloud and access them from any device.'
+                : '☁️ הירשם או התחבר כדי לגבות אוטומטית לענן את כל האתרים והקריאות שכבר הזנת במכשיר זה ולגשת מכל מכשיר.');
+          guestNotice.classList.remove('hidden');
+        } else if (forUpgrade) {
+          guestNotice.textContent = en
+            ? '👑 Only subscription owners need an account. Sign in or register with your email to purchase or manage a plan.'
+            : '👑 רק מי שרוכש או מנהל מנוי צריך להתחבר עם אימייל. התחבר או הירשם כדי להמשיך להפעלת המנוי.';
+          guestNotice.classList.remove('hidden');
+        } else {
+          guestNotice.classList.add('hidden');
+        }
       } else {
         guestNotice.classList.add('hidden');
       }
@@ -1523,7 +1520,7 @@ window.BillingEngine = (function () {
     if (st.isPaid && (PLAN_RANK[planId] || 0) <= (PLAN_RANK[st.planId] || 0)) {
       return;
     }
-    if (isGuestActive() && !currentAuthUser) {
+    if (!currentAuthUser) {
       try { sessionStorage.setItem('mo_post_auth_open_billing_v1', planId); } catch (e) {}
       closeBillingModal();
       openOwnerAuthModal('signup', true);
@@ -1726,7 +1723,7 @@ window.BillingEngine = (function () {
 
   async function submitActivationCode(e) {
     if (e) e.preventDefault();
-    if (isGuestActive() && !currentAuthUser) {
+    if (!currentAuthUser) {
       try { sessionStorage.setItem('mo_post_auth_open_billing_v1', 'code'); } catch (e) {}
       closeBillingModal();
       openOwnerAuthModal('signup', true);
@@ -2224,8 +2221,12 @@ window.BillingEngine = (function () {
     const emailText = (currentAuthUser && currentAuthUser.email) ? currentAuthUser.email : '';
     const setupEmailEl = document.getElementById('setupSignedInEmail');
     if (setupEmailEl) setupEmailEl.textContent = emailText;
-    const gateEmailEl = document.getElementById('gateSignedInEmail');
-    if (gateEmailEl) gateEmailEl.textContent = emailText;
+    if (window.TenantEngine && window.TenantEngine.updateGateEmailVisibility) {
+      window.TenantEngine.updateGateEmailVisibility();
+    } else {
+      const gateEmailEl = document.getElementById('gateSignedInEmail');
+      if (gateEmailEl) gateEmailEl.textContent = emailText;
+    }
 
     const menuPlanBadge = document.getElementById('menuBillingPlanBadge');
     if (menuPlanBadge) {
@@ -2557,7 +2558,9 @@ window.BillingEngine = (function () {
         lockBtn.textContent = en ? '🔑 Sign In' : '🔑 התחבר';
         lockBtn.setAttribute('onclick', "closeAppMenuModal(); BillingEngine.openOwnerAuthModal('signin', false);");
       }
+      document.getElementById('menuRemoveOrgBtn')?.classList.remove('col-span-2');
       if (signOutBtn) {
+        signOutBtn.classList.remove('hidden');
         signOutBtn.textContent = en ? '🏠 Welcome Screen' : '🏠 מסך פתיחה';
         signOutBtn.setAttribute('onclick', 'closeAppMenuModal(); TenantEngine.leaveGuestToWelcome();');
       }
@@ -2566,9 +2569,15 @@ window.BillingEngine = (function () {
         lockBtn.textContent = en ? '🔒 Lock' : '🔒 נעל';
         lockBtn.setAttribute('onclick', 'closeAppMenuModal(); lockEditMode();');
       }
+      const isTeamNoEmail = Boolean(!currentAuthUser && window.TenantEngine && window.TenantEngine.isTeamInviteMode && window.TenantEngine.isTeamInviteMode());
+      const removeOrgBtn = document.getElementById('menuRemoveOrgBtn');
       if (signOutBtn) {
+        signOutBtn.classList.toggle('hidden', isTeamNoEmail);
         signOutBtn.textContent = en ? '🚪 Sign Out Account' : '🚪 התנתק מהחשבון';
         signOutBtn.setAttribute('onclick', 'closeAppMenuModal(); BillingEngine.signOutOwnerAccount(false);');
+      }
+      if (removeOrgBtn) {
+        removeOrgBtn.classList.toggle('col-span-2', isTeamNoEmail);
       }
     }
   }

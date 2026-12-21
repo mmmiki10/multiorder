@@ -2314,13 +2314,17 @@ async function initApp() {
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
-  // Capture ?join=INVITE_CODE early so it survives Email/Google auth redirects
+  // Capture ?join=INVITE_CODE early for direct passwordless team onboarding (no registration required)
+  let _directJoinCode = '';
   try {
     const _urlParams = new URLSearchParams(window.location.search);
     const _urlJoinCode = (_urlParams.get('join') || '').trim();
     if (_urlJoinCode) {
+      _directJoinCode = _urlJoinCode;
       try { sessionStorage.setItem('mo_pending_join_code_v1', _urlJoinCode); } catch (e) {}
       window.history.replaceState({}, document.title, safeGetAppBaseUrl());
+    } else {
+      _directJoinCode = (sessionStorage.getItem('mo_pending_join_code_v1') || '').trim();
     }
   } catch (e) {}
 
@@ -2328,13 +2332,49 @@ async function initApp() {
     await window.BillingEngine.init(typeof sb !== 'undefined' ? sb : null);
   }
 
-  // 0. WELCOME / AUTH GATE (Allows Guest Free Local Mode OR Cloud Account Sign-In)
   const _signedInUser = (window.BillingEngine && window.BillingEngine.getCurrentAuthUser)
     ? window.BillingEngine.getCurrentAuthUser()
     : null;
-  const _isGuestOrg = Boolean(window.TenantEngine && window.TenantEngine.isGuestMode && window.TenantEngine.isGuestMode());
 
-  if (!_signedInUser && !_isGuestOrg) {
+  // 0a. DIRECT TEAM INVITE JOIN — connects immediately to the existing company without requiring Email/Google sign-up!
+  let _justJoinedTeam = false;
+  if (_directJoinCode && window.TenantEngine) {
+    try { sessionStorage.removeItem('mo_pending_join_code_v1'); } catch (e) {}
+    try {
+      await window.TenantEngine.joinOrgByInviteCode(
+        typeof sb !== 'undefined' ? sb : null,
+        _directJoinCode,
+        { asTeamMember: !_signedInUser }
+      );
+      _justJoinedTeam = true;
+      if (window.BillingEngine && window.BillingEngine.refreshUi) {
+        window.BillingEngine.refreshUi();
+      }
+    } catch (err) {
+      if (!_signedInUser) {
+        if (window.BillingEngine && window.BillingEngine.showAccountAuthGate) {
+          window.BillingEngine.showAccountAuthGate('welcome');
+        }
+        if (window.TenantEngine.openQuickJoinModal) {
+          window.TenantEngine.openQuickJoinModal(_directJoinCode);
+          const errEl = document.getElementById('quickJoinError');
+          if (errEl) {
+            errEl.textContent = '❌ ' + ((err && err.message) || 'לא ניתן היה להצטרף עם קוד ההזמנה — בדוק ונסה שוב');
+            errEl.classList.remove('hidden');
+          }
+        }
+        return;
+      }
+      window.TenantEngine.openSetupScreen('join', _directJoinCode);
+      return;
+    }
+  }
+
+  // 0b. WELCOME / AUTH GATE (Allows Cloud Account Sign-In, Guest Free Mode, OR Invited Team Member)
+  const _isGuestOrg = Boolean(window.TenantEngine && window.TenantEngine.isGuestMode && window.TenantEngine.isGuestMode());
+  const _isTeamInviteOrg = Boolean(window.TenantEngine && window.TenantEngine.isTeamInviteMode && window.TenantEngine.isTeamInviteMode());
+
+  if (!_signedInUser && !_isGuestOrg && !_isTeamInviteOrg) {
     if (window.BillingEngine && window.BillingEngine.showAccountAuthGate) {
       window.BillingEngine.showAccountAuthGate('welcome');
     }
@@ -2344,34 +2384,12 @@ async function initApp() {
     window.BillingEngine.hideAccountAuthGate();
   }
 
-  // 0b. If user just signed in/up from Guest Mode -> migrate local guest data cleanly to cloud!
+  // 0c. If user just signed in/up from Guest Mode -> migrate local guest data cleanly to cloud!
   if (_signedInUser && _isGuestOrg && window.BillingEngine && window.BillingEngine.migrateGuestWorkspaceToCloud) {
     await window.BillingEngine.migrateGuestWorkspaceToCloud();
   }
 
-  // 1. Handle pending ?join=INVITE_CODE after user is authenticated
-  try {
-    let _joinCode = '';
-    try {
-      _joinCode = (sessionStorage.getItem('mo_pending_join_code_v1') || '').trim();
-      if (_joinCode) sessionStorage.removeItem('mo_pending_join_code_v1');
-    } catch (e) {}
-    if (_joinCode && window.TenantEngine) {
-      if (typeof sb !== 'undefined' && sb) {
-        try {
-          await window.TenantEngine.joinOrgByInviteCode(sb, _joinCode);
-        } catch (err) {
-          window.TenantEngine.openSetupScreen('join', _joinCode);
-          return;
-        }
-      } else {
-        window.TenantEngine.openSetupScreen('join', _joinCode);
-        return;
-      }
-    }
-  } catch (e) {}
-
-  // 2. Multi-Industry & White-Label Onboarding if no workspace is active on this device
+  // 1. Multi-Industry & White-Label Onboarding if no workspace is active on this device
   if (window.TenantEngine) {
     if (sb) {
       await window.TenantEngine.syncTemplatesFromCloud(sb);
@@ -2383,11 +2401,15 @@ async function initApp() {
     window.TenantEngine.applyBrandingToDom();
   }
 
+  loadLocalCache();
+  // When a team member joins fresh via invite link, pull the company's live PINs & data from cloud BEFORE showing the role PIN screen
+  if (_justJoinedTeam && _isTeamInviteOrg) {
+    await syncFromCloud(false);
+  }
   initEditModeState();
   if (typeof initMobileDoubleBackExitGuard === 'function') {
     initMobileDoubleBackExitGuard();
   }
-  loadLocalCache();
   updateOfflineQueueBanner();
   syncDirectoryControls();
   renderAll();
@@ -2395,7 +2417,9 @@ async function initApp() {
     restoreDailyRouteIfPinned();
   }
   setupRealtime();
-  await syncFromCloud(true);
+  if (!(_justJoinedTeam && _isTeamInviteOrg)) {
+    await syncFromCloud(!_isTeamInviteOrg);
+  }
   if (typeof restoreDailyRouteIfPinned === 'function') {
     restoreDailyRouteIfPinned();
   }

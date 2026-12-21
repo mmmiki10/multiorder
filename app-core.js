@@ -1973,7 +1973,8 @@ function canOpenTickets() {
 function applyGateVisibility() {
   const hasAccount = Boolean(window.BillingEngine && window.BillingEngine.getCurrentAuthUser && window.BillingEngine.getCurrentAuthUser());
   const isGuest = Boolean(window.TenantEngine && window.TenantEngine.isGuestMode && window.TenantEngine.isGuestMode());
-  if (!hasAccount && !isGuest) {
+  const isTeamInvite = Boolean(window.TenantEngine && window.TenantEngine.isTeamInviteMode && window.TenantEngine.isTeamInviteMode());
+  if (!hasAccount && !isGuest && !isTeamInvite) {
     if (window.BillingEngine && window.BillingEngine.showAccountAuthGate) {
       window.BillingEngine.showAccountAuthGate('welcome');
     }
