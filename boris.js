@@ -383,12 +383,16 @@ window.BorisAssistant = (function () {
     if (!queryTok || !targetTok) return 0;
     const qVars = stripHePrefix(queryTok);
     const tVars = stripHePrefix(targetTok);
+    // Prevent generic facility words (e.g. "מעון"/"במעון") from fuzzy-matching unrelated site names (e.g. "מלון")!
+    const qIsGenericFacility = qVars.some(v => GENERIC_SITE_WORDS.has(v));
+    const tIsGenericFacility = tVars.some(v => GENERIC_SITE_WORDS.has(v));
     for (let i = 0; i < qVars.length; i++) {
       for (let j = 0; j < tVars.length; j++) {
         const q = qVars[i];
         const t = tVars[j];
         if (!q || !t) continue;
         if (q === t) return 1.0;
+        if (qIsGenericFacility !== tIsGenericFacility) continue;
         if (q.length >= 3 && t.length >= 3 && (t.startsWith(q) || q.startsWith(t))) return 0.9;
         if (q.length >= 4 && t.length >= 4) {
           const dist = levenshtein(q, t);
@@ -447,8 +451,10 @@ window.BorisAssistant = (function () {
     let score = 0;
     const matchedIndices = new Set();
     let titleHits = 0;
+    let genericTitleHits = 0;
     let nonGenericTitleHits = 0;
     let nonGenericAddrHits = 0;
+    let townHits = 0;
 
     titleTokens.forEach(tt => {
       let bestSim = 0;
@@ -465,7 +471,8 @@ window.BorisAssistant = (function () {
           nonGenericTitleHits++;
           score += Math.round(bestSim * 45);
         } else {
-          score += Math.round(bestSim * 14);
+          genericTitleHits++;
+          score += Math.round(bestSim * 18);
         }
       }
     });
@@ -501,12 +508,19 @@ window.BorisAssistant = (function () {
         if (sim > bestSim) { bestSim = sim; bestIdx = idx; }
       });
       if (bestSim >= 0.82 && bestIdx >= 0) {
+        townHits++;
         matchedIndices.add(bestIdx);
-        score += Math.round(bestSim * 24);
+        score += Math.round(bestSim * 30);
       }
     });
 
-    const hasDistinctiveMatch = (nonGenericTitleHits > 0) || (nonGenericAddrHits > 0) || (titleTokens.length === 1 && titleHits === 1 && titleTokens[0].length >= 2);
+    // Strong match when user specifies facility type + town (e.g. "מעון ברוכין" -> site "מעון" or "מעון שמש" in town "ברוכין")
+    const hasTownAndFacilityMatch = (townTokens.length > 0 && townHits === townTokens.length && genericTitleHits > 0);
+    if (hasTownAndFacilityMatch) {
+      score += (titleTokens.length === titleHits ? 42 : 24);
+    }
+
+    const hasDistinctiveMatch = (nonGenericTitleHits > 0) || (nonGenericAddrHits > 0) || hasTownAndFacilityMatch;
     if (!hasDistinctiveMatch) {
       score = 0;
     }
@@ -1055,10 +1069,10 @@ window.BorisAssistant = (function () {
     if (window.BorisOfflineEngine && typeof window.BorisOfflineEngine.parseCommand === 'function') return true;
     if (offlineParserLoading) return offlineParserLoading;
     const loader = (typeof window.loadScriptSafeOnce === 'function')
-      ? window.loadScriptSafeOnce('./boris-offline.js?v=multiorder-v36')
+      ? window.loadScriptSafeOnce('./boris-offline.js?v=multiorder-v38')
       : new Promise((resolve, reject) => {
           const s = document.createElement('script');
-          s.src = './boris-offline.js?v=multiorder-v36';
+          s.src = './boris-offline.js?v=multiorder-v38';
           s.async = true;
           s.onload = () => resolve(true);
           s.onerror = () => reject(new Error('OFFLINE_PARSER_LOAD_ERR'));
@@ -2859,7 +2873,7 @@ window.BorisAssistant = (function () {
       try {
         const headers = await buildCloudRequestHeaders();
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), attempt === 0 ? 18000 : 12000);
+        const timer = setTimeout(() => ctrl.abort(), attempt === 0 ? 24000 : 14000);
         const resp = await fetch(endpoint, {
           method: 'POST',
           headers,

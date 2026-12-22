@@ -250,11 +250,14 @@ window.BorisOfflineEngine = (function () {
         return { intent: 'status_query', topic };
       }
 
-      // Local Question-vs-Command Gate: site-specific factual questions ("יש נזילה פתוחה בגן תות?", "מה פתוח בגן אגס?", "המפוח בגן תות כבר טופל?", "מי מטפל בגן תות?")
+      // Local Question-vs-Command Gate:
+      // NEVER treat fault reports like "יש סתימה במעון ברוכין" or "יש נזילה בגן תות" as questions!
+      // Only treat as a factual question when explicitly phrased as a question (e.g. "?", "האם יש", "מה פתוח", "מי מטפל", "כבר טופל", "יש קריאה פתוחה").
       const hasCommandImperative = /^(?:תפתח|פתח|תוסיף|הוסף|תרשום|רשום|תכניס|הכנס|תשים|שים|תסגור|סגור|תסמן|סמן|תשבץ|שבץ|תתזמן|תזמן|תזמין|תקנה|open|add|create|close|mark|schedule|buy)(?:\s|$)/.test(low);
+      const hasStatusQueryCue = /(?:כבר טופל|כבר טופלה|כבר נסגר|כבר נסגרה|עדיין פתוח|עדיין פתוחה|קריאה פתוחה|קריאות פתוחות|תקלה פתוחה|תקלות פתוחות|פתוחה ב|פתוח ב|מטפל ב|אחראי על|already fixed|still open)/.test(low);
       const isExplicitQuestion = String(rawOriginal || '').includes('?') ||
-        /^(?:האם|מה|כמה|מי|איפה|מתי|האם יש|יש|כבר|עדיין|נשאר|נשארו|תבדוק|בדוק|is there|are there|what is|whats|did|has|who|where|how many)(?:\s|$)/.test(low) ||
-        /(?:כבר טופל|כבר טופלה|כבר נסגר|כבר נסגרה|עדיין פתוח|עדיין פתוחה|פתוחה ב|פתוח ב|מטפל ב|אחראי על|already fixed|still open)/.test(low);
+        /^(?:האם|מה|כמה|מי|איפה|מתי|האם יש|תבדוק|בדוק|is there|are there|what is|whats|did|has|who|where|how many)(?:\s|$)/.test(low) ||
+        hasStatusQueryCue;
 
       if (!hasCommandImperative && isExplicitQuestion) {
         const siteHit = findBestSiteInText(cleanedText || rawOriginal);
