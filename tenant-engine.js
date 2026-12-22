@@ -2798,7 +2798,7 @@ window.TenantEngine = (function () {
       if (typeof openWhatsAppUrlSafe === 'function') {
         openWhatsAppUrlSafe(payload.text, waPhone);
       } else {
-        window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(payload.text)}`, '_blank');
+        window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(payload.text)}`, '_blank', 'noopener,noreferrer');
       }
       if (feedbackEl) {
         feedbackEl.textContent = en ? '✅ Opening WhatsApp with your request...' : '✅ נפתח וואטסאפ עם פרטי הבקשה שלך...';
@@ -3405,7 +3405,7 @@ window.TenantEngine = (function () {
           url
         ].join('\n');
     if (typeof openWhatsAppUrlSafe === 'function') openWhatsAppUrlSafe(msg);
-    else window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    else window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
   }
 
   function refreshVisibleSetupOrBranding() {

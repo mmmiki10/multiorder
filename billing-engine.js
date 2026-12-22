@@ -1689,7 +1689,7 @@ window.BillingEngine = (function () {
       if (typeof openWhatsAppUrlSafe === 'function') {
         openWhatsAppUrlSafe(msg, cfg.SALES_WHATSAPP_PHONE);
       } else {
-        window.open(`https://wa.me/${cfg.SALES_WHATSAPP_PHONE}?text=${encodeURIComponent(msg)}`, '_blank');
+        window.open(`https://wa.me/${cfg.SALES_WHATSAPP_PHONE}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
       }
       return;
     }

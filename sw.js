@@ -1,5 +1,5 @@
-// MultiOrder Service Worker v1.4 (Network-First + Offline Shell for PWA & Google Play TWA)
-const CACHE_NAME = 'multiorder-shell-v28';
+// MultiOrder Service Worker v1.5 (Network-First + Offline Shell for PWA & Google Play TWA)
+const CACHE_NAME = 'multiorder-shell-v31';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -55,6 +55,18 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
+      .catch(async () => {
+        // Match exact request first, then ignore query-string version tags (?v=multiorder-v29)
+        const cached =
+          (await caches.match(req)) ||
+          (await caches.match(req, { ignoreSearch: true }));
+        if (cached) return cached;
+        // Only fall back to index.html for HTML document navigations — NEVER for JS/JSON/image assets
+        if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
+          const shellIndex = await caches.match('./index.html', { ignoreSearch: true });
+          if (shellIndex) return shellIndex;
+        }
+        return new Response('', { status: 503, statusText: 'Offline' });
+      })
   );
 });

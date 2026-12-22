@@ -1249,16 +1249,23 @@ window.I18n = (function () {
     if (!isoStr) return '';
     const d = new Date(isoStr);
     if (isNaN(d.getTime())) return '';
-    const diffDays = Math.floor((Date.now() - d.getTime()) / (1000 * 60 * 60 * 24));
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const targetStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const diffDays = Math.round((todayStart - targetStart) / (1000 * 60 * 60 * 24));
     if (isEn()) {
       const base = formatDateShort(isoStr);
-      const rel = diffDays <= 0 ? 'Today' : (diffDays === 1 ? 'Yesterday' : `${diffDays}d ago`);
+      const rel = diffDays === 0
+        ? 'Today'
+        : (diffDays === 1 ? 'Yesterday' : (diffDays === -1 ? 'Tomorrow' : (diffDays > 1 ? `${diffDays}d ago` : `In ${Math.abs(diffDays)}d`)));
       return `${base} (${rel})`;
     }
     const dd = String(d.getDate()).padStart(2, '0');
     const mm = String(d.getMonth() + 1).padStart(2, '0');
     const yyyy = d.getFullYear();
-    const rel = diffDays <= 0 ? 'היום' : (diffDays === 1 ? 'אתמול' : `לפני ${diffDays} ימים`);
+    const rel = diffDays === 0
+      ? 'היום'
+      : (diffDays === 1 ? 'אתמול' : (diffDays === -1 ? 'מחר' : (diffDays > 1 ? `לפני ${diffDays} ימים` : `בעוד ${Math.abs(diffDays)} ימים`)));
     return `${dd}/${mm}/${yyyy} (${rel})`;
   }
 
@@ -1423,9 +1430,14 @@ window.I18n = (function () {
         window.BillingEngine.openBillingModal();
       }
     }
+    if (window.BorisAssistant && window.BorisAssistant.refreshUi) {
+      window.BorisAssistant.refreshUi();
+    }
 
-    translateSubtree(document.body);
-    setTimeout(() => translateSubtree(document.body), 90);
+    if (document.body) {
+      translateSubtree(document.body);
+      setTimeout(() => { if (document.body) translateSubtree(document.body); }, 90);
+    }
   }
 
   function toggleLang() {

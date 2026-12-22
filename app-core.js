@@ -220,7 +220,7 @@ const SESSION_DAILY_ROUTE_TAB_KEY = 'mo_daily_route_tab_v1';
 const DEFAULT_MANAGER_PIN = '1234';
 const DEFAULT_TEACHER_PIN = '1234';
 const DEFAULT_TECH_PIN = '1234';
-const DEFAULT_SCHEDULE_PIN = '1234';
+const DEFAULT_SCHEDULE_PIN = '6626';
 
 let currentManagerPin = DEFAULT_MANAGER_PIN;
 let currentTeacherPin = DEFAULT_TEACHER_PIN;
@@ -300,6 +300,8 @@ let leadSortMode = 'priority_desc';
 let collapsedRegions = {};
 let collapsedTowns = {};
 let collapsedGardens = {};
+let dirCollapsedRegions = {};
+let dirCollapsedTowns = {};
 let expandedClosedGardens = {};
 
 // ==================== PERFORMANCE LOOKUP CACHES ====================
@@ -2894,11 +2896,12 @@ function lockEditMode() {
 }
 
 function selectChangePinTarget(target) {
-  const safeTarget = (target === 'tech' || target === 'teacher' || target === 'manager') ? target : 'manager';
+  const safeTarget = (target === 'tech' || target === 'teacher' || target === 'manager' || target === 'schedule') ? target : 'manager';
   changePinTarget = safeTarget;
   const techBtn = document.getElementById('cpTarget-tech');
   const tchBtn = document.getElementById('cpTarget-teacher');
   const mgrBtn = document.getElementById('cpTarget-manager');
+  const schedBtn = document.getElementById('cpTarget-schedule');
   const roleLabel = document.getElementById('cpCurrentRoleLabel');
   const curDisplay = document.getElementById('cpCurrentPinDisplay');
   const msg = document.getElementById('cpFeedbackMsg');
@@ -2921,6 +2924,11 @@ function selectChangePinTarget(target) {
       ? 'py-2 px-1.5 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1 bg-amber-500 text-slate-950 shadow-sm'
       : inactiveCls;
   }
+  if (schedBtn) {
+    schedBtn.className = (safeTarget === 'schedule')
+      ? 'py-2 px-1.5 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1 bg-indigo-700 text-white shadow-sm'
+      : inactiveCls;
+  }
 
   if (safeTarget === 'tech') {
     roleLabel.textContent = isEnUi() ? `Current ${moLbl('worker', 'Crew')} PIN:` : `קוד ${moLbl('worker', 'איש צוות')} פעיל כרגע:`;
@@ -2928,6 +2936,9 @@ function selectChangePinTarget(target) {
   } else if (safeTarget === 'teacher') {
     roleLabel.textContent = isEnUi() ? `Current ${moLbl('requester', 'Requester')} PIN:` : `קוד ${moLbl('requester', 'מזמין עבודה')} פעיל כרגע:`;
     curDisplay.textContent = currentTeacherPin;
+  } else if (safeTarget === 'schedule') {
+    roleLabel.textContent = isEnUi() ? 'Current Schedule Edit PIN:' : 'קוד עריכת לו״ז פעיל כרגע:';
+    curDisplay.textContent = getActiveScheduleEditPin();
   } else {
     roleLabel.textContent = isEnUi() ? `Current ${moLbl('manager', 'Manager')} PIN:` : `קוד ${moLbl('manager', 'מנהל')} פעיל כרגע:`;
     curDisplay.textContent = currentManagerPin;
@@ -4576,7 +4587,7 @@ async function shareAppFromMenu() {
   }
   const waMsg = `${shareText}\n🔗 ${appUrl}`;
   const url = `https://wa.me/?text=${encodeURIComponent(waMsg)}`;
-  const win = window.open(url, '_blank');
+  const win = window.open(url, '_blank', 'noopener,noreferrer');
   if (!win) window.location.href = url;
 }
 
@@ -4653,7 +4664,7 @@ function openUrgentWhatsAppForTicket(ticketId, managerId = '') {
     const url = waPhone
       ? `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`
       : `https://wa.me/?text=${encodeURIComponent(msg)}`;
-    window.open(url, '_blank');
+    const win = window.open(url, '_blank', 'noopener,noreferrer'); if (!win) window.location.href = url;
   }
 }
 
@@ -7767,7 +7778,7 @@ function shareShoppingListWhatsApp() {
   if (typeof openWhatsAppUrlSafe === 'function') {
     openWhatsAppUrlSafe(text);
   } else {
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   }
 }
 
@@ -7790,8 +7801,19 @@ function openDirectoryModal(initialTab = 'gardens') {
     return;
   }
   const solo = Boolean(window.BillingEngine && window.BillingEngine.isSoloPlan && window.BillingEngine.isSoloPlan());
+  dirCollapsedRegions = {};
+  dirCollapsedTowns = {};
+  const dirSearchInp = document.getElementById('dirGardenSearch');
+  if (dirSearchInp) dirSearchInp.value = '';
   switchDirTab(solo ? 'gardens' : initialTab);
   renderDirectoryLists();
+  const regsNow = getAllRegions();
+  if (homeRegion && regsNow.includes(homeRegion)) {
+    const ngr = document.getElementById('newGardenRegionSelect');
+    if (ngr) ngr.value = homeRegion;
+    const br = document.getElementById('bulkRegionSelect');
+    if (br) br.value = homeRegion;
+  }
   if (window.BillingEngine && window.BillingEngine.applyPlanUiAdaptation) {
     window.BillingEngine.applyPlanUiAdaptation();
   }
@@ -7989,26 +8011,115 @@ function renderDirectoryLists() {
     return;
   }
 
-  gardensBox.innerHTML = filteredGardens.map(g => {
-    const hasAddr = Boolean(g.address || (typeof g.lat === 'number' && typeof g.lng === 'number'));
-    return `
-      <div class="bg-white p-2.5 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
-        <div class="min-w-0">
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="text-[10px] font-extrabold bg-teal-50 text-teal-800 px-1.5 py-0.5 rounded">${escapeHtml(g.region)}</span>
-            <span class="text-xs font-extrabold text-slate-900">${escapeHtml(gardenDisplayTitle(g))}</span>
-            ${gardenAddressBadgeHtml(g, g.town)}
+  const isSearching = Boolean(searchQ);
+  const regMap = new Map();
+  filteredGardens.forEach(g => {
+    const regName = g.region || 'כללי';
+    const townName = (g.town && g.town !== 'כללי') ? g.town : 'ללא יישוב';
+    if (!regMap.has(regName)) regMap.set(regName, { region: regName, towns: new Map(), count: 0 });
+    const rNode = regMap.get(regName);
+    if (!rNode.towns.has(townName)) rNode.towns.set(townName, []);
+    rNode.towns.get(townName).push(g);
+    rNode.count++;
+  });
+
+  const sortedRegs = Array.from(regMap.values()).sort((a, b) => {
+    if (homeRegion) {
+      const ah = a.region === homeRegion ? 1 : 0;
+      const bh = b.region === homeRegion ? 1 : 0;
+      if (ah !== bh) return bh - ah;
+    }
+    return a.region.localeCompare(b.region, 'he');
+  });
+
+  const renderDirGardenRow = (g) => `
+    <div class="bg-white p-2 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-xs font-extrabold text-slate-900">${moSiteIcon()} ${escapeHtml(gardenDisplayTitle(g))}</span>
+          ${gardenAddressBadgeHtml(g, g.town)}
+        </div>
+      </div>
+      <div class="flex items-center gap-1 shrink-0">
+        <button type="button" onclick="sendGardenDirectWhatsAppById('${escapeAttr(g.id)}')" title="שלח קישור ישיר בוואטסאפ" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-[11px] font-bold px-2 py-1 rounded-lg">💬</button>
+        <button type="button" onclick="openAddressModal('${escapeAttr(g.id)}')" class="bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-200 text-[11px] font-bold px-2 py-1 rounded-lg">✏️ עריכה</button>
+        <button type="button" onclick="openAddressModal('${escapeAttr(g.id)}')" class="bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-[11px] font-bold px-2 py-1 rounded-lg">📍 כתובת</button>
+        <button type="button" onclick="removeGardenById('${escapeAttr(g.id)}')" class="text-rose-600 hover:bg-rose-50 text-xs font-extrabold px-2 py-1 rounded-md">✕</button>
+      </div>
+    </div>
+  `;
+
+  gardensBox.innerHTML = sortedRegs.map(rNode => {
+    const isHome = Boolean(homeRegion && rNode.region === homeRegion);
+    const rCollapsed = isSearching ? false : (dirCollapsedRegions[rNode.region] === undefined ? true : Boolean(dirCollapsedRegions[rNode.region]));
+    const sortedTownEntries = Array.from(rNode.towns.entries()).sort((a, b) => a[0].localeCompare(b[0], 'he'));
+    const singleTownOnly = sortedTownEntries.length === 1;
+
+    let bodyHtml = '';
+    if (!rCollapsed) {
+      bodyHtml = `<div class="space-y-1.5 pt-1.5">` + sortedTownEntries.map(([townName, list]) => {
+        const sortedList = list.slice().sort((a, b) => gardenDisplayTitle(a).localeCompare(gardenDisplayTitle(b), 'he'));
+        if (singleTownOnly) {
+          return sortedList.map(renderDirGardenRow).join('');
+        }
+        const tKey = `${rNode.region}::${townName}`;
+        const tCollapsed = isSearching ? false : (dirCollapsedTowns[tKey] === undefined ? true : Boolean(dirCollapsedTowns[tKey]));
+        return `
+          <div class="bg-white/80 rounded-xl border border-slate-200/90 overflow-hidden">
+            <button type="button" onclick="toggleDirTownCollapse('${escapeAttr(tKey)}')" class="w-full px-3 py-2 flex items-center justify-between gap-2 text-right hover:bg-slate-50 transition">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="text-xs font-extrabold text-slate-800 truncate">📍 ${escapeHtml(townName)}</span>
+                <span class="text-[10px] font-bold text-slate-500">(${sortedList.length})</span>
+              </div>
+              <span class="text-[11px] font-extrabold text-teal-800 shrink-0">${tCollapsed ? '◀' : '▼'}</span>
+            </button>
+            ${!tCollapsed ? `<div class="p-1.5 pt-0 space-y-1.5 bg-slate-50/70">${sortedList.map(renderDirGardenRow).join('')}</div>` : ''}
           </div>
-        </div>
-        <div class="flex items-center gap-1 shrink-0">
-          <button type="button" onclick="sendGardenDirectWhatsAppById('${escapeAttr(g.id)}')" title="שלח קישור ישיר בוואטסאפ" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-[11px] font-bold px-2 py-1 rounded-lg">💬</button>
-          <button type="button" onclick="openAddressModal('${escapeAttr(g.id)}')" class="bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-200 text-[11px] font-bold px-2 py-1 rounded-lg">✏️ עריכה</button>
-          <button type="button" onclick="openAddressModal('${escapeAttr(g.id)}')" class="bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-[11px] font-bold px-2 py-1 rounded-lg">📍 כתובת</button>
-          <button type="button" onclick="removeGardenById('${escapeAttr(g.id)}')" class="text-rose-600 hover:bg-rose-50 text-xs font-extrabold px-2 py-1 rounded-md">✕</button>
-        </div>
+        `;
+      }).join('') + `</div>`;
+    }
+
+    return `
+      <div class="bg-slate-100/90 rounded-xl p-1.5 border ${isHome ? 'border-teal-500/70' : 'border-slate-200'}">
+        <button type="button" onclick="toggleDirRegionCollapse('${escapeAttr(rNode.region)}')" class="w-full bg-teal-900 hover:bg-teal-800 text-white px-3 py-2 rounded-lg flex items-center justify-between gap-2 text-right transition">
+          <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+            <span class="text-xs font-extrabold">🗺️ אזור ${escapeHtml(rNode.region)}</span>
+            ${isHome ? `<span class="text-[10px] bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded-full font-extrabold">🏠 אזור בית</span>` : ''}
+          </div>
+          <div class="flex items-center gap-2 shrink-0 text-[11px] font-extrabold">
+            <span class="bg-white/15 px-2 py-0.5 rounded-md">${rNode.count} ${escapeHtml(moLbl('sites', 'יעדים'))}</span>
+            <span>${rCollapsed ? '◀' : '▼'}</span>
+          </div>
+        </button>
+        ${bodyHtml}
       </div>
     `;
   }).join('');
+}
+
+function toggleDirRegionCollapse(regionName) {
+  const cur = dirCollapsedRegions[regionName] === undefined ? true : Boolean(dirCollapsedRegions[regionName]);
+  dirCollapsedRegions[regionName] = !cur;
+  renderDirectoryLists();
+}
+
+function toggleDirTownCollapse(townKey) {
+  const cur = dirCollapsedTowns[townKey] === undefined ? true : Boolean(dirCollapsedTowns[townKey]);
+  dirCollapsedTowns[townKey] = !cur;
+  renderDirectoryLists();
+}
+
+function setAllDirGardensCollapsed(shouldCollapse) {
+  const val = Boolean(shouldCollapse);
+  const regs = getAllRegions();
+  regs.forEach(r => { dirCollapsedRegions[r] = val; });
+  gardensList.forEach(g => {
+    const r = g.region || 'כללי';
+    const t = (g.town && g.town !== 'כללי') ? g.town : 'ללא יישוב';
+    dirCollapsedRegions[r] = val;
+    dirCollapsedTowns[`${r}::${t}`] = val;
+  });
+  renderDirectoryLists();
 }
 
 async function addRegionItem() {
@@ -10932,7 +11043,7 @@ function shareTruckChecklistWhatsApp() {
   if (typeof openWhatsAppUrlSafe === 'function') {
     openWhatsAppUrlSafe(msg);
   } else {
-    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
   }
 }
 
@@ -11429,15 +11540,31 @@ function updateUpcomingScheduleMenuUi() {
     : 'shrink-0 bg-slate-200 text-slate-700 text-[10px] px-1.5 py-0.5 rounded-full';
 }
 
-// ==================== ROLE-BASED SCHEDULE ACCESS (NO EXTRA 4TH PIN) ====================
+// ==================== DEDICATED SCHEDULE EDIT PIN (SEPARATE FROM MANAGER PIN) ====================
+function hasSavedSchedulePinUnlock() {
+  try {
+    const saved = orgSessionGet(SESSION_SCHEDULE_EDIT_KEY);
+    return Boolean(saved && String(saved).trim() === String(getActiveScheduleEditPin()).trim());
+  } catch (e) {
+    return false;
+  }
+}
+
 function openSchedulePinModal(afterUnlockFn = null) {
-  // Unified with Manager role permissions — no separate schedule PIN required
-  openPinUnlockModal(() => {
+  if (isManagerMode() || hasSavedSchedulePinUnlock()) {
     scheduleEditUnlocked = true;
     updateUpcomingScheduleMenuUi();
     if (typeof afterUnlockFn === 'function') afterUnlockFn();
     else openUpcomingScheduleModal(true);
-  }, 'manager', true);
+    return;
+  }
+  pendingSchedulePinAction = (typeof afterUnlockFn === 'function') ? afterUnlockFn : null;
+  const inp = document.getElementById('schedulePinInput');
+  const err = document.getElementById('schedulePinError');
+  if (inp) inp.value = '';
+  if (err) err.classList.add('hidden');
+  document.getElementById('schedulePinModal')?.classList.remove('hidden');
+  setTimeout(() => { if (inp) inp.focus(); }, 60);
 }
 
 function closeSchedulePinModal() {
@@ -11445,14 +11572,58 @@ function closeSchedulePinModal() {
   pendingSchedulePinAction = null;
 }
 
-function completeSchedulePinUnlock() {
-  scheduleEditUnlocked = isManagerMode();
+function completeSchedulePinUnlock(enteredPin = '') {
+  scheduleEditUnlocked = true;
+  const pinToStore = String(enteredPin || getActiveScheduleEditPin()).trim();
+  try { orgSessionSet(SESSION_SCHEDULE_EDIT_KEY, pinToStore); } catch (e) {}
+  const cb = pendingSchedulePinAction;
+  pendingSchedulePinAction = null;
+  document.getElementById('schedulePinModal')?.classList.add('hidden');
   updateUpcomingScheduleMenuUi();
-  openUpcomingScheduleModal(scheduleEditUnlocked);
+  if (typeof cb === 'function') {
+    cb();
+  } else {
+    openUpcomingScheduleModal(true);
+  }
 }
 
-function onSchedulePinTyping() {}
-function submitSchedulePinUnlock(e) { if (e) e.preventDefault(); }
+function onSchedulePinTyping() {
+  const inp = document.getElementById('schedulePinInput');
+  const err = document.getElementById('schedulePinError');
+  if (err) err.classList.add('hidden');
+  if (!inp) return;
+  const entered = inp.value.trim();
+  const expected = getActiveScheduleEditPin();
+  if (entered && entered === expected) {
+    completeSchedulePinUnlock(entered);
+    return;
+  }
+  if (expected && entered.length >= expected.length) {
+    if (err) {
+      err.textContent = '❌ קוד עריכת לו״ז שגוי, נסה שוב';
+      err.classList.remove('hidden');
+    }
+  }
+}
+
+function submitSchedulePinUnlock(e) {
+  if (e) e.preventDefault();
+  const inp = document.getElementById('schedulePinInput');
+  const err = document.getElementById('schedulePinError');
+  const entered = (inp ? inp.value : '').trim();
+  if (entered && entered === getActiveScheduleEditPin()) {
+    completeSchedulePinUnlock(entered);
+  } else {
+    if (err) {
+      err.textContent = '❌ קוד עריכת לו״ז שגוי, נסה שוב';
+      err.classList.remove('hidden');
+    }
+    if (inp) {
+      inp.value = '';
+      inp.focus();
+    }
+  }
+}
 
 function lockScheduleEditMode() {
   scheduleEditUnlocked = false;
@@ -11465,51 +11636,58 @@ function lockScheduleEditMode() {
 }
 
 function openUpcomingScheduleFromMenu() {
-  scheduleEditUnlocked = isManagerMode();
+  if (window.BillingEngine && !window.BillingEngine.canUseFeature('upcoming_schedule', true)) return;
+  scheduleEditUnlocked = isManagerMode() || hasSavedSchedulePinUnlock();
+  if (editMode === 'teacher' && !scheduleEditUnlocked) {
+    openSchedulePinModal();
+    return;
+  }
   openUpcomingScheduleModal(scheduleEditUnlocked);
 }
 
 function openUpcomingScheduleEditFlow() {
-  if (isManagerMode()) {
+  if (isManagerMode() || hasSavedSchedulePinUnlock()) {
     scheduleEditUnlocked = true;
     openUpcomingScheduleModal(true);
     return;
   }
-  openPinUnlockModal(() => {
+  openSchedulePinModal(() => {
     scheduleEditUnlocked = true;
     openUpcomingScheduleModal(true);
-  }, 'manager', true);
+  });
 }
 
 function handleScheduleEditToggleBtn() {
   if (scheduleEditUnlocked) {
     lockScheduleEditMode();
-  } else if (isManagerMode()) {
+  } else if (isManagerMode() || hasSavedSchedulePinUnlock()) {
     scheduleEditUnlocked = true;
     syncUpcomingScheduleModalModeUi();
     initUpcomingScheduleFormDefaults();
+    populateUsListRegionFilter();
     renderUpcomingScheduleModalList();
     renderUpcomingScheduleTopBanner();
   } else {
-    openPinUnlockModal(() => {
+    openSchedulePinModal(() => {
       scheduleEditUnlocked = true;
       syncUpcomingScheduleModalModeUi();
       initUpcomingScheduleFormDefaults();
+      populateUsListRegionFilter();
       renderUpcomingScheduleModalList();
       renderUpcomingScheduleTopBanner();
-    }, 'manager', true);
+    });
   }
 }
 
 function openUpcomingScheduleModal(ensureEditMode = false) {
   if (window.BillingEngine && !window.BillingEngine.canUseFeature('upcoming_schedule', true)) return;
-  if (isManagerMode()) {
+  if (isManagerMode() || hasSavedSchedulePinUnlock()) {
     scheduleEditUnlocked = true;
   } else if (ensureEditMode) {
-    openPinUnlockModal(() => {
+    openSchedulePinModal(() => {
       scheduleEditUnlocked = true;
       openUpcomingScheduleModal(true);
-    }, 'manager', true);
+    });
     return;
   } else {
     scheduleEditUnlocked = false;
@@ -12687,6 +12865,6 @@ function shareUpcomingScheduleWhatsApp() {
   if (typeof openWhatsAppUrlSafe === 'function') {
     openWhatsAppUrlSafe(msg);
   } else {
-    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
   }
 }

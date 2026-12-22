@@ -1,5 +1,5 @@
-// MultiOrder AI Command Assistant ("Boris" - Grumpy Exhausted Veteran Field Hand) v4.5
-// Hybrid Cloud AI Brain (Supabase Edge Function -> Gemini + Neural/ElevenLabs Human Voice) + Full Offline Local Fallback
+// MultiOrder AI Command Assistant ("Boris" - Tireless Veteran Field Hand, Full App Control) v5.0
+// Hybrid Cloud AI Brain (Supabase Edge Function -> Gemini + Human Voice + Learning Memory) + Complete Offline Local Engine
 window.BorisAssistant = (function () {
   const NAME_STORAGE_KEY = 'mo_boris_name_v1';
   const HISTORY_STORAGE_KEY = 'mo_boris_history_v1';
@@ -24,7 +24,10 @@ window.BorisAssistant = (function () {
   let cachedVoices = [];
   let isBorisSpeaking = false;
   let borisSpeakTimer = null;
+  let borisSpeakStartTimer = null;
   let borisSpeakSafetyTimer = null;
+  let micManuallyStopped = false;
+  let micHadResult = false;
   let borisActiveUtterance = null; // Prevent GC bug in Chrome/Android that silently cancels speech
   let borisTtsUnlocked = false;
   let lastTtsDiagnostic = '';
@@ -295,6 +298,49 @@ window.BorisAssistant = (function () {
       .replace(/ץ/g, 'צ');
   }
 
+  function phoneticHe(s) {
+    return normHeFinals(normText(s))
+      .replace(/[אעה]/g, 'א')
+      .replace(/[טת]/g, 'ת')
+      .replace(/[כקח]/g, 'כ')
+      .replace(/[סש]/g, 'ס')
+      .replace(/[וב]/g, 'ב')
+      .replace(/יי+/g, 'י')
+      .replace(/וו+/g, 'ב');
+  }
+
+  // Fix common Hebrew Android/Chrome Voice-to-Text (ASR) mishearings before parsing
+  function fixHebrewAsrTypos(rawText) {
+    let s = String(rawText || '').trim();
+    if (!s) return '';
+    const replacements = [
+      [/\b(?:פוריס|מוריס|בורית|בוא ריס|בו ריס)\b/gi, getAssistantName() || 'בוריס'],
+      [/\bלו\s*ז\b/gi, 'לוז'],
+      [/\bדו\s*ח\b/gi, 'דוח'],
+      [/\bברז\s*נייל\b/gi, 'ברז ניל'],
+      [/\bברז\s*נל\b/gi, 'ברז ניל'],
+      [/\bברזי\s*נייל\b/gi, 'ברזי ניל'],
+      [/\bניאגארה\b/gi, 'ניאגרה'],
+      [/\bצלינדר\b/gi, 'צילינדר'],
+      [/\bמפוה\b/gi, 'מפוח'],
+      [/\bפחט\b/gi, 'פחת'],
+      [/\bממסר\s*פחט\b/gi, 'ממסר פחת'],
+      [/\bוויז\b/gi, 'וייז'],
+      [/\bוואטס\s*אפ\b/gi, 'וואטסאפ'],
+      [/\bווטסאפ\b/gi, 'וואטסאפ'],
+      [/\bווצאפ\b/gi, 'וואטסאפ'],
+      [/\bתמי\s*ארבע\b/gi, 'תמי 4'],
+      [/\bפרוזקטור\b/gi, 'פרוז׳קטור'],
+      [/\bסיליקונ\b/gi, 'סיליקון'],
+      [/\bאיזוליר\s*בנד\b/gi, 'איזולירבנד'],
+      [/\bדחופ\b/gi, 'דחוף']
+    ];
+    for (let i = 0; i < replacements.length; i++) {
+      s = s.replace(replacements[i][0], replacements[i][1]);
+    }
+    return s;
+  }
+
   function normForMatch(s) {
     return normHeFinals(normText(s));
   }
@@ -347,6 +393,11 @@ window.BorisAssistant = (function () {
           const dist = levenshtein(q, t);
           if (dist === 1) return 0.85;
           if (dist === 2 && Math.max(q.length, t.length) >= 6) return 0.72;
+        }
+        if (q.length >= 3 && t.length >= 3) {
+          const qp = phoneticHe(q);
+          const tp = phoneticHe(t);
+          if (qp.length >= 3 && qp === tp) return 0.86;
         }
       }
     }
@@ -656,52 +707,72 @@ window.BorisAssistant = (function () {
 
   // ==================== EXPANSIVE VOCABULARY, CONVERSATION & SMART INTENT ENGINE ====================
   const MAINTENANCE_VOCAB = [
-    // Plumbing & Water
-    'נזילה', 'נוזל', 'נוזלת', 'מטפטף', 'מטפטפת', 'טפטוף', 'דולף', 'דולפת', 'ברז', 'ברז ניל', 'סיפון',
-    'ניאגרה', 'אסלה', 'שירותים', 'מושב אסלה', 'מצוף', 'כיור', 'סתימה', 'סתום', 'סתומה', 'ביוב', 'ניקוז',
-    'צינור', 'פיצוץ', 'דוד', 'דוד שמש', 'מים חמים', 'מים קרים', 'אין מים', 'תמי 4', 'תמי ארבע', 'בר מים',
-    'קולר', 'פילטר מים', 'רטיבות', 'הצפה', 'לחץ מים', 'משאבה', 'שעון מים', 'שסתום', 'מגוף', 'צינורית',
-    // Electrical & Lighting
-    'קצר', 'מקצר', 'פחת', 'ממסר פחת', 'פקק', 'קופץ הפקק', 'קופץ הפחת', 'לוח חשמל', 'חשמל', 'אין חשמל',
-    'מפסק', 'מתג', 'שקע', 'תקע', 'נורה', 'נורות', 'פלורסנט', 'לד', 'פאנל לד', 'פרוזקטור', 'תאורה',
-    'תאורת חירום', 'אינטרקום', 'קודן', 'פעמון', 'זמזם', 'מאוורר', 'ונטה', 'כבל', 'חוט חשוף', 'הארקה',
-    'טיימר', 'שעון שבת', 'גוף תאורה', 'שנאי', 'מצלמה', 'מצלמות', 'חיישן',
-    // HVAC / AC
-    'מזגן', 'מזגנים', 'שלט מזגן', 'גז מזגן', 'ניקוז מזגן', 'פילטר מזגן', 'עיבוי', 'לא מקרר', 'לא מחמם',
-    'מדחס', 'מנוע מזגן', 'תריס מזגן', 'רשת מזגן', 'מיזוג',
-    // Gardening, Yard & Playgrounds
-    'מפוח', 'לעשות מפוח', 'עלים', 'גיזום', 'לגזום', 'כיסוח', 'לכסח', 'עשבייה', 'עשבים', 'עשב', 'דשא',
-    'דשא סינטטי', 'השקיה', 'טפטפות', 'ממטרה', 'ברז גינה', 'ענפים', 'ענף', 'עץ', 'גדר', 'שער', 'שער חשמלי',
-    'הצללה', 'רשת צל', 'סככה', 'פרגולה', 'ארגז חול', 'חול', 'מתקן', 'מתקנים', 'נדנדה', 'מגלשה', 'פינוי',
-    'גזם', 'ניקיון חצר', 'חצר', 'אבנים משתלבות', 'ריצוף חצר', 'מדשאה', 'ספסל חצר', 'מחסן', 'גגון',
-    // Carpentry, Doors, Windows & Aluminum
-    'דלת', 'דלתות', 'ידית', 'ידיות', 'מנעול', 'צילינדר', 'מפתח', 'משקוף', 'ציר', 'צירים', 'מחזיר דלת',
-    'מגן אצבעות', 'חלון', 'חלונות', 'תריס', 'תריסים', 'רשת יתושים', 'רשת', 'זכוכית', 'שמשה', 'סדק',
-    'ארון', 'ארונות', 'מגירה', 'מדף', 'מדפים', 'שולחן', 'כיסא', 'כיסאות', 'ספסל', 'לוח מודעות', 'פרגוד',
-    'פנל', 'דלת ממד', 'דלת הזזה', 'מסילה', 'מגנט לדלת', 'מעצור דלת', 'שלט לדלת', 'בריח',
-    // Metalwork, Construction, Painting & Waterproofing
-    'ריתוך', 'לרתך', 'ברזל', 'פרופיל', 'מעקה', 'סורג', 'סורגים', 'גג', 'איטום', 'לאטום', 'זפת', 'מרזב',
-    'גבס', 'קיר גבס', 'קיר', 'טיח', 'צבע', 'צביעה', 'לצבוע', 'שפכטל', 'קילוף', 'מתקלף', 'עובש', 'ריצוף',
-    'בלטה', 'אריח', 'קרמיקה', 'רובה', 'סיליקון', 'מדרגה', 'בטון', 'בור', 'שקע ברצפה', 'טיח מתפורר',
-    // Safety, Kitchen & General Fixtures
-    'מטף', 'גלאי עשן', 'שילוט', 'פינה חדה', 'בורג בולט', 'בורג', 'ברגים', 'סכנה', 'מפגע', 'בטיחות',
-    'מקרר', 'תנור', 'מדיח', 'כיריים', 'קומקום', 'מיקרוגל', 'מתקן נייר', 'דיספנסר', 'סבון', 'מראה',
-    'מתלה', 'מתלים', 'קולב', 'שעון קיר', 'מגבת', 'פח', 'מכסה',
-    // Fault & Action Words
-    'תקלה', 'בעיה', 'ליקוי', 'שבור', 'שבורה', 'נשבר', 'נשברה', 'תקול', 'תקולה', 'מקולקל', 'מקולקלת',
-    'לא עובד', 'לא עובדת', 'לא נדלק', 'לא נדלקת', 'לא נפתח', 'לא נפתחת', 'לא נסגר', 'לא נסגרת',
-    'לא ננעל', 'לא ננעלת', 'רופף', 'רופפת', 'מתנדנד', 'מתנדנדת', 'קרוע', 'קרועה', 'נקרע', 'נקרעה',
-    'חלודה', 'חלוד', 'נפל', 'נפלה', 'נתקע', 'נתקעה', 'התפרק', 'התפרקה', 'יצא מהמקום', 'חורק', 'חורקת',
-    'נשרף', 'נשרפה', 'הלך', 'הלכה', 'חסר', 'חסרה', 'לתקן', 'תיקון', 'להחליף', 'החלפה', 'להתקין',
-    'התקנה', 'לסדר', 'לחזק', 'חיזוק', 'לקבע', 'קיבוע', 'לשמן', 'שימון', 'לכוון', 'כיוון', 'לנקות',
-    'ניקוי', 'לבדוק', 'בדיקה', 'לפרק', 'פירוק', 'להרכיב', 'הרכבה', 'לתלות', 'תלייה', 'לקדוח',
-    // English maintenance terms
-    'leak', 'faucet', 'sink', 'toilet', 'clog', 'pipe', 'ac', 'hvac', 'light', 'bulb', 'outlet', 'breaker',
-    'door', 'lock', 'hinge', 'window', 'fence', 'gate', 'blower', 'leaf', 'trim', 'paint', 'weld', 'broken', 'fix', 'replace', 'install'
+    // Plumbing, Water, Drainage & Sanitary (אינסטלציה, מים וביוב)
+    'נזילה', 'נוזל', 'נוזלת', 'נזילת', 'מטפטף', 'מטפטפת', 'טפטוף', 'דולף', 'דולפת', 'דליפה',
+    'ברז', 'ברזים', 'ברז ניל', 'ברז כדורי', 'ברז פרח', 'ברז מטבח', 'ברז שירותים', 'ברז גינה', 'ברז ראשי', 'שיבר', 'סוללה לכיור', 'מזלף', 'טוש', 'ראש מקלחת', 'מקלחון',
+    'סיפון', 'סיפון שרשורי', 'צינור שרשורי', 'צינור', 'צינורות', 'צנרת', 'צינורית', 'צינור גמיש', 'פקס', 'אספי', 'מולטיגול', 'מחבר', 'זווית', 'טפלון', 'פשתן', 'אטם', 'גומייה', 'גומיה', 'או רינג',
+    'ניאגרה', 'ניאגרה סמויה', 'מיכל הדחה', 'מנגנון הדחה', 'לחצן הדחה', 'פעמון', 'מצוף', 'אסלה', 'שירותים', 'מושב אסלה', 'משתנה', 'בידה', 'קערה',
+    'כיור', 'אגן', 'סתימה', 'סתום', 'סתומה', 'ביוב', 'בור ביוב', 'שוחה', 'שוחת ביוב', 'מכסה ביוב', 'ניקוז', 'קולטן', 'פתח ניקוז', 'רשת ניקוז', 'ריח ביוב', 'ריח רע', 'הצפה', 'מוצף', 'עולה מים',
+    'פיצוץ', 'פיצוץ בצנרת', 'דוד', 'דוד שמש', 'דוד חשמל', 'קולט שמש', 'קולטים', 'פלאנג', 'גוף חימום', 'תרמוסטט', 'מערבל', 'מערבל מים', 'שסתום', 'אל חוזר', 'פורק לחץ', 'מגוף', 'שעון מים', 'מד מים',
+    'מים חמים', 'מים קרים', 'אין מים', 'אין מים חמים', 'לחץ מים', 'לחץ חלש', 'זרם חלש', 'משאבה', 'משאבת מים', 'משאבת ביוב', 'משאבה טבולה',
+    'תמי 4', 'תמי ארבע', 'בר מים', 'קולר', 'מתקן מים', 'פילטר מים', 'סנן מים', 'נורת uv', 'רטיבות', 'כתם רטיבות', 'עיבוי', 'שלולית',
+    // Electrical, Lighting, Intercom & Low-Voltage (חשמל, תאורה ותקשורת)
+    'קצר', 'מקצר', 'מקצרת', 'פחת', 'ממסר פחת', 'מאמ״ת', 'מאמת', 'פקק', 'קופץ הפקק', 'קופץ הפחת', 'קופץ החשמל', 'מפיל חשמל', 'לוח חשמל', 'ארון חשמל', 'חשמל', 'אין חשמל', 'הפסקת חשמל',
+    'מפסק', 'מפסקים', 'מתג', 'מתגים', 'דימר', 'שקע', 'שקעים', 'שקע כוח', 'שקע מוגן מים', 'שקע גוויס', 'גוויס', 'תקע', 'מפצל', 'כבל מאריך', 'תוף כבל',
+    'נורה', 'נורות', 'מנורה', 'מנורות', 'פלורסנט', 'סטרטר', 'צ׳וק', 'לד', 'פאנל לד', 'פס לד', 'גוף תאורה', 'פרוז׳קטור', 'פרוזקטור', 'תאורה', 'תאורת חוץ', 'תאורת חירום', 'שלט יציאה', 'מהבהב', 'מהבהבת', 'לא נדלק', 'לא נדלקת', 'נשרפה נורה',
+    'אינטרקום', 'קודן', 'קוד כניסה', 'פעמון', 'זמזם', 'מנעול חשמלי', 'מגנט חשמלי', 'מגנט לשער', 'שלט לשער', 'בקר כניסה',
+    'מאוורר', 'מאוורר תקרה', 'ונטה', 'מפוח אוורור', 'קולט אדים', 'כבל', 'חוט', 'חוט חשוף', 'חוטים חשופים', 'בידוד', 'איזולירבנד', 'מהדק', 'קופסת חיבורים', 'תעלת חשמל', 'הארקה',
+    'טיימר', 'שעון שבת', 'שעון אסטרונומי', 'שנאי', 'ספק כוח', 'ממיר', 'מצבר', 'סוללה', 'סוללות', 'אל פסק',
+    'מצלמה', 'מצלמות', 'מצלמת אבטחה', 'dvr', 'nvr', 'אזעקה', 'גלאי נפח', 'חיישן', 'חיישן תנועה', 'נקודת רשת', 'אינטרנט', 'ראוטר', 'וויפיי', 'רמקול', 'מגבר', 'כריזה',
+    // HVAC / Air Conditioning (מיזוג אוויר)
+    'מזגן', 'מזגנים', 'מיזוג', 'מיני מרכזי', 'מזגן עילי', 'מזגן רצפתי', 'יחידה חיצונית', 'יחידה פנימית', 'שלט מזגן', 'עינית מזגן',
+    'גז מזגן', 'חוסר גז', 'ניקוז מזגן', 'צינור ניקוז', 'מטפטף מהמזגן', 'פילטר מזגן', 'ניקוי פילטרים', 'לא מקרר', 'לא מחמם', 'לא מוציא קור', 'מוציא אוויר חם',
+    'מדחס', 'קבל', 'מנוע מזגן', 'מאיץ', 'תריס מזגן', 'רשת מזגן', 'דמפר', 'תעלת מיזוג', 'קופא', 'קרח במזגן', 'עושה רעש', 'תקלת מזגן',
+    // Gardening, Yard, Grounds & Playgrounds (גינון, חצר ומתקני משחק)
+    'מפוח', 'לעשות מפוח', 'עלים', 'שלכת', 'גיזום', 'לגזום', 'גזם', 'פינוי גזם', 'כיסוח', 'לכסח', 'מכסחת', 'חרמש', 'חוט חרמש', 'עשבייה', 'עשבים', 'עשב', 'עקירת עשבים', 'ריסוס עשבייה', 'ראונדאפ',
+    'דשא', 'דשא סינטטי', 'דשא סינתטי', 'תפר בדשא', 'הדבקת דשא', 'מדשאה', 'השקיה', 'מערכת השקיה', 'מחשב השקיה', 'ברז חשמלי', 'טפטפות', 'קו טפטפות', 'ממטרה', 'ממטרות', 'מתז', 'צינור השקיה',
+    'ענפים', 'ענף', 'ענף שבור', 'עץ', 'עצים', 'שיח', 'שיחים', 'גדר חיה', 'ערוגה', 'אדנית', 'שתילה', 'עקירה', 'דישון', 'קומפוסט', 'טוף', 'חיפוי קרקע',
+    'גדר', 'גדר רשת', 'גדר עץ', 'גדר ברזל', 'שער', 'שער כניסה', 'שער חצר', 'שער חשמלי', 'מנוע שער', 'עין אלקטרונית', 'פוטוצל', 'בוכנה לשער', 'קפיץ לשער', 'מחזיר שער',
+    'הצללה', 'רשת צל', 'מפרש צל', 'סככה', 'פרגולה', 'עמוד הצללה', 'כבל פלדה', 'שאקל', 'אזיקונים', 'ארגז חול', 'חול', 'כיסוי ארגז חול', 'ניפוי חול',
+    'מתקן', 'מתקנים', 'מתקן משחקים', 'נדנדה', 'שרשרת נדנדה', 'מושב נדנדה', 'מגלשה', 'קרוסלה', 'משטח גומי', 'אריחי גומי', 'ספוג בטיחות', 'חיפוי עמודים',
+    'פינוי', 'פינוי אשפה', 'פינוי פסולת', 'ניקיון חצר', 'שטיפת חצר', 'גרניק', 'חצר', 'אבנים משתלבות', 'ריצוף חצר', 'שקיעה במדרכה', 'ספסל חצר', 'שולחן פיקניק', 'מחסן', 'מחסן כתר', 'גגון', 'סנטף', 'איסכורית', 'פאנל מבודד',
+    // Carpentry, Doors, Windows, Locks & Aluminum (נגרות, דלתות, מנעולים ואלומיניום)
+    'דלת', 'דלתות', 'דלת כניסה', 'דלת פנים', 'דלת שירותים', 'דלת ממד', 'דלת אש', 'דלת פלדלת', 'דלת אלומיניום', 'דלת הזזה', 'דלת זכוכית', 'דלת מחסן',
+    'ידית', 'ידיות', 'ידית בהלה', 'ידית פאניק', 'מנעול', 'מנעולים', 'מנעול חבוי', 'מנעול מגנטי', 'מנעול תליה', 'רב בריח', 'צילינדר', 'מפתח', 'מפתחות', 'שכפול מפתח', 'לשונית', 'בריח', 'סגר ביטחון', 'תפס', 'שקע מנעול',
+    'משקוף', 'הלבשה', 'ציר', 'צירים', 'ציר דלת', 'ציר ארון', 'מחזיר דלת', 'מחזיר שמן', 'סטופר', 'מעצור דלת', 'מגנט לדלת', 'מגן אצבעות', 'גומי אטימה לדלת', 'מברשת לדלת', 'סף דלת',
+    'חלון', 'חלונות', 'חלון הזזה', 'חלון קיפ', 'חלון ממד', 'מגביל פתיחה', 'מנעול חלון', 'תריס', 'תריסים', 'תריס חשמלי', 'מנוע תריס', 'רצועת תריס', 'שלב', 'שלבים', 'מסילה', 'גלגל לחלון', 'גלגלים לדלת', 'רשת יתושים', 'רשת חלון', 'גומי לרשת', 'זכוכית', 'שמשה', 'זגגות', 'סדק בזכוכית',
+    'ארון', 'ארונות', 'ארון קיר', 'ארון מטבח', 'ארון אחסון', 'מגירה', 'מסילות מגירה', 'מדף', 'מדפים', 'כוורת', 'שידה', 'שולחן', 'כיסא', 'כיסאות', 'ספסל', 'ספרייה', 'לוח מודעות', 'לוח שעם', 'לוח מחיק', 'פרגוד', 'מחיצה', 'פנל', 'פנלים', 'פרקט', 'עץ', 'קורה', 'דיקט', 'סנדוויץ', 'פורמייקה', 'קנט', 'שלט לדלת',
+    // Metalwork, Construction, Masonry, Painting & Waterproofing (מסגרות, בנייה, צבע ואיטום)
+    'ריתוך', 'לרתך', 'רתכת', 'אלקטרודה', 'ברזל', 'פרופיל', 'פרופיל ברזל', 'מעקה', 'מעקה בטיחות', 'מאחז יד', 'סורג', 'סורגים', 'קשת ברזל', 'עמוד ברזל', 'דיסק', 'השחזה', 'חיתוך ברזל', 'ג׳מבו', 'גמבו', 'עוגן', 'פלייר', 'אזיקון מתכת',
+    'גג', 'רעפים', 'רעף שבור', 'איטום', 'לאטום', 'זפת', 'יריעות ביטומניות', 'פוליגג', 'סיקה', 'סילר', 'סיליקון', 'מסטיק אקרילי', 'קצף פוליאוריתן', 'מרזב', 'ניקוי מרזבים', 'פח', 'ארגז רוח',
+    'גבס', 'קיר גבס', 'תקרת גבס', 'תקרה אקוסטית', 'אריח אקוסטי', 'קיר', 'קירות', 'תקרה', 'טיח', 'טיח מתפורר', 'סדק בקיר', 'חור בקיר', 'צבע', 'צביעה', 'לצבוע', 'צבע אקרילי', 'פריימר', 'בונדרול', 'שפכטל', 'קלסימו', 'קילוף', 'מתקלף', 'מתקלפת', 'עובש', 'פטרייה', 'אקונומיקה',
+    'ריצוף', 'בלטה', 'בלטות', 'אריח', 'אריחים', 'קרמיקה', 'גרניט פורצלן', 'אריח שבור', 'אריח רופף', 'רובה', 'שיפוע', 'מדרגה', 'מדרגות', 'רמפה', 'נגישות', 'בטון', 'יציקה', 'מלט', 'טיט', 'בור', 'שקע ברצפה', 'אבן שפה', 'חניה', 'שער חניה', 'במפר',
+    // Safety, Kitchen, Appliances & Fixtures (בטיחות, מטבח וציוד כללי)
+    'מטף', 'בדיקת מטף', 'גלגלון כיבוי', 'זרנוק', 'ברז כיבוי', 'גלאי עשן', 'ספרינקלר', 'שילוט', 'שלט בטיחות', 'שלט חירום', 'פסי החלקה', 'מדבקות מניעת החלקה', 'פינה חדה', 'מגן פינה', 'בורג בולט', 'מסמר בולט', 'בורג', 'ברגים', 'דיבל', 'דיבלים', 'מסמר', 'סכנה', 'מפגע', 'מפגע בטיחות', 'בטיחות', 'ביקורת בטיחות', 'תברואה',
+    'מקרר', 'מקפיא', 'תנור', 'מדיח', 'כיריים', 'גז', 'קומקום', 'מיקרוגל', 'מכונת כביסה', 'מייבש', 'שואב אבק',
+    'מתקן נייר', 'מתקן סבון', 'דיספנסר', 'סבון', 'מראה', 'מתלה', 'מתלים', 'קולב', 'שעון קיר', 'וו תלייה', 'מגבת', 'פח', 'פח אשפה', 'מכסה', 'וילון', 'מסילת וילון', 'תמונה', 'תליית תמונה', 'שטיח', 'מזרן', 'הדברה', 'נמלים', 'תיקנים', 'עכבר', 'חולדה', 'יונים', 'דוקרנים', 'רשת יונים', 'צרעות', 'קן צרעות',
+    // Fault, Symptom, Action & Israeli Field Slang Words (סימפטומים, פעולות וסלנג שטח)
+    'תקלה', 'תקלות', 'בעיה', 'בעיות', 'ליקוי', 'ליקויים', 'קלקול', 'נזק', 'שבור', 'שבורה', 'שבורים', 'נשבר', 'נשברה', 'נשברו',
+    'תקול', 'תקולה', 'מקולקל', 'מקולקלת', 'דפוק', 'דפוקה', 'גמור', 'גמורה', 'הרוס', 'הרוסה', 'מת', 'מתה', 'שבק', 'שבקה', 'קפץ', 'קפצה', 'קרס', 'קרסה',
+    'לא עובד', 'לא עובדת', 'לא פועל', 'לא פועלת', 'לא נדלק', 'לא נדלקת', 'לא נכבה', 'לא נפתח', 'לא נפתחת', 'לא נסגר', 'לא נסגרת', 'לא ננעל', 'לא ננעלת', 'לא זז', 'לא יורד', 'לא עולה', 'לא עוצר',
+    'רופף', 'רופפת', 'רוקד', 'רוקדת', 'מתנדנד', 'מתנדנדת', 'עקום', 'עקומה', 'קרוע', 'קרועה', 'נקרע', 'נקרעה', 'פרום', 'פרומה', 'שחוק', 'שחוקה',
+    'חלודה', 'חלוד', 'חלודה', 'רקוב', 'רקובה', 'נפל', 'נפלה', 'נפלו', 'צנח', 'צנחה', 'נתלש', 'נתלשה', 'נתקע', 'נתקעה', 'התפרק', 'התפרקה', 'השתחרר', 'השתחררה', 'יצא מהמקום', 'ברח מהמקום', 'חורק', 'חורקת', 'מרעיש', 'מרעישה', 'דופק', 'טורק', 'נטרקת',
+    'נשרף', 'נשרפה', 'התחמם', 'מריח שרוף', 'מעשן', 'הלך', 'הלכה', 'נגמר', 'נגמרה', 'חסר', 'חסרה', 'חסרים', 'נעלם', 'אבד',
+    'לתקן', 'תיקון', 'להחליף', 'החלפה', 'להתקין', 'התקנה', 'לסדר', 'סידור', 'לחזק', 'חיזוק', 'להדק', 'הידוק', 'לקבע', 'קיבוע', 'להדביק', 'הדבקה', 'לשמן', 'שימון', 'לגרז', 'לכוון', 'כיוון', 'לאזן',
+    'לנקות', 'ניקוי', 'לשטוף', 'שטיפה', 'לפתוח סתימה', 'לשחרר', 'לבדוק', 'בדיקה', 'לאתר', 'לפרק', 'פירוק', 'להרכיב', 'הרכבה', 'לתלות', 'תלייה', 'לקדוח', 'קידוח', 'לנסר', 'לחתוך', 'להרים', 'להזיז', 'לפנות', 'להוריד', 'לסגור', 'לאטום', 'לטייח', 'לצבוע',
+    // English maintenance, logistics, cleaning & field terms
+    'leak', 'leaking', 'drip', 'dripping', 'faucet', 'tap', 'sink', 'toilet', 'flush', 'clog', 'clogged', 'drain', 'pipe', 'sewer', 'water', 'heater', 'boiler', 'valve', 'pump', 'pressure', 'flood', 'wet', 'mold',
+    'ac', 'hvac', 'aircon', 'cooling', 'heating', 'thermostat', 'compressor', 'vent', 'fan', 'filter',
+    'light', 'bulb', 'led', 'lamp', 'fixture', 'outlet', 'socket', 'switch', 'breaker', 'panel', 'short', 'power', 'wire', 'cable', 'intercom', 'camera', 'sensor', 'alarm', 'battery',
+    'door', 'lock', 'cylinder', 'key', 'hinge', 'handle', 'closer', 'frame', 'window', 'blind', 'shutter', 'screen', 'glass', 'crack', 'cabinet', 'drawer', 'shelf', 'table', 'chair', 'bench',
+    'fence', 'gate', 'shade', 'pergola', 'sandbox', 'swing', 'slide', 'playground', 'blower', 'leaf', 'leaves', 'trim', 'prune', 'mow', 'grass', 'turf', 'weed', 'irrigation', 'sprinkler', 'dripper', 'tree', 'branch',
+    'paint', 'plaster', 'drywall', 'tile', 'grout', 'silicone', 'seal', 'waterproof', 'roof', 'gutter', 'concrete', 'step', 'weld', 'welding', 'iron', 'rail', 'railing', 'grate',
+    'safety', 'hazard', 'extinguisher', 'smoke', 'detector', 'sign', 'screw', 'bolt', 'fridge', 'oven', 'microwave', 'dishwasher', 'soap', 'dispenser', 'mirror', 'trash',
+    'broken', 'damaged', 'loose', 'stuck', 'jammed', 'torn', 'rust', 'rusty', 'burnt', 'missing', 'noisy', 'squeaking', 'fix', 'repair', 'replace', 'install', 'mount', 'tighten', 'adjust', 'clean', 'unclog', 'check', 'inspect'
   ];
 
   function stripWakeWordAndFillers(rawText) {
-    let s = String(rawText || '').trim();
+    let s = fixHebrewAsrTypos(rawText);
     const customName = getAssistantName();
     const wakeNames = Array.from(new Set([customName, 'בוריס', 'boris'].map(x => String(x || '').trim()).filter(Boolean)));
     const escapedNames = wakeNames.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
@@ -746,13 +817,107 @@ window.BorisAssistant = (function () {
       return { intent: 'voice_control', action: 'coffee' };
     }
 
-    // 2. Direct App Navigation Commands (only when no site/task to add)
-    if (words.length <= 6 && /(?:תפתח|פתח|תראה לי|תראה|כנס ל|עבור ל|open|show)/.test(low) && !/(?:קריאה|תקלה|משימה|ליקוי|דוח|סיכום)/.test(low)) {
+    // 1b. Quick App System Actions (Sync / Undo / Export / Backup / Language / Archive / Role switch / Route ops / Navigate)
+    if (hasAnyPhrase(low, fin, ['בטל פעולה', 'תבטל פעולה', 'בטל אחרון', 'תבטל את זה', 'אנדו', 'תחזיר אחורה', 'undo']) && words.length <= 5) {
+      return { intent: 'app_action', appAction: 'undo' };
+    }
+    if (hasAnyPhrase(low, fin, ['שחזר את הקריאה שמחקתי', 'שחזר קריאה שנמחקה', 'שחזר מהאשפה', 'שחזר מסל מחזור', 'restore deleted', 'restore trash'])) {
+      return { intent: 'app_action', appAction: 'restore_last_trash' };
+    }
+    if (hasAnyPhrase(low, fin, ['תרענן', 'רענן', 'סנכרן', 'תסנכרן', 'סנכרון ענן', 'sync now', 'refresh data']) && words.length <= 5 && !hasOperationalNoun) {
+      return { intent: 'app_action', appAction: 'sync' };
+    }
+    if (hasAnyPhrase(low, fin, ['ייצא לאקסל', 'תייצא לאקסל', 'ייצוא אקסל', 'הורד אקסל', 'ייצא csv', 'תייצא csv', 'הורד csv', 'export csv', 'export excel'])) {
+      return { intent: 'app_action', appAction: 'export_csv' };
+    }
+    if (hasAnyPhrase(low, fin, ['גיבוי מלא', 'תעשה גיבוי', 'הורד גיבוי', 'ייצא גיבוי', 'download backup', 'full backup'])) {
+      return { intent: 'app_action', appAction: 'backup_json' };
+    }
+    if (hasAnyPhrase(low, fin, ['טען ארכיון', 'תטען ארכיון', 'תביא ארכיון', 'load archive'])) {
+      return { intent: 'app_action', appAction: 'load_archive' };
+    }
+    if (hasAnyPhrase(low, fin, ['תעבור לאנגלית', 'עבור לאנגלית', 'שנה לאנגלית', 'switch to english', 'english mode'])) {
+      return { intent: 'app_action', appAction: 'set_lang', targetLang: 'en' };
+    }
+    if (hasAnyPhrase(low, fin, ['תחזור לעברית', 'תעבור לעברית', 'עבור לעברית', 'שנה לעברית', 'switch to hebrew', 'hebrew mode'])) {
+      return { intent: 'app_action', appAction: 'set_lang', targetLang: 'he' };
+    }
+    if (hasAnyPhrase(low, fin, ['שתף את האפליקציה', 'תשתף אפליקציה', 'שלח קישור לאפליקציה', 'share app'])) {
+      return { intent: 'app_action', appAction: 'share_app' };
+    }
+    if (hasAnyPhrase(low, fin, ['תנקה את הסבב', 'נקה סבב', 'רוקן סבב', 'אפס סבב', 'clear route'])) {
+      return { intent: 'add_to_route', routeAction: 'clear' };
+    }
+    if (hasAnyPhrase(low, fin, ['תמלא את הסבב', 'תמלא לי את הסבב', 'מלא סבב אוטומטית', 'סבב אוטומטי', 'auto fill route', 'populate route'])) {
+      return { intent: 'add_to_route', routeAction: 'auto_fill' };
+    }
+    if (hasAnyPhrase(low, fin, ['שלח את הסבב', 'תשלח את הסבב', 'שתף סבב', 'שלח רשימת ציוד לרכב', 'שלח צק ליסט העמסה', 'שלח העמסה'])) {
+      const isTruck = hasAnyPhrase(low, fin, ['ציוד', 'העמסה', 'רכב', 'צק ליסט', 'truck', 'loadout']);
+      return { intent: 'add_to_route', routeAction: isTruck ? 'share_truck' : 'share_route' };
+    }
+    if (hasAnyPhrase(low, fin, ['שלח את הלוז', 'תשלח את הלוז', 'שתף לוז', 'share schedule'])) {
+      return { intent: 'add_to_route', routeAction: 'share_schedule' };
+    }
+    if (hasAnyPhrase(low, fin, ['שלח רשימת קניות', 'תשלח רשימת קניות', 'שלח את הקניות', 'שתף קניות', 'share shopping'])) {
+      return { intent: 'add_shopping', shoppingAction: 'share' };
+    }
+
+    // 1c. Navigation to a Site via Waze / Google Maps ("נווט אותי לגן אגס", "פתח וייז לגן פטל")
+    if (hasAnyPhrase(low, fin, ['נווט', 'תנווט', 'ניווט ל', 'פתח וייז', 'תפתח וייז', 'וייז ל', 'waze', 'גוגל מפות ל', 'google maps', 'קח אותי ל', 'איך מגיעים ל'])) {
+      const siteHitNav = findBestSiteInText(cleanedText || rawOriginal);
+      if (siteHitNav && siteHitNav.garden) {
+        const useMaps = hasAnyPhrase(low, fin, ['גוגל מפות', 'google maps', 'מפות גוגל']);
+        return { intent: 'manage_site', siteAction: 'navigate', gardenId: siteHitNav.garden.id, navApp: useMaps ? 'maps' : 'waze' };
+      }
+    }
+
+    // 1d. Pin / Unpin Site ("תצמיד את גן תות")
+    if (hasAnyPhrase(low, fin, ['תצמיד את', 'הצמד את', 'תצמיד לי', 'בטל הצמדה', 'pin site'])) {
+      const siteHitPin = findBestSiteInText(cleanedText || rawOriginal);
+      if (siteHitPin && siteHitPin.garden) {
+        return { intent: 'manage_site', siteAction: 'pin', gardenId: siteHitPin.garden.id };
+      }
+    }
+
+    // 1e. Direct Screen / Modal Navigation Commands (21 screens!)
+    if (words.length <= 7 && /(?:תפתח|פתח|תראה לי|תראה|כנס ל|עבור ל|לך ל|תציג|open|show|go to)/.test(low) && !/(?:קריאה חדש|תקלה|ליקוי|דוח מרוכז|סיכום)/.test(low)) {
+      if (hasAnyPhrase(low, fin, ['העמסה', 'ציוד לרכב', 'צק ליסט', 'truck', 'loadout'])) return { intent: 'nav_action', target: 'truck_checklist' };
+      if (hasAnyPhrase(low, fin, ['מילון חומרים', 'מילון', 'dictionary'])) return { intent: 'nav_action', target: 'materials_dict' };
       if (hasAnyPhrase(low, fin, ['הסבב', 'סבב', 'מסלול', 'route'])) return { intent: 'nav_action', target: 'route' };
-      if (hasAnyPhrase(low, fin, ['קניות', 'הצטיידות', 'shopping'])) return { intent: 'nav_action', target: 'shopping' };
+      if (hasAnyPhrase(low, fin, ['קניות', 'הצטיידות', 'shopping', 'supplies'])) return { intent: 'nav_action', target: 'shopping' };
       if (hasAnyPhrase(low, fin, ['לוז', 'לו ז', 'יומן', 'schedule'])) return { intent: 'nav_action', target: 'schedule' };
       if (hasAnyPhrase(low, fin, ['מפה', 'המפה', 'map'])) return { intent: 'nav_action', target: 'map' };
-      if (hasAnyPhrase(low, fin, ['אתרים', 'גנים', 'מבנים', 'sites'])) return { intent: 'nav_action', target: 'sites' };
+      if (hasAnyPhrase(low, fin, ['סורק', 'סריקת דוח', 'סריקה', 'scanner', 'ocr'])) return { intent: 'nav_action', target: 'scanner' };
+      if (hasAnyPhrase(low, fin, ['מרכז וואטסאפ', 'קישורי וואטסאפ', 'whatsapp hub'])) return { intent: 'nav_action', target: 'whatsapp_hub' };
+      if (hasAnyPhrase(low, fin, ['דיווח מרוכז', 'וואטסאפ מרוכז', 'multi whatsapp'])) return { intent: 'nav_action', target: 'multi_wa' };
+      if (hasAnyPhrase(low, fin, ['גיבוי', 'שחזור', 'סל מחזור', 'מכונת זמן', 'backup', 'trash'])) return { intent: 'nav_action', target: 'backup' };
+      if (hasAnyPhrase(low, fin, ['מיתוג', 'לוגו', 'קוד הזמנה', 'branding'])) return { intent: 'nav_action', target: 'branding' };
+      if (hasAnyPhrase(low, fin, ['מנוי', 'חבילות', 'תשלום', 'billing', 'plans'])) return { intent: 'nav_action', target: 'billing' };
+      if (hasAnyPhrase(low, fin, ['קודי גישה', 'קודים', 'סיסמאות', 'pins'])) return { intent: 'nav_action', target: 'pins' };
+      if (hasAnyPhrase(low, fin, ['מצב ענן', 'סטטוס ענן', 'cloud status'])) return { intent: 'nav_action', target: 'cloud_status' };
+      if (hasAnyPhrase(low, fin, ['אזורים', 'ניהול אזורים', 'regions'])) return { intent: 'nav_action', target: 'regions' };
+      if (hasAnyPhrase(low, fin, ['מנהלים', 'מנהלי אזור', 'managers'])) return { intent: 'nav_action', target: 'managers' };
+      if (hasAnyPhrase(low, fin, ['צוות', 'עובדים', 'טכנאים', 'staff', 'crew'])) return { intent: 'nav_action', target: 'staff' };
+      if (hasAnyPhrase(low, fin, ['אתרים', 'גנים', 'מבנים', 'מוסדות', 'sites'])) return { intent: 'nav_action', target: 'sites' };
+      if (hasAnyPhrase(low, fin, ['המוצמדים', 'מועדפים', 'my sites'])) return { intent: 'nav_action', target: 'my_sites' };
+      if (hasAnyPhrase(low, fin, ['תפריט', 'הגדרות', 'menu'])) return { intent: 'nav_action', target: 'menu' };
+      if (hasAnyPhrase(low, fin, ['תמונת מצב', 'דשבורד', 'מנהל', 'dashboard', 'admin'])) return { intent: 'app_action', appAction: 'switch_role', targetRole: 'admin' };
+      if (hasAnyPhrase(low, fin, ['מסך טכנאי', 'קריאות פתוחות', 'tech view'])) return { intent: 'app_action', appAction: 'switch_role', targetRole: 'tech' };
+      if (hasAnyPhrase(low, fin, ['אזור ויישוב', 'אחראי', 'lead view'])) return { intent: 'app_action', appAction: 'switch_role', targetRole: 'lead' };
+    }
+
+    // 1f. Quick Main-Screen Filters & Search ("תראה רק ממתינות לחלק", "חפש מזגן")
+    if (/^(?:תראה לי רק|תראה רק|סנן|תסנן|הצג רק|filter|show only)/.test(low)) {
+      if (hasAnyPhrase(low, fin, ['ממתין לחלק', 'ממתינות לחלק', 'חלקים', 'waiting'])) return { intent: 'app_action', appAction: 'set_filter', filterStatus: 'waiting' };
+      if (hasAnyPhrase(low, fin, ['בטיפול', 'בביצוע', 'in progress'])) return { intent: 'app_action', appAction: 'set_filter', filterStatus: 'inprog' };
+      if (hasAnyPhrase(low, fin, ['סגורות', 'טופלו', 'הושלמו', 'done', 'completed'])) return { intent: 'app_action', appAction: 'set_filter', filterStatus: 'done' };
+      if (hasAnyPhrase(low, fin, ['חדשות', 'פתוחות בלבד', 'open'])) return { intent: 'app_action', appAction: 'set_filter', filterStatus: 'open' };
+      if (hasAnyPhrase(low, fin, ['דחופות', 'דחוף', 'urgent'])) return { intent: 'app_action', appAction: 'set_filter', filterStatus: 'active', sortMode: 'priority_desc' };
+      if (hasAnyPhrase(low, fin, ['הכל', 'כולן', 'all'])) return { intent: 'app_action', appAction: 'set_filter', filterStatus: 'all' };
+    }
+    const searchMatch = cleanedText.match(/^(?:תחפש|חפש|חפש לי|תחפש לי|search for|search)\s+(.{2,40})$/i);
+    if (searchMatch && !hasAnyPhrase(low, fin, ['אם יש', 'אם כבר'])) {
+      return { intent: 'app_action', appAction: 'set_search', searchQuery: searchMatch[1].trim() };
     }
 
     // 3. Live Field Status Queries (counts / quick overview — NOT asking to build a sendable report)
@@ -890,10 +1055,40 @@ window.BorisAssistant = (function () {
     const scores = {
       site_report: 0,
       close_ticket: 0,
+      update_ticket: 0,
+      transfer_ticket: 0,
+      delete_ticket: 0,
       add_to_route: 0,
       open_ticket: 0,
-      add_shopping: 0
+      add_shopping: 0,
+      manage_site: 0
     };
+
+    // --- 0. DELETE / TRANSFER / UPDATE EXISTING TICKET & SITE MANAGEMENT ---
+    if (hasAnyPhrase(low, fin, ['תמחק קריאה', 'מחק קריאה', 'תמחק את הקריאה', 'מחק את הקריאה', 'תמחוק קריאה', 'תמחוק את הקריאה', 'הסר קריאה', 'delete ticket', 'remove ticket'])) {
+      scores.delete_ticket += 85;
+    }
+    if (/(?:תעביר|העבר|להעביר)\s+(?:את\s+)?(?:הקריאה|קריאת|התקלה|המשימה).*(?:לגן|לגני|למעון|לאתר|למבנה|אל\s+)/.test(low)) {
+      scores.transfer_ticket += 85;
+    }
+    if (hasAnyPhrase(low, fin, [
+      'תעביר לבטיפול', 'שים בבטיפול', 'סמן בבטיפול', 'עדכן לבטיפול', 'תתחיל טיפול',
+      'ממתין לחלק', 'תשים ממתין לחלק', 'סמן ממתין לחלק', 'תעדכן שממתין לחלק',
+      'שנה דחיפות', 'תשנה דחיפות', 'תהפוך לדחופה', 'תהפוך לדחוף', 'תעלה דחיפות', 'שים דחוף על', 'תוריד דחיפות',
+      'תשייך את', 'שייך את', 'תעביר לטכנאי', 'תעביר לעובד', 'תחליף טכנאי', 'תוסיף הערה לקריאה', 'תעדכן הערה ב', 'תעדכן קריאה', 'עדכן את הקריאה',
+      'set status', 'change priority', 'reassign', 'update ticket', 'waiting on parts', 'in progress'
+    ])) {
+      scores.update_ticket += 75;
+    }
+    if (hasAnyPhrase(low, fin, ['תוסיף אתר חדש', 'הוסף אתר חדש', 'תוסיף גן חדש', 'הוסף גן חדש', 'תוסיף מבנה חדש', 'תעדכן כתובת', 'עדכן כתובת', 'תעדכן קוד שער', 'עדכן קוד שער', 'תעדכן טלפון ב', 'עדכן טלפון ב', 'add new site', 'update site', 'update address', 'update gate code'])) {
+      scores.manage_site += 82;
+    }
+    if (hasAnyPhrase(low, fin, ['תוציא מהסבב', 'הוצא מהסבב', 'תסיר מהסבב', 'הסר מהסבב', 'תמחק מהסבב', 'remove from route'])) {
+      scores.add_to_route += 80;
+    }
+    if (hasAnyPhrase(low, fin, ['קניתי את', 'סמן שנקנה', 'נקנה', 'מסרתי את', 'תמחק מהקניות', 'תסיר מהקניות', 'mark bought', 'mark delivered', 'remove from shopping'])) {
+      scores.add_shopping += 72;
+    }
 
     // --- 1. EXPLICIT REPORT / SUMMARY / QUERY ---
     const reportExplicitNouns = [
@@ -1513,6 +1708,57 @@ window.BorisAssistant = (function () {
       };
     }
 
+    // Direct system/app action
+    if (intent === 'app_action' && convMatch) {
+      return {
+        raw: original,
+        cleaned,
+        intent: 'app_action',
+        appAction: convMatch.appAction,
+        targetRole: convMatch.targetRole || '',
+        filterStatus: convMatch.filterStatus || '',
+        sortMode: convMatch.sortMode || '',
+        searchQuery: convMatch.searchQuery || '',
+        targetLang: convMatch.targetLang || '',
+        personName: convMatch.personName || '',
+        region: convMatch.region || ''
+      };
+    }
+
+    // Direct route quick action (clear / auto_fill / share)
+    if (intent === 'add_to_route' && convMatch && convMatch.routeAction) {
+      return {
+        raw: original,
+        cleaned,
+        intent: 'add_to_route',
+        routeAction: convMatch.routeAction,
+        gardenIds: [],
+        targetMode: 'route'
+      };
+    }
+
+    // Direct shopping share
+    if (intent === 'add_shopping' && convMatch && convMatch.shoppingAction) {
+      return {
+        raw: original,
+        cleaned,
+        intent: 'add_shopping',
+        shoppingAction: convMatch.shoppingAction
+      };
+    }
+
+    // Direct site navigate / pin
+    if (intent === 'manage_site' && convMatch && convMatch.siteAction) {
+      return {
+        raw: original,
+        cleaned,
+        intent: 'manage_site',
+        siteAction: convMatch.siteAction,
+        gardenId: convMatch.gardenId || '',
+        navApp: convMatch.navApp || 'waze'
+      };
+    }
+
     // Conversational chitchat ("אתה שומע אותי?", "מה שלומך?", "פיפיקוקו", "מה השעה?")
     if (intent === 'chat') {
       const topic = (convMatch && convMatch.topic) || 'hear_check';
@@ -1694,12 +1940,14 @@ window.BorisAssistant = (function () {
 
       const matchedSites = findMultipleSitesInText(sitesClause || cleaned, sitesPool);
       const scheduleNotes = dateInfo.mode === 'schedule' ? extractScheduleNote(cleaned, matchedSites) : '';
+      const isRemoveRoute = /(?:תוציא|הוצא|תסיר|הסר|תמחק|מחק|remove).*(?:סבב|מסלול|route)/.test(normText(cleaned));
       return {
         raw: original,
         cleaned,
         intent: 'add_to_route',
+        routeAction: isRemoveRoute ? 'remove' : 'add',
         gardenIds: matchedSites.map(g => g.id),
-        targetMode: dateInfo.mode,
+        targetMode: isRemoveRoute ? 'route' : dateInfo.mode,
         dateIso: dateInfo.dateIso,
         dateLabel: dateInfo.label,
         timeSlot,
@@ -1757,6 +2005,153 @@ window.BorisAssistant = (function () {
       };
     }
 
+    if (intent === 'update_ticket') {
+      if (role === 'teacher') {
+        return { raw: original, cleaned, intent, blockedByRole: true, roleMessage: isEn() ? 'Updating tickets is for Field Techs and Managers.' : 'עדכון קריאות זמין לצוות השטח ולמנהלי האזור.' };
+      }
+      const low = normText(cleaned);
+      const fin = normHeFinals(low);
+      const siteHit = findBestSiteInText(cleaned, sitesPool);
+      const garden = siteHit ? siteHit.garden : null;
+      const hint = extractCloseHint(cleaned, garden);
+      const candidates = getActiveTicketsForSite(garden);
+      const ranked = rankMatchingOpenTickets(candidates, hint);
+      const selectedTicketId = ranked.length ? ranked[0].ticket.id : '';
+
+      let newStatus = '';
+      if (hasAnyPhrase(low, fin, ['ממתין לחלק', 'ממתינות לחלק', 'חסר חלק', 'waiting'])) newStatus = 'ממתין לחלק';
+      else if (hasAnyPhrase(low, fin, ['בטיפול', 'בביצוע', 'התחלתי', 'in progress'])) newStatus = 'בטיפול';
+      else if (hasAnyPhrase(low, fin, ['פתוחה', 'תחזיר לפתוחה', 'open'])) newStatus = 'פתוחה';
+      else if (hasAnyPhrase(low, fin, ['טופלה', 'סגור', 'done'])) newStatus = 'טופלה';
+
+      let newPriority = '';
+      if (hasAnyPhrase(low, fin, ['דחופה', 'דחוף', 'בהול', 'urgent'])) newPriority = 'דחופה';
+      else if (hasAnyPhrase(low, fin, ['גבוהה', 'גבוה', 'high'])) newPriority = 'גבוהה';
+      else if (hasAnyPhrase(low, fin, ['רגילה', 'רגיל', 'נמוכה', 'normal'])) newPriority = 'רגילה';
+
+      let assignedTo = '';
+      const allStaff = typeof getAllAssignablePersonnel === 'function' ? getAllAssignablePersonnel() : [];
+      for (let i = 0; i < allStaff.length; i++) {
+        const person = allStaff[i];
+        const pNorm = normForMatch(person);
+        if (pNorm.length >= 2 && normForMatch(cleaned).includes(pNorm)) {
+          assignedTo = person;
+          break;
+        }
+      }
+
+      let addNote = '';
+      const noteM = cleaned.match(/(?:הערה|תוסיף הערה|תרשום הערה|note)[:\s]+(.+)$/i);
+      if (noteM) addNote = noteM[1].trim();
+
+      let addMaterial = '';
+      const matM = cleaned.match(/(?:חסר|חלק|ציוד|חומר)[:\s]+([^,.]{2,40})/i);
+      if (matM && !hasAnyPhrase(normText(matM[1]), normHeFinals(normText(matM[1])), ['חלק'])) addMaterial = matM[1].trim();
+
+      return {
+        raw: original,
+        cleaned,
+        intent: 'update_ticket',
+        gardenId: garden ? garden.id : (selectedTicketId && typeof resolveTicketContext === 'function' ? (resolveTicketContext(ranked[0].ticket).garden?.id || '') : ''),
+        selectedTicketId,
+        newStatus,
+        newPriority,
+        assignedTo,
+        addNote,
+        addMaterial,
+        newTitle: '',
+        newCategory: ''
+      };
+    }
+
+    if (intent === 'transfer_ticket') {
+      if (role === 'teacher') {
+        return { raw: original, cleaned, intent, blockedByRole: true, roleMessage: isEn() ? 'Transferring tickets is for Techs and Managers.' : 'העברת קריאה בין אתרים זמינה לטכנאים ומנהלים בלבד.' };
+      }
+      const matchedSites = findMultipleSitesInText(cleaned, sitesPool);
+      const srcGarden = matchedSites[0] || null;
+      const dstGarden = matchedSites[1] || null;
+      const candidates = getActiveTicketsForSite(srcGarden);
+      const ranked = rankMatchingOpenTickets(candidates, extractCloseHint(cleaned, srcGarden));
+      return {
+        raw: original,
+        cleaned,
+        intent: 'transfer_ticket',
+        gardenId: srcGarden ? srcGarden.id : '',
+        targetGardenId: dstGarden ? dstGarden.id : '',
+        selectedTicketId: ranked.length ? ranked[0].ticket.id : '',
+        updateAssignee: true
+      };
+    }
+
+    if (intent === 'delete_ticket') {
+      if (role !== 'manager') {
+        return { raw: original, cleaned, intent, blockedByRole: true, roleMessage: isEn() ? 'Only Area Managers can delete tickets.' : 'מחיקת קריאה זמינה למנהלי אזור בלבד.' };
+      }
+      const siteHit = findBestSiteInText(cleaned, sitesPool);
+      const garden = siteHit ? siteHit.garden : null;
+      const candidates = getActiveTicketsForSite(garden);
+      const ranked = rankMatchingOpenTickets(candidates, extractCloseHint(cleaned, garden));
+      return {
+        raw: original,
+        cleaned,
+        intent: 'delete_ticket',
+        gardenId: garden ? garden.id : '',
+        selectedTicketId: ranked.length ? ranked[0].ticket.id : ''
+      };
+    }
+
+    if (intent === 'manage_site') {
+      const low = normText(cleaned);
+      const fin = normHeFinals(low);
+      if (hasAnyPhrase(low, fin, ['תוסיף אתר', 'הוסף אתר', 'תוסיף גן', 'הוסף גן', 'תוסיף מבנה', 'add new site', 'add site'])) {
+        if (role !== 'manager') {
+          return { raw: original, cleaned, intent, blockedByRole: true, roleMessage: isEn() ? 'Only Managers can add sites.' : 'הוספת אתרים זמינה למנהלי אזור בלבד.' };
+        }
+        const stripped = cleaned.replace(/^(?:תוסיף|הוסף|תפתח|צור)\s+(?:לי\s+)?(?:אתר|גן|מבנה|מוסד)\s+(?:חדש\s+)?(?:בשם\s+)?/i, '').trim();
+        const geo = findRegionOrTownInText(stripped);
+        let siteName = stripped;
+        let address = '';
+        const addrM = stripped.match(/(?:רחוב|רח['"׳]?|כתובת)\s+(.+)$/i);
+        if (addrM) {
+          address = addrM[1].trim();
+          siteName = stripped.slice(0, addrM.index).trim();
+        }
+        if (geo.town) siteName = siteName.replace(new RegExp(`(?:^|\s)[בל]?${geo.town}(?=\s|$)`, 'g'), ' ').trim();
+        return {
+          raw: original,
+          cleaned,
+          intent: 'manage_site',
+          siteAction: 'add',
+          siteName: siteName || stripped,
+          town: geo.town || '',
+          region: geo.region || (typeof regionsList !== 'undefined' && regionsList[0] ? regionsList[0] : ''),
+          address,
+          contactName: '',
+          contactPhone: '',
+          gateCode: '',
+          buildingNotes: ''
+        };
+      }
+      const siteHit = findBestSiteInText(cleaned, sitesPool);
+      const g = siteHit ? siteHit.garden : null;
+      const phoneM = cleaned.match(/(05\d[-\s]?\d{3}[-\s]?\d{4}|0\d[-\s]?\d{7})/);
+      const gateM = cleaned.match(/(?:קוד\s+שער|קוד\s+כניסה|קוד)\s*(?:ל|הוא|:)?\s*([*#\dA-Za-z]{3,12})/i);
+      const addrM = cleaned.match(/(?:כתובת|רחוב)\s*(?:ל|היא|:)?\s*(.+)$/i);
+      return {
+        raw: original,
+        cleaned,
+        intent: 'manage_site',
+        siteAction: 'update',
+        gardenId: g ? g.id : '',
+        address: addrM ? addrM[1].trim() : '',
+        contactPhone: phoneM ? phoneM[1].trim() : '',
+        gateCode: gateM ? gateM[1].trim() : '',
+        contactName: '',
+        buildingNotes: ''
+      };
+    }
+
     if (intent === 'add_shopping') {
       const siteHit = findBestSiteInText(cleaned, sitesPool);
       const garden = siteHit ? siteHit.garden : null;
@@ -1764,10 +2159,23 @@ window.BorisAssistant = (function () {
       const category = (typeof guessShoppingCategoryFromText === 'function')
         ? guessShoppingCategoryFromText(itemName || cleaned)
         : 'כללי';
+      const lowSh = normText(cleaned);
+      const finSh = normHeFinals(lowSh);
+      let shoppingAction = 'add';
+      let shoppingItemId = '';
+      if (hasAnyPhrase(lowSh, finSh, ['קניתי את', 'סמן שנקנה', 'נקנה', 'mark bought'])) shoppingAction = 'mark_bought';
+      else if (hasAnyPhrase(lowSh, finSh, ['מסרתי את', 'נמסר', 'mark delivered'])) shoppingAction = 'mark_delivered';
+      else if (hasAnyPhrase(lowSh, finSh, ['תמחק מהקניות', 'תסיר מהקניות', 'מחק מהקניות', 'remove from shopping'])) shoppingAction = 'delete';
+      if (shoppingAction !== 'add' && typeof shoppingItems !== 'undefined' && Array.isArray(shoppingItems)) {
+        const hitItem = shoppingItems.find(it => it && it.name && (normForMatch(cleaned).includes(normForMatch(it.name)) || (itemName && normForMatch(it.name).includes(normForMatch(itemName)))));
+        if (hitItem) shoppingItemId = hitItem.id;
+      }
       return {
         raw: original,
         cleaned,
         intent: 'add_shopping',
+        shoppingAction,
+        shoppingItemId,
         gardenId: garden ? garden.id : '',
         itemName,
         qty,
@@ -1878,14 +2286,16 @@ window.BorisAssistant = (function () {
       return;
     }
 
-    const assignedTo = typeof getRegionalAssignee === 'function' ? getRegionalAssignee(g.region) : 'לא משויך';
+    const assignSel = document.getElementById('borisOpenAssignedSel');
+    const chosenAssign = (assignSel ? assignSel.value : currentDraft.assignedTo) || '';
+    const assignedTo = chosenAssign || (typeof getRegionalAssignee === 'function' ? getRegionalAssignee(g.region) : 'לא משויך');
     const newObj = {
       id: typeof generateUniqueTicketId === 'function' ? generateUniqueTicketId() : ('MO-' + Date.now().toString().slice(-6)),
       town: g.town || 'כללי',
       kindergarten: typeof gardenTicketKey === 'function' ? gardenTicketKey(g) : getSiteTitle(g),
       category,
       title,
-      description: '',
+      description: String(currentDraft.notes || '').trim(),
       priority,
       status: 'פתוחה',
       assigned_to: assignedTo,
@@ -1895,6 +2305,16 @@ window.BorisAssistant = (function () {
       notes: '',
       created_at: new Date().toISOString()
     };
+
+    if (currentDraft._userCorrected && currentDraft.raw) {
+      sendBorisCorrectionToCloud({
+        userPhrase: currentDraft.raw,
+        wrongIntent: currentDraft._origIntent || 'open_ticket',
+        fixedIntent: 'open_ticket',
+        fixedGardenId: g.id,
+        fixedTitle: title
+      });
+    }
 
     pushCommandHistory(currentDraft.raw);
     if (typeof saveTicket === 'function') {
@@ -1907,9 +2327,119 @@ window.BorisAssistant = (function () {
     speakBorisScenario('exec_open_ticket', { site: getSiteTitle(g) });
   }
 
-  async function executeAddToRoute() {
-    if (!currentDraft || currentDraft.intent !== 'add_to_route') return;
-    if (getCurrentRoleKey() === 'teacher') return;
+  async function executeAddToRoute(draftOverride = null, silentSuccess = false) {
+    const d = draftOverride || currentDraft;
+    if (!d || d.intent !== 'add_to_route') return false;
+    if (getCurrentRoleKey() === 'teacher') return false;
+
+    const rAction = d.routeAction || 'add';
+    const en = isEn();
+
+    if (rAction === 'clear') {
+      if (typeof dailyRoute !== 'undefined') {
+        dailyRoute.gardenIds = [];
+        if (typeof saveDailyRouteState === 'function') saveDailyRouteState();
+        if (typeof renderAll === 'function') renderAll();
+      }
+      pushCommandHistory(d.raw);
+      if (!silentSuccess) {
+        showExecutionSuccess(en ? "Today's route cleared." : 'ניקיתי את כל התחנות מהסבב של היום.');
+        speakBoris(en ? "Cleared today's route. Finally some peace." : 'ניקיתי את הסבב של היום. סוף סוף יום רגוע.', { breath: 'relief', fatigueDelta: 4 });
+      }
+      return true;
+    }
+
+    if (rAction === 'auto_fill') {
+      if (typeof autoPopulateDailyRouteFromActiveTickets === 'function') {
+        autoPopulateDailyRouteFromActiveTickets();
+      }
+      const cnt = (typeof dailyRoute !== 'undefined' && Array.isArray(dailyRoute.gardenIds)) ? dailyRoute.gardenIds.length : 0;
+      pushCommandHistory(d.raw);
+      if (!silentSuccess) {
+        showExecutionSuccess(en ? `Auto-populated today's route (${cnt} stops).` : `מילאתי לך את הסבב של היום מהקריאות הפתוחות (${cnt} תחנות).`, {
+          extraBtnLabel: en ? "🚐 Open Today's Route" : '🚐 פתח את הסבב של היום',
+          extraBtnAction: "BorisAssistant.closeModal(); if(typeof openDailyRouteModal==='function') openDailyRouteModal('route');"
+        });
+        speakBoris(en ? `Loaded ${cnt} stops into today's route.` : `מילאתי ${cnt} תחנות בסבב של היום. תכין את הטנדר.`, { breath: 'sigh', fatigueDelta: 10 });
+      }
+      return true;
+    }
+
+    if (rAction === 'share_truck') {
+      pushCommandHistory(d.raw);
+      if (typeof shareTruckChecklistWhatsApp === 'function') shareTruckChecklistWhatsApp();
+      if (!silentSuccess) {
+        showExecutionSuccess(en ? 'Truck loadout checklist opened in WhatsApp.' : 'צ׳ק-ליסט ההעמסה לרכב נפתח בוואטסאפ.');
+        speakBoris(en ? 'Sent the truck checklist to WhatsApp.' : 'העליתי את רשימת ההעמסה לרכב לוואטסאפ.', { breath: 'sigh', fatigueDelta: 6 });
+      }
+      return true;
+    }
+
+    if (rAction === 'share_schedule') {
+      pushCommandHistory(d.raw);
+      if (typeof shareUpcomingScheduleWhatsApp === 'function') shareUpcomingScheduleWhatsApp();
+      if (!silentSuccess) {
+        showExecutionSuccess(en ? 'Upcoming schedule opened in WhatsApp.' : 'הלו״ז הקרוב נפתח לשליחה בוואטסאפ.');
+        speakBoris(en ? 'Schedule is ready in WhatsApp.' : 'הלו״ז הקרוב עלה לוואטסאפ.', { breath: 'sigh', fatigueDelta: 6 });
+      }
+      return true;
+    }
+
+    if (rAction === 'share_route') {
+      const rIds = (typeof dailyRoute !== 'undefined' && Array.isArray(dailyRoute.gardenIds)) ? dailyRoute.gardenIds : [];
+      const poolNow = getAllSitesPool();
+      const lines = rIds.map((id, i) => {
+        const g = poolNow.find(x => x.id === id);
+        return g ? `${i + 1}. ${getSiteTitle(g)}${g.address ? ' — ' + g.address : ''}` : '';
+      }).filter(Boolean);
+      if (!lines.length) {
+        if (!silentSuccess) speakBoris(en ? "Today's route is empty." : 'הסבב של היום ריק, אין מה לשלוח.', { breath: 'sigh', fatigueDelta: 3 });
+        return false;
+      }
+      const msg = (en ? '*🚐 Today\'s Route:*\n' : '*🚐 הסבב של היום:*\n') + lines.join('\n');
+      if (typeof openWhatsAppUrlSafe === 'function') openWhatsAppUrlSafe(msg);
+      else window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+      pushCommandHistory(d.raw);
+      if (!silentSuccess) {
+        showExecutionSuccess(en ? `Today's route (${lines.length} stops) opened in WhatsApp.` : `הסבב של היום (${lines.length} תחנות) עלה לוואטסאפ.`);
+        speakBoris(en ? 'Route sent to WhatsApp.' : 'הסבב של היום עלה לוואטסאפ.', { breath: 'sigh', fatigueDelta: 6 });
+      }
+      return true;
+    }
+
+    if ((rAction === 'mark_schedule_done' || rAction === 'delete_schedule') && d.scheduleItemId) {
+      if (rAction === 'mark_schedule_done' && typeof toggleUpcomingScheduleItemDone === 'function') {
+        await toggleUpcomingScheduleItemDone(d.scheduleItemId);
+      } else if (rAction === 'delete_schedule' && typeof deleteUpcomingScheduleItem === 'function') {
+        await deleteUpcomingScheduleItem(d.scheduleItemId);
+      }
+      pushCommandHistory(d.raw);
+      if (!silentSuccess) {
+        showExecutionSuccess(rAction === 'mark_schedule_done'
+          ? (en ? 'Schedule item updated.' : 'עודכן בלו״ז כבוצע.')
+          : (en ? 'Schedule item removed.' : 'הוסר מהלו״ז.'));
+        speakBoris(en ? 'Updated the schedule.' : 'עודכן בלו״ז.', { breath: 'sigh', fatigueDelta: 6 });
+      }
+      return true;
+    }
+
+    if (rAction === 'remove') {
+      const poolRm = getAllSitesPool();
+      const idsToRm = (d.gardenIds || []).length ? d.gardenIds : (d.gardenId ? [d.gardenId] : []);
+      if (typeof dailyRoute !== 'undefined' && Array.isArray(dailyRoute.gardenIds) && idsToRm.length) {
+        dailyRoute.gardenIds = dailyRoute.gardenIds.filter(id => !idsToRm.includes(id));
+        if (typeof saveDailyRouteState === 'function') saveDailyRouteState();
+        if (typeof renderAll === 'function') renderAll();
+        const namesRm = idsToRm.map(id => { const g = poolRm.find(x => x.id === id); return g ? getSiteTitle(g) : ''; }).filter(Boolean).join(', ');
+        pushCommandHistory(d.raw);
+        if (!silentSuccess) {
+          showExecutionSuccess(en ? `Removed from today's route: ${namesRm}` : `הוצאתי מהסבב של היום: ${namesRm}`);
+          speakBoris(en ? `Removed ${namesRm} from today's route.` : `הוצאתי את ${namesRm} מהסבב של היום. פחות נסיעה אחת.`, { breath: 'relief', fatigueDelta: 4 });
+        }
+        return true;
+      }
+      return false;
+    }
 
     const pool = getAllSitesPool();
     const selectedGardens = (currentDraft.gardenIds || [])
@@ -2057,16 +2587,102 @@ window.BorisAssistant = (function () {
       }, `🛠️ ${getAssistantName()}: סומנה כטופלה — ${t.title}`);
     }
 
+    if (extraNote && extraNote.length >= 6) {
+      const ctxClose = typeof resolveTicketContext === 'function' ? resolveTicketContext(t) : {};
+      sendBorisMemoryFactToCloud({
+        scope: ctxClose.garden ? 'site' : 'global',
+        scopeId: ctxClose.garden ? ctxClose.garden.id : '',
+        fact: `${t.title}: ${extraNote}`
+      });
+    }
+
     showExecutionSuccess(isEn()
       ? `Done & closed: "${t.title}"`
       : `טופל ונסגר: "${t.title}"`);
     speakBorisScenario('exec_close');
   }
 
-  async function executeAddShopping() {
-    if (!currentDraft || currentDraft.intent !== 'add_shopping') return;
-    if (getCurrentRoleKey() === 'teacher') return;
-    if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
+  async function executeAddShopping(draftOverride = null, silentSuccess = false) {
+    const d = draftOverride || currentDraft;
+    if (!d || d.intent !== 'add_shopping') return false;
+    if (getCurrentRoleKey() === 'teacher') return false;
+    if (window.BillingEngine && !window.BillingEngine.canWrite()) return false;
+
+    const sAction = d.shoppingAction || 'add';
+    const en = isEn();
+
+    if (sAction === 'share') {
+      pushCommandHistory(d.raw);
+      if (typeof shareShoppingListWhatsApp === 'function') shareShoppingListWhatsApp();
+      if (!silentSuccess) {
+        showExecutionSuccess(en ? 'Supplies list opened in WhatsApp.' : 'רשימת הקניות עלתה לוואטסאפ.');
+        speakBoris(en ? 'Sent the shopping list to WhatsApp.' : 'שלחתי את רשימת הקניות לוואטסאפ.', { breath: 'sigh', fatigueDelta: 6 });
+      }
+      return true;
+    }
+
+    if ((sAction === 'mark_bought' || sAction === 'mark_delivered' || sAction === 'delete') && d.shoppingItemId) {
+      const targetIt = (typeof shoppingItems !== 'undefined' && Array.isArray(shoppingItems))
+        ? shoppingItems.find(x => x.id === d.shoppingItemId)
+        : null;
+      const itName = targetIt ? targetIt.name : (d.itemName || '');
+      if (sAction === 'mark_bought' && typeof toggleShoppingItemBought === 'function') {
+        await toggleShoppingItemBought(d.shoppingItemId);
+      } else if (sAction === 'mark_delivered' && typeof markShoppingItemDelivered === 'function') {
+        await markShoppingItemDelivered(d.shoppingItemId);
+      } else if (sAction === 'delete' && typeof deleteShoppingItem === 'function') {
+        await deleteShoppingItem(d.shoppingItemId);
+      }
+      pushCommandHistory(d.raw);
+      if (!silentSuccess) {
+        const msg = sAction === 'mark_bought'
+          ? (en ? `Marked purchased: ${itName}` : `סימנתי שנקנה: ${itName}`)
+          : sAction === 'mark_delivered'
+            ? (en ? `Marked delivered: ${itName}` : `סימנתי שנמסר: ${itName}`)
+            : (en ? `Removed from shopping list: ${itName}` : `מחקתי מרשימת הקניות: ${itName}`);
+        showExecutionSuccess(msg);
+        speakBoris(msg, { breath: 'sigh', fatigueDelta: 6 });
+      }
+      return true;
+    }
+
+    if (Array.isArray(d.items) && d.items.length > 1) {
+      if (typeof flushPreviousUndoIfPending === 'function') await flushPreviousUndoIfPending();
+      const label = `🛠️ ${getAssistantName()}: נוספו ${d.items.length} פריטים לקניות`;
+      const snap = typeof cloneStateSnapshot === 'function' ? cloneStateSnapshot(label) : null;
+      const pool = getAllSitesPool();
+      d.items.forEach((it, idx) => {
+        const nm = String(it.name || '').trim();
+        if (!nm) return;
+        const g = it.gardenId ? pool.find(x => x.id === it.gardenId) : (d.gardenId ? pool.find(x => x.id === d.gardenId) : null);
+        const cat = it.category || (typeof guessShoppingCategoryFromText === 'function' ? guessShoppingCategoryFromText(nm) : 'כללי');
+        const newItem = typeof normalizeShoppingItem === 'function'
+          ? normalizeShoppingItem({
+              id: typeof makeId === 'function' ? makeId('shp' + idx) : ('shp-' + Date.now() + '-' + idx),
+              name: nm,
+              qty: Math.max(1, parseInt(it.qty, 10) || 1),
+              category: cat,
+              gardenId: g ? g.id : '',
+              gardenLabel: g ? getSiteTitle(g) : '',
+              town: g ? (g.town || '') : '',
+              region: g ? (g.region || '') : '',
+              status: 'to_buy',
+              created_at: new Date().toISOString()
+            })
+          : { id: 'shp-' + Date.now() + '-' + idx, name: nm, qty: Math.max(1, parseInt(it.qty, 10) || 1), category: cat, status: 'to_buy' };
+        if (typeof shoppingItems !== 'undefined' && Array.isArray(shoppingItems)) shoppingItems.unshift(newItem);
+      });
+      if (typeof persistShoppingItemsState === 'function') await persistShoppingItemsState(snap, label);
+      pushCommandHistory(d.raw);
+      if (!silentSuccess) {
+        showExecutionSuccess(en ? `Added ${d.items.length} items to supplies list.` : `רשמתי ${d.items.length} פריטים ברשימת הקניות.`, {
+          extraBtnLabel: en ? '🛒 Open Supplies' : '🛒 פתח רשימת קניות',
+          extraBtnAction: "BorisAssistant.closeModal(); if(typeof openShoppingModal==='function') openShoppingModal('list');"
+        });
+        speakBorisScenario('exec_shopping', { item: `${d.items.length} פריטים` });
+      }
+      return true;
+    }
 
     const nameInp = document.getElementById('borisShopNameInp');
     const qtyInp = document.getElementById('borisShopQtyInp');
@@ -2198,6 +2814,472 @@ window.BorisAssistant = (function () {
       ? `Report (${list.length} items) is ready to send!`
       : `הדוח המרוכז (${list.length} קריאות) עלה לוואטסאפ — רק תבחר למי לשלוח.`);
     speakBorisScenario('exec_report_whatsapp', { count: list.length });
+  }
+
+  async function executeUpdateTicket(draftOverride = null, silentSuccess = false) {
+    const d = draftOverride || currentDraft;
+    if (!d || d.intent !== 'update_ticket') return false;
+    if (getCurrentRoleKey() === 'teacher') return false;
+    if (window.BillingEngine && !window.BillingEngine.canWrite()) return false;
+
+    const tid = (document.getElementById('borisUpdTicketSel')?.value || d.selectedTicketId || '').trim();
+    const allT = (typeof tickets !== 'undefined' && Array.isArray(tickets)) ? tickets : [];
+    const t = allT.find(x => String(x.id) === String(tid));
+    if (!t) {
+      if (!silentSuccess) alert(isEn() ? 'Select a ticket to update first.' : 'בחר קודם איזו קריאה לעדכן.');
+      return false;
+    }
+
+    const newStatus = (document.getElementById('borisUpdStatusSel')?.value ?? d.newStatus) || '';
+    const newPriority = (document.getElementById('borisUpdPrioSel')?.value ?? d.newPriority) || '';
+    const assignedTo = (document.getElementById('borisUpdAssignSel')?.value ?? d.assignedTo) || '';
+    const newCategory = (document.getElementById('borisUpdCatSel')?.value ?? d.newCategory) || '';
+    const newTitle = (document.getElementById('borisUpdTitleInp')?.value ?? d.newTitle) || '';
+    const addNote = (document.getElementById('borisUpdNoteInp')?.value ?? d.addNote) || '';
+    const addMaterial = (document.getElementById('borisUpdMatInp')?.value ?? d.addMaterial) || '';
+
+    const updated = { ...t };
+    const changes = [];
+    if (newStatus && newStatus !== t.status) { updated.status = newStatus; changes.push(`סטטוס ← ${newStatus}`); }
+    if (newPriority && newPriority !== t.priority) { updated.priority = newPriority; changes.push(`דחיפות ← ${newPriority}`); }
+    if (assignedTo && assignedTo !== t.assigned_to) { updated.assigned_to = assignedTo; changes.push(`שויך ל-${assignedTo}`); }
+    if (newCategory && newCategory !== t.category) { updated.category = newCategory; changes.push(`תחום ← ${newCategory}`); }
+    if (newTitle.trim() && newTitle.trim() !== t.title) { updated.title = newTitle.trim(); changes.push('כותרת עודכנה'); }
+    if (addNote.trim()) {
+      updated.notes = updated.notes ? `${updated.notes}\n${addNote.trim()}` : addNote.trim();
+      changes.push('נוספה הערה');
+      const ctxU = typeof resolveTicketContext === 'function' ? resolveTicketContext(t) : {};
+      sendBorisMemoryFactToCloud({ scope: ctxU.garden ? 'site' : 'global', scopeId: ctxU.garden ? ctxU.garden.id : '', fact: `${t.title}: ${addNote.trim()}` });
+    }
+    if (addMaterial.trim()) {
+      const mats = Array.isArray(updated.materials) ? [...updated.materials] : [];
+      const prefix = updated.status === 'ממתין לחלק' ? 'חסר: ' : '';
+      const entry = `${prefix}${addMaterial.trim()}`;
+      if (!mats.includes(entry)) mats.push(entry);
+      updated.materials = mats;
+      changes.push(`חלק: ${addMaterial.trim()}`);
+    }
+
+    if (!changes.length) {
+      if (!silentSuccess) alert(isEn() ? 'Pick at least one change to apply.' : 'בחר לפחות שינוי אחד לעדכן בקריאה.');
+      return false;
+    }
+
+    if (typeof saveTicket === 'function') {
+      await saveTicket(updated, `🛠️ ${getAssistantName()}: עודכנה קריאה — ${changes.join(', ')}`);
+    }
+    pushCommandHistory(d.raw);
+    if (!silentSuccess) {
+      showExecutionSuccess(isEn()
+        ? `Updated "${updated.title}": ${changes.join(', ')}`
+        : `עדכנתי את "${updated.title}": ${changes.join(' • ')}`);
+      speakBoris(isEn() ? 'Ticket updated.' : `סגור, עדכנתי את הקריאה.`, { breath: 'sigh', fatigueDelta: 8 });
+    }
+    return true;
+  }
+
+  async function executeTransferTicket(draftOverride = null, silentSuccess = false) {
+    const d = draftOverride || currentDraft;
+    if (!d || d.intent !== 'transfer_ticket') return false;
+    if (getCurrentRoleKey() === 'teacher') return false;
+
+    const tid = (document.getElementById('borisTrfTicketSel')?.value || d.selectedTicketId || '').trim();
+    const targetGId = (document.getElementById('borisTrfTargetGardenSel')?.value || d.targetGardenId || '').trim();
+    const updateAssign = document.getElementById('borisTrfUpdateAssignChk')
+      ? Boolean(document.getElementById('borisTrfUpdateAssignChk').checked)
+      : Boolean(d.updateAssignee);
+
+    if (!tid || !targetGId) {
+      if (!silentSuccess) alert(isEn() ? 'Select both a ticket and destination site.' : 'בחר גם קריאה וגם אתר יעד להעברה.');
+      return false;
+    }
+
+    if (typeof transferTicketByIdDirect === 'function') {
+      const res = await transferTicketByIdDirect(tid, targetGId, { updateAssignee: updateAssign });
+      if (!res || !res.ok) return false;
+      pushCommandHistory(d.raw);
+      if (!silentSuccess) {
+        showExecutionSuccess(isEn()
+          ? `Transferred "${res.ticket.title}" to ${res.displayName}`
+          : `העברתי את "${res.ticket.title}" אל ${res.displayName}`);
+        speakBoris(isEn() ? `Transferred to ${res.displayName}.` : `סגור, העברתי ל${res.displayName}.`, { breath: 'sigh', fatigueDelta: 8 });
+      }
+      return true;
+    }
+    return false;
+  }
+
+  async function executeDeleteTicket(draftOverride = null, silentSuccess = false) {
+    const d = draftOverride || currentDraft;
+    if (!d || d.intent !== 'delete_ticket') return false;
+    if (getCurrentRoleKey() !== 'manager') return false;
+
+    const tid = (document.getElementById('borisDelTicketSel')?.value || d.selectedTicketId || '').trim();
+    if (!tid) {
+      if (!silentSuccess) alert(isEn() ? 'Select a ticket to delete.' : 'בחר איזו קריאה למחוק.');
+      return false;
+    }
+
+    if (typeof deleteTicketByIdDirect === 'function') {
+      const res = await deleteTicketByIdDirect(tid, { skipConfirm: true, undoLabel: `🛠️ ${getAssistantName()}: נמחקה קריאה` });
+      if (!res || !res.ok) return false;
+      pushCommandHistory(d.raw);
+      if (!silentSuccess) {
+        showExecutionSuccess(isEn()
+          ? `Deleted "${res.ticket.title}" (saved in Trash & 5s Undo).`
+          : `מחקתי את "${res.ticket.title}" (שמורה בסל המחזור + 5 שניות לביטול).`);
+        speakBoris(isEn() ? 'Ticket deleted and moved to trash.' : 'מחקתי. היא בסל המחזור אם תתחרט.', { breath: 'sigh', fatigueDelta: 7 });
+      }
+      return true;
+    }
+    return false;
+  }
+
+  async function executeManageSite(draftOverride = null, silentSuccess = false) {
+    const d = draftOverride || currentDraft;
+    if (!d || d.intent !== 'manage_site') return false;
+    const en = isEn();
+    const sAction = d.siteAction || 'navigate';
+    const pool = getAllSitesPool();
+
+    if (sAction === 'navigate') {
+      const gId = (document.getElementById('borisSiteTargetSel')?.value || d.gardenId || '').trim();
+      const g = pool.find(x => x.id === gId);
+      if (!g) {
+        if (!silentSuccess) alert(en ? 'Select a site to navigate to.' : 'בחר אתר לניווט.');
+        return false;
+      }
+      const nav = typeof buildNavigationInfo === 'function' ? buildNavigationInfo(g, getSiteTitle(g), g.town) : null;
+      const url = nav ? (d.navApp === 'maps' ? nav.mapsUrl : nav.wazeUrl) : '';
+      if (url) window.open(url, '_blank', 'noopener,noreferrer');
+      pushCommandHistory(d.raw);
+      if (!silentSuccess) {
+        showExecutionSuccess(en ? `Opening navigation to ${getSiteTitle(g)}.` : `פותח ניווט אל ${getSiteTitle(g)}.`);
+        speakBoris(en ? `Opening navigation to ${getSiteTitle(g)}. Drive safe.` : `פותח ניווט ל${getSiteTitle(g)}. סע בזהירות.`, { breath: 'sigh', fatigueDelta: 4 });
+      }
+      return true;
+    }
+
+    if (sAction === 'pin') {
+      const gId = (document.getElementById('borisSiteTargetSel')?.value || d.gardenId || '').trim();
+      const g = pool.find(x => x.id === gId);
+      if (!g) return false;
+      if (typeof togglePinMyInstitution === 'function') togglePinMyInstitution(g.id);
+      pushCommandHistory(d.raw);
+      if (!silentSuccess) {
+        showExecutionSuccess(en ? `Updated pin for ${getSiteTitle(g)}.` : `עודכנה הצמדה עבור ${getSiteTitle(g)}.`);
+        speakBoris(en ? `Pinned ${getSiteTitle(g)}.` : `עדכנתי הצמדה ל${getSiteTitle(g)}.`, { breath: 'sigh', fatigueDelta: 4 });
+      }
+      return true;
+    }
+
+    if (sAction === 'send_direct_link') {
+      const gId = (document.getElementById('borisSiteTargetSel')?.value || d.gardenId || '').trim();
+      if (!gId) return false;
+      if (typeof sendGardenDirectWhatsAppById === 'function') sendGardenDirectWhatsAppById(gId);
+      pushCommandHistory(d.raw);
+      if (!silentSuccess) {
+        showExecutionSuccess(en ? 'Direct WhatsApp reporting link opened.' : 'קישור הדיווח הישיר נפתח בוואטסאפ.');
+        speakBoris(en ? 'Direct link ready in WhatsApp.' : 'הקישור הישיר עלה לוואטסאפ.', { breath: 'sigh', fatigueDelta: 5 });
+      }
+      return true;
+    }
+
+    if (sAction === 'add') {
+      if (getCurrentRoleKey() !== 'manager') return false;
+      if (window.BillingEngine && !window.BillingEngine.canAddResource('sites', pool.length, 1)) return false;
+      const siteName = (document.getElementById('borisSiteNameInp')?.value ?? d.siteName ?? '').trim();
+      const town = (document.getElementById('borisSiteTownInp')?.value ?? d.town ?? '').trim() || 'כללי';
+      const region = (document.getElementById('borisSiteRegSel')?.value ?? d.region ?? '').trim() || (typeof regionsList !== 'undefined' && regionsList[0] ? regionsList[0] : 'אזור פעילות');
+      const address = (document.getElementById('borisSiteAddrInp')?.value ?? d.address ?? '').trim();
+      const contactName = (document.getElementById('borisSiteContactInp')?.value ?? d.contactName ?? '').trim();
+      const contactPhone = (document.getElementById('borisSitePhoneInp')?.value ?? d.contactPhone ?? '').trim();
+      const gateCode = (document.getElementById('borisSiteGateInp')?.value ?? d.gateCode ?? '').trim();
+      const buildingNotes = (document.getElementById('borisSiteNotesInp')?.value ?? d.buildingNotes ?? '').trim();
+      if (!siteName) {
+        if (!silentSuccess) alert(en ? 'Enter site name.' : 'הזן שם אתר.');
+        return false;
+      }
+      if (typeof flushPreviousUndoIfPending === 'function') await flushPreviousUndoIfPending();
+      const snap = typeof cloneStateSnapshot === 'function' ? cloneStateSnapshot(`נוסף אתר: ${siteName}`) : null;
+      const newId = typeof makeId === 'function' ? makeId('g') : ('g-' + Date.now());
+      const directCoords = typeof parseDirectCoordsFromAddress === 'function' ? parseDirectCoordsFromAddress(address) : null;
+      if (typeof gardensList !== 'undefined' && Array.isArray(gardensList)) {
+        gardensList.unshift({
+          id: newId, name: siteName, town, region, address,
+          lat: directCoords ? directCoords.lat : null,
+          lng: directCoords ? directCoords.lng : null,
+          contact_name: contactName, contact_phone: contactPhone,
+          gate_code: gateCode, building_notes: buildingNotes
+        });
+      }
+      if (typeof persistDirectoryState === 'function') await persistDirectoryState(snap, `🛠️ ${getAssistantName()}: נוסף אתר ${siteName}`);
+      if (address && !directCoords && typeof autoGeocodeGardensInBackground === 'function') autoGeocodeGardensInBackground([newId]);
+      pushCommandHistory(d.raw);
+      if (!silentSuccess) {
+        showExecutionSuccess(en ? `Added new site: ${siteName}` : `הוספתי אתר חדש: ${siteName}${town !== 'כללי' ? ' (' + town + ')' : ''}`);
+        speakBoris(en ? `Added ${siteName}.` : `סגור, הוספתי את ${siteName} לרשימת האתרים.`, { breath: 'sigh', fatigueDelta: 9 });
+      }
+      return true;
+    }
+
+    if (sAction === 'update') {
+      if (getCurrentRoleKey() !== 'manager') return false;
+      const gId = (document.getElementById('borisSiteTargetSel')?.value || d.gardenId || '').trim();
+      const idx = (typeof gardensList !== 'undefined' && Array.isArray(gardensList)) ? gardensList.findIndex(x => x.id === gId) : -1;
+      if (idx < 0) {
+        if (!silentSuccess) alert(en ? 'Select a site to update.' : 'בחר אתר לעדכון.');
+        return false;
+      }
+      if (typeof flushPreviousUndoIfPending === 'function') await flushPreviousUndoIfPending();
+      const oldG = gardensList[idx];
+      const snap = typeof cloneStateSnapshot === 'function' ? cloneStateSnapshot(`עודכן אתר: ${getSiteTitle(oldG)}`) : null;
+      const nextAddr = (document.getElementById('borisSiteAddrInp')?.value ?? d.address ?? '').trim();
+      const nextPhone = (document.getElementById('borisSitePhoneInp')?.value ?? d.contactPhone ?? '').trim();
+      const nextContact = (document.getElementById('borisSiteContactInp')?.value ?? d.contactName ?? '').trim();
+      const nextGate = (document.getElementById('borisSiteGateInp')?.value ?? d.gateCode ?? '').trim();
+      const nextNotes = (document.getElementById('borisSiteNotesInp')?.value ?? d.buildingNotes ?? '').trim();
+      gardensList[idx] = {
+        ...oldG,
+        address: nextAddr || oldG.address,
+        contact_phone: nextPhone || oldG.contact_phone,
+        contact_name: nextContact || oldG.contact_name,
+        gate_code: nextGate || oldG.gate_code,
+        building_notes: nextNotes || oldG.building_notes
+      };
+      if (typeof persistDirectoryState === 'function') await persistDirectoryState(snap, `🛠️ ${getAssistantName()}: עודכנו פרטי ${getSiteTitle(oldG)}`);
+      if (nextAddr && nextAddr !== oldG.address && typeof autoGeocodeGardensInBackground === 'function') autoGeocodeGardensInBackground([oldG.id]);
+      pushCommandHistory(d.raw);
+      if (!silentSuccess) {
+        showExecutionSuccess(en ? `Updated site details for ${getSiteTitle(oldG)}.` : `עדכנתי את פרטי ${getSiteTitle(oldG)}.`);
+        speakBoris(en ? `Updated ${getSiteTitle(oldG)}.` : `סגור, עדכנתי את הפרטים של ${getSiteTitle(oldG)}.`, { breath: 'sigh', fatigueDelta: 7 });
+      }
+      return true;
+    }
+    return false;
+  }
+
+  async function executeAppAction(draftOverride = null, silentSuccess = false) {
+    const d = draftOverride || currentDraft;
+    if (!d || d.intent !== 'app_action') return false;
+    const en = isEn();
+    const act = d.appAction || '';
+    pushCommandHistory(d.raw);
+
+    if (act === 'sync') {
+      if (typeof manualRefresh === 'function') manualRefresh();
+      if (!silentSuccess) {
+        showExecutionSuccess(en ? 'Syncing latest data from cloud...' : 'מסנכרן נתונים מהענן...');
+        speakBoris(en ? 'Syncing now.' : 'מרענן ומסנכרן לך עכשיו.', { breath: 'sigh', fatigueDelta: 4 });
+      }
+      return true;
+    }
+    if (act === 'export_csv') {
+      if (typeof exportCSV === 'function') exportCSV();
+      if (!silentSuccess) {
+        showExecutionSuccess(en ? 'CSV report exported!' : 'קובץ האקסל (CSV) ירד למכשיר!');
+        speakBoris(en ? 'Exported the CSV file.' : 'הוצאתי לך קובץ אקסל.', { breath: 'sigh', fatigueDelta: 5 });
+      }
+      return true;
+    }
+    if (act === 'backup_json') {
+      if (getCurrentRoleKey() !== 'manager') return false;
+      if (typeof downloadFullJsonBackup === 'function') await downloadFullJsonBackup();
+      if (!silentSuccess) {
+        showExecutionSuccess(en ? 'Full JSON backup downloaded!' : 'הורדתי גיבוי מלא (JSON) למכשיר!');
+        speakBoris(en ? 'Full backup downloaded.' : 'הורדתי לך גיבוי מלא.', { breath: 'sigh', fatigueDelta: 5 });
+      }
+      return true;
+    }
+    if (act === 'undo') {
+      if (typeof triggerUndoAction === 'function') await triggerUndoAction();
+      if (!silentSuccess) {
+        showExecutionSuccess(en ? 'Triggered undo for last action.' : 'ביטלתי את הפעולה האחרונה.');
+        speakBoris(en ? 'Undone.' : 'ביטלתי. החזרתי אחורה.', { breath: 'relief', fatigueDelta: 4 });
+      }
+      return true;
+    }
+    if (act === 'restore_last_trash') {
+      if (getCurrentRoleKey() !== 'manager') return false;
+      const firstTrash = (typeof deletedTicketsTrash !== 'undefined' && Array.isArray(deletedTicketsTrash) && deletedTicketsTrash[0]) ? deletedTicketsTrash[0] : null;
+      if (!firstTrash) {
+        if (!silentSuccess) speakBoris(en ? 'Trash is empty.' : 'סל המחזור ריק, אין מה לשחזר.', { breath: 'sigh', fatigueDelta: 3 });
+        return false;
+      }
+      if (typeof restoreDeletedTicketFromTrash === 'function') await restoreDeletedTicketFromTrash(firstTrash.id);
+      if (!silentSuccess) {
+        showExecutionSuccess(en ? `Restored "${firstTrash.ticket?.title || ''}" from trash.` : `שחזרתי מסל המחזור את "${firstTrash.ticket?.title || ''}".`);
+        speakBoris(en ? 'Restored from trash.' : 'שחזרתי את הקריאה מסל המחזור.', { breath: 'sigh', fatigueDelta: 5 });
+      }
+      return true;
+    }
+    if (act === 'load_archive') {
+      if (typeof ensureArchiveLoaded === 'function') await ensureArchiveLoaded(true);
+      if (!silentSuccess) {
+        showExecutionSuccess(en ? 'Closed archive loaded.' : 'ארכיון הקריאות הסגורות נטען.');
+        speakBoris(en ? 'Archive loaded.' : 'טענתי את הארכיון.', { breath: 'sigh', fatigueDelta: 6 });
+      }
+      return true;
+    }
+    if (act === 'set_lang') {
+      const nextL = d.targetLang === 'en' ? 'en' : 'he';
+      if (window.I18n && window.I18n.setLang) window.I18n.setLang(nextL, { saveToOrg: false });
+      if (!silentSuccess) {
+        showExecutionSuccess(nextL === 'en' ? 'Switched to English.' : 'עברתי לעברית.');
+        speakBoris(nextL === 'en' ? 'Switched to English.' : 'חזרתי לעברית.', { breath: 'sigh', fatigueDelta: 4 });
+      }
+      return true;
+    }
+    if (act === 'share_app') {
+      if (typeof shareAppFromMenu === 'function') shareAppFromMenu();
+      if (!silentSuccess) showExecutionSuccess(en ? 'Share dialog opened.' : 'פתחתי שיתוף אפליקציה.');
+      return true;
+    }
+    if (act === 'switch_role' && d.targetRole) {
+      if (typeof switchRole === 'function') switchRole(d.targetRole);
+      closeModal(true);
+      speakBoris(en ? 'Switching view.' : 'עובר תצוגה.', { breath: 'sigh', fatigueDelta: 4 });
+      return true;
+    }
+    if (act === 'set_filter') {
+      if (d.filterStatus && typeof setTechFilter === 'function') setTechFilter(d.filterStatus);
+      if (d.filterRegion) {
+        const regSel = document.getElementById('techRegionFilter');
+        if (regSel && Array.from(regSel.options).some(o => o.value === d.filterRegion)) { regSel.value = d.filterRegion; }
+      }
+      if (d.filterTech) {
+        const tSel = document.getElementById('techSelector');
+        if (tSel && Array.from(tSel.options).some(o => o.value === d.filterTech)) { tSel.value = d.filterTech; if (typeof onTechSelectorChange === 'function') onTechSelectorChange(); }
+      }
+      if (d.sortMode) {
+        const sSel = document.getElementById('techSortSelect');
+        if (sSel) { sSel.value = d.sortMode; if (typeof onTechSortChange === 'function') onTechSortChange(); }
+      }
+      if (typeof renderAll === 'function') renderAll();
+      closeModal(true);
+      speakBoris(en ? 'Filter applied.' : 'סיננתי לך את הרשימה.', { breath: 'sigh', fatigueDelta: 4 });
+      return true;
+    }
+    if (act === 'set_search') {
+      const q = String(d.searchQuery || '').trim();
+      const inp = document.getElementById('techSearchInput') || document.getElementById('leadSearchInput');
+      if (inp) { inp.value = q; }
+      if (typeof renderAll === 'function') renderAll();
+      closeModal(true);
+      speakBoris(en ? `Searching for ${q}.` : `מחפש לך ${q}.`, { breath: 'sigh', fatigueDelta: 4 });
+      return true;
+    }
+    if (act === 'add_staff' && d.personName) {
+      if (getCurrentRoleKey() !== 'manager') return false;
+      if (window.BillingEngine && !window.BillingEngine.canAddResource('staff', (typeof staffList !== 'undefined' ? staffList.length : 1), 1)) return false;
+      const nm = String(d.personName).trim();
+      if (typeof staffList !== 'undefined' && Array.isArray(staffList) && !staffList.includes(nm)) {
+        if (typeof flushPreviousUndoIfPending === 'function') await flushPreviousUndoIfPending();
+        const snap = typeof cloneStateSnapshot === 'function' ? cloneStateSnapshot(`נוסף איש צוות: ${nm}`) : null;
+        staffList.push(nm);
+        if (typeof persistDirectoryState === 'function') await persistDirectoryState(snap, `🛠️ ${getAssistantName()}: נוסף איש צוות ${nm}`);
+      }
+      if (!silentSuccess) {
+        showExecutionSuccess(en ? `Added crew member: ${nm}` : `הוספתי לצוות את ${nm}.`);
+        speakBoris(en ? `Added ${nm} to the team.` : `הוספתי את ${nm} לצוות. סוף סוף עוד ידיים עובדות.`, { breath: 'relief', fatigueDelta: 5 });
+      }
+      return true;
+    }
+    if (act === 'add_region' && d.region) {
+      if (getCurrentRoleKey() !== 'manager') return false;
+      if (window.BillingEngine && !window.BillingEngine.canAddResource('regions', (typeof regionsList !== 'undefined' ? regionsList.length : 1), 1)) return false;
+      const reg = String(d.region).trim();
+      if (typeof regionsList !== 'undefined' && Array.isArray(regionsList) && !regionsList.includes(reg)) {
+        if (typeof flushPreviousUndoIfPending === 'function') await flushPreviousUndoIfPending();
+        const snap = typeof cloneStateSnapshot === 'function' ? cloneStateSnapshot(`נוסף אזור: ${reg}`) : null;
+        regionsList.push(reg);
+        if (typeof persistDirectoryState === 'function') await persistDirectoryState(snap, `🛠️ ${getAssistantName()}: נוסף אזור ${reg}`);
+      }
+      if (!silentSuccess) {
+        showExecutionSuccess(en ? `Added region: ${reg}` : `הוספתי אזור חדש: ${reg}.`);
+        speakBoris(en ? `Added region ${reg}.` : `הוספתי את אזור ${reg}.`, { breath: 'sigh', fatigueDelta: 5 });
+      }
+      return true;
+    }
+    if (act === 'open_work_modal' && d.selectedTicketId) {
+      closeModal(true);
+      if (typeof openWorkModal === 'function') openWorkModal(d.selectedTicketId);
+      speakBoris(en ? 'Opening ticket details.' : 'פותח את כרטיס הקריאה.', { breath: 'sigh', fatigueDelta: 4 });
+      return true;
+    }
+    if (act === 'open_completion_card' && d.selectedTicketId) {
+      closeModal(true);
+      if (typeof openCompletionCardModal === 'function') openCompletionCardModal(d.selectedTicketId);
+      speakBoris(en ? 'Opening branded completion card.' : 'מכין לך כרטיס סגירה ממותג.', { breath: 'sigh', fatigueDelta: 6 });
+      return true;
+    }
+    if (act === 'send_ticket_whatsapp' && d.selectedTicketId) {
+      if (typeof shareTicketWhatsAppById === 'function') shareTicketWhatsAppById(d.selectedTicketId);
+      if (!silentSuccess) {
+        showExecutionSuccess(en ? 'Ticket shared to WhatsApp.' : 'הקריאה עלתה לוואטסאפ.');
+        speakBoris(en ? 'Ticket sent to WhatsApp.' : 'העליתי את הקריאה לוואטסאפ.', { breath: 'sigh', fatigueDelta: 5 });
+      }
+      return true;
+    }
+    return false;
+  }
+
+  async function executeMultiAction() {
+    if (!currentDraft || currentDraft.intent !== 'multi_action' || !Array.isArray(currentDraft.actions)) return;
+    const steps = currentDraft.actions;
+    const completed = [];
+    for (let i = 0; i < steps.length; i++) {
+      const step = steps[i];
+      if (!step || !step.intent) continue;
+      const subDraft = { raw: currentDraft.raw, cleaned: currentDraft.cleaned, intent: step.intent, ...(step.draft || {}) };
+      if (subDraft.intent === 'open_ticket') {
+        const g = getAllSitesPool().find(x => x.id === subDraft.gardenId);
+        if (g && subDraft.title && typeof saveTicket === 'function') {
+          const assignedTo = subDraft.assignedTo || (typeof getRegionalAssignee === 'function' ? getRegionalAssignee(g.region) : 'לא משויך');
+          await saveTicket({
+            id: typeof generateUniqueTicketId === 'function' ? generateUniqueTicketId() : ('MO-' + Date.now().toString().slice(-6)),
+            town: g.town || 'כללי',
+            kindergarten: typeof gardenTicketKey === 'function' ? gardenTicketKey(g) : getSiteTitle(g),
+            category: subDraft.category || 'כללי',
+            title: subDraft.title,
+            description: subDraft.notes || '',
+            priority: subDraft.priority || 'רגילה',
+            status: 'פתוחה',
+            assigned_to: assignedTo,
+            materials: [], photo_before: '', photo_after: '', notes: '',
+            created_at: new Date().toISOString()
+          }, `🛠️ ${getAssistantName()}: נפתחה קריאה ב${getSiteTitle(g)}`);
+          completed.push(`נפתחה קריאה: ${subDraft.title}`);
+        }
+      } else if (subDraft.intent === 'add_to_route') {
+        const ok = await executeAddToRoute(subDraft, true);
+        if (ok) completed.push('עודכן בסבב/לו״ז');
+      } else if (subDraft.intent === 'add_shopping') {
+        const ok = await executeAddShopping(subDraft, true);
+        if (ok) completed.push('עודכן ברשימת קניות');
+      } else if (subDraft.intent === 'update_ticket') {
+        const ok = await executeUpdateTicket(subDraft, true);
+        if (ok) completed.push('עודכנה קריאה');
+      } else if (subDraft.intent === 'close_ticket' && subDraft.selectedTicketId) {
+        const allT = (typeof tickets !== 'undefined' && Array.isArray(tickets)) ? tickets : [];
+        const t = allT.find(x => String(x.id) === String(subDraft.selectedTicketId));
+        if (t && typeof saveTicket === 'function') {
+          await saveTicket({ ...t, status: 'טופלה', notes: subDraft.closeNotes ? (t.notes ? t.notes + '\n' + subDraft.closeNotes : subDraft.closeNotes) : (t.notes || '') }, `🛠️ ${getAssistantName()}: נסגרה קריאה`);
+          completed.push(`נסגרה קריאה: ${t.title}`);
+        }
+      } else if (subDraft.intent === 'manage_site') {
+        const ok = await executeManageSite(subDraft, true);
+        if (ok) completed.push('עודכן אתר');
+      } else if (subDraft.intent === 'app_action') {
+        const ok = await executeAppAction(subDraft, true);
+        if (ok) completed.push('בוצעה פעולת מערכת');
+      }
+    }
+    pushCommandHistory(currentDraft.raw);
+    showExecutionSuccess(isEn()
+      ? `Executed ${completed.length} actions: ${completed.join(' • ')}`
+      : `בוצעו ${completed.length} פעולות ברצף: ${completed.join(' • ')}`);
+    speakBoris(isEn() ? `All ${completed.length} actions done. Let me catch my breath...` : `סגור, ביצעתי הכל (${completed.length} פעולות). תן שנייה לנשום...`, { breath: 'pant', fatigueDelta: 14 });
   }
 
   // ==================== BORIS GRUMPY SPEECH & EXHAUSTED BREATH ENGINE ====================
@@ -2596,14 +3678,81 @@ window.BorisAssistant = (function () {
     return null;
   }
 
+  function getCurrentOrgKeyForBoris() {
+    try {
+      if (window.TenantEngine && window.TenantEngine.getOrgId) {
+        return String(window.TenantEngine.getOrgId() || 'default');
+      }
+    } catch (e) {}
+    return 'default';
+  }
+
+  async function sendBorisCorrectionToCloud(payload) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    const endpoint = getBorisCloudEndpoint();
+    if (!endpoint) return;
+    try {
+      const headers = await buildCloudRequestHeaders();
+      fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          mode: 'learn_correction',
+          orgKey: getCurrentOrgKeyForBoris(),
+          ...payload
+        })
+      }).catch(() => {});
+    } catch (e) {}
+  }
+
+  async function sendBorisMemoryFactToCloud(payload) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    const endpoint = getBorisCloudEndpoint();
+    if (!endpoint) return;
+    try {
+      const headers = await buildCloudRequestHeaders();
+      fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          mode: 'remember_fact',
+          orgKey: getCurrentOrgKeyForBoris(),
+          ...payload
+        })
+      }).catch(() => {});
+    } catch (e) {}
+  }
+
+  function buildCompactPendingDraft() {
+    if (!currentDraft || !currentDraft.intent) return null;
+    const ignore = new Set(['chat', 'answer_question', 'voice_control', 'nav_action', 'unknown']);
+    if (ignore.has(currentDraft.intent)) return null;
+    return {
+      intent: currentDraft.intent,
+      raw: String(currentDraft.raw || '').slice(0, 180),
+      gardenId: currentDraft.gardenId || '',
+      targetGardenId: currentDraft.targetGardenId || '',
+      gardenIds: Array.isArray(currentDraft.gardenIds) ? currentDraft.gardenIds : [],
+      title: currentDraft.title || '',
+      category: currentDraft.category || '',
+      priority: currentDraft.priority || '',
+      assignedTo: currentDraft.assignedTo || '',
+      selectedTicketId: currentDraft.selectedTicketId || '',
+      itemName: currentDraft.itemName || '',
+      qty: currentDraft.qty || 1
+    };
+  }
+
   function buildBorisCloudContextPayload() {
     const now = new Date();
     const heDays = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
     const enDays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     const pool = getAllSitesPool();
     const allTickets = (typeof tickets !== 'undefined' && Array.isArray(tickets)) ? tickets : [];
-    const openTickets = allTickets.filter(t => t && t.status !== 'טופלה').slice(0, 90).map(t => {
+
+    const mapTicket = (t) => {
       const ctx = typeof resolveTicketContext === 'function' ? resolveTicketContext(t) : {};
+      const meta = (typeof ticketMetaMap !== 'undefined' && ticketMetaMap && ticketMetaMap[t.id]) ? ticketMetaMap[t.id] : null;
       return {
         id: t.id,
         siteId: ctx.garden ? ctx.garden.id : '',
@@ -2612,47 +3761,85 @@ window.BorisAssistant = (function () {
         status: t.status || 'פתוחה',
         priority: t.priority || 'רגילה',
         category: t.category || 'כללי',
-        assignedTo: t.assigned_to || ''
+        assignedTo: t.assigned_to || '',
+        createdAt: t.created_at || '',
+        closedAt: meta ? (meta.closed_at || '') : '',
+        closedBy: meta ? (meta.closed_by || '') : ''
       };
-    });
+    };
+
+    const openTickets = allTickets.filter(t => t && t.status !== 'טופלה').slice(0, 140).map(mapTicket);
+    const recentClosedTickets = allTickets.filter(t => t && t.status === 'טופלה').slice(0, 40).map(mapTicket);
 
     const routeIds = (typeof dailyRoute !== 'undefined' && Array.isArray(dailyRoute.gardenIds)) ? dailyRoute.gardenIds : [];
     const routeSites = routeIds.map(id => {
       const g = pool.find(x => x.id === id);
-      return g ? getSiteTitle(g) : '';
+      return g ? { id: g.id, name: getSiteTitle(g) } : null;
     }).filter(Boolean);
 
-    const shopPreview = (typeof shoppingItems !== 'undefined' && Array.isArray(shoppingItems))
-      ? shoppingItems.filter(it => it && it.status !== 'bought').slice(0, 15).map(it => `${it.name}${it.qty > 1 ? ' x' + it.qty : ''}${it.gardenLabel ? ' (' + it.gardenLabel + ')' : ''}`)
+    const shopItemsCompact = (typeof shoppingItems !== 'undefined' && Array.isArray(shoppingItems))
+      ? shoppingItems.slice(0, 40).map(it => ({
+          id: it.id,
+          name: it.name,
+          qty: it.qty || 1,
+          status: it.status || 'to_buy',
+          gardenLabel: it.gardenLabel || ''
+        }))
       : [];
 
     const todayIso = toIsoDate(now);
-    const schedPreview = (typeof upcomingSchedule !== 'undefined' && Array.isArray(upcomingSchedule))
-      ? upcomingSchedule.filter(it => it && !it.done && (!it.date || it.date >= todayIso)).slice(0, 15).map(it => `${it.date}: ${it.gardenName || ''}${it.notes ? ' - ' + it.notes : ''}`)
+    const schedItemsCompact = (typeof upcomingSchedule !== 'undefined' && Array.isArray(upcomingSchedule))
+      ? upcomingSchedule.filter(it => it && (!it.date || it.date >= todayIso)).slice(0, 35).map(it => ({
+          id: it.id,
+          date: it.date || '',
+          gardenName: it.gardenName || '',
+          timeSlot: it.timeSlot || '',
+          notes: it.notes || '',
+          done: Boolean(it.done)
+        }))
       : [];
 
     const cats = (window.TenantEngine && window.TenantEngine.getCategories)
       ? window.TenantEngine.getCategories()
       : ['כללי', 'אינסטלציה', 'חשמל', 'מיזוג', 'נגרות ואלומיניום', 'מסגרות ובנייה', 'בטיחות וחצר'];
 
+    const staffArr = (typeof getAllAssignablePersonnel === 'function')
+      ? getAllAssignablePersonnel().slice(0, 60)
+      : ((typeof staffList !== 'undefined' && Array.isArray(staffList)) ? staffList.slice(0, 60) : []);
+    const managersArr = (typeof areaManagersList !== 'undefined' && Array.isArray(areaManagersList))
+      ? areaManagersList.slice(0, 30).map(m => ({ name: m.name, region: m.region, staff: m.staff || [] }))
+      : [];
+    const regionsArr = (typeof getAllRegions === 'function')
+      ? getAllRegions().slice(0, 30)
+      : ((typeof regionsList !== 'undefined' && Array.isArray(regionsList)) ? regionsList.slice(0, 30) : []);
+
     return {
+      orgKey: getCurrentOrgKeyForBoris(),
       todayIso,
       currentTime: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
       dayOfWeek: isEn() ? enDays[now.getDay()] : `יום ${heDays[now.getDay()]}`,
       actorName: getCurrentUserActorName(),
       stats: computeLiveFieldSnapshot(),
       categories: cats,
+      regions: regionsArr,
+      staff: staffArr,
+      managers: managersArr,
       routeSites,
-      shoppingPreview: shopPreview,
-      schedulePreview: schedPreview,
-      sites: pool.slice(0, 120).map(g => ({
+      shoppingItems: shopItemsCompact,
+      scheduleItems: schedItemsCompact,
+      deletedTrashCount: (typeof deletedTicketsTrash !== 'undefined' && Array.isArray(deletedTicketsTrash)) ? deletedTicketsTrash.length : 0,
+      sites: pool.slice(0, 250).map(g => ({
         id: g.id,
         name: getSiteTitle(g),
         town: g.town || '',
         address: g.address || '',
-        region: g.region || ''
+        region: g.region || '',
+        phone: g.contact_phone || '',
+        contactName: g.contact_name || '',
+        gateCode: g.gate_code || ''
       })),
-      openTickets
+      openTickets,
+      recentClosedTickets
     };
   }
 
@@ -2662,49 +3849,65 @@ window.BorisAssistant = (function () {
     const endpoint = getBorisCloudEndpoint();
     if (!endpoint) return null;
 
-    try {
-      const headers = await buildCloudRequestHeaders();
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 22000);
-      const resp = await fetch(endpoint, {
-        method: 'POST',
-        headers,
-        signal: ctrl.signal,
-        body: JSON.stringify({
-          mode: 'chat_and_parse',
-          text: rawText,
-          lang: isEn() ? 'en' : 'he',
-          assistantName: getAssistantName(),
-          role: getCurrentRoleKey(),
-          fatigue: borisFatigue,
-          wantAudio: isVoiceEnabled(),
-          history: cloudConversationLog.slice(-6),
-          context: buildBorisCloudContextPayload()
-        })
-      });
-      clearTimeout(timer);
+    const cleanForCloud = fixHebrewAsrTypos(rawText);
+    const bodyPayload = JSON.stringify({
+      mode: 'chat_and_parse',
+      orgKey: getCurrentOrgKeyForBoris(),
+      actorName: getCurrentUserActorName(),
+      text: cleanForCloud,
+      lang: isEn() ? 'en' : 'he',
+      assistantName: getAssistantName(),
+      role: getCurrentRoleKey(),
+      fatigue: borisFatigue,
+      wantAudio: isVoiceEnabled(),
+      pendingDraft: buildCompactPendingDraft(),
+      history: cloudConversationLog.slice(-10),
+      context: buildBorisCloudContextPayload()
+    });
 
-      if (resp.status === 404) {
-        // Edge Function not deployed yet — stay local for 3 minutes before retrying
-        cloudBrainState = 'local';
-        cloudUnavailableUntilTs = Date.now() + 180000;
-        updateCloudModeBadgeUi();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const headers = await buildCloudRequestHeaders();
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), attempt === 0 ? 18000 : 12000);
+        const resp = await fetch(endpoint, {
+          method: 'POST',
+          headers,
+          signal: ctrl.signal,
+          body: bodyPayload
+        });
+        clearTimeout(timer);
+
+        if (resp.status === 404) {
+          cloudBrainState = 'local';
+          cloudUnavailableUntilTs = Date.now() + 180000;
+          updateCloudModeBadgeUi();
+          return null;
+        }
+        if (resp.status >= 500 && attempt === 0) {
+          await new Promise(r => setTimeout(r, 400));
+          continue;
+        }
+        if (!resp.ok) return null;
+        const data = await resp.json();
+        if (!data || !data.ok) return null;
+
+        if (data.audioBase64) {
+          markCloudVoiceConfirmed(data.voiceProvider || 'cloud');
+        } else if (cloudBrainState !== 'online_voice') {
+          cloudBrainState = 'online_ai';
+          updateCloudModeBadgeUi();
+        }
+        return data;
+      } catch (e) {
+        if (attempt === 0 && typeof navigator !== 'undefined' && navigator.onLine !== false) {
+          await new Promise(r => setTimeout(r, 350));
+          continue;
+        }
         return null;
       }
-      if (!resp.ok) return null;
-      const data = await resp.json();
-      if (!data || !data.ok) return null;
-
-      if (data.audioBase64) {
-        markCloudVoiceConfirmed(data.voiceProvider || 'cloud');
-      } else if (cloudBrainState !== 'online_voice') {
-        cloudBrainState = 'online_ai';
-        updateCloudModeBadgeUi();
-      }
-      return data;
-    } catch (e) {
-      return null;
     }
+    return null;
   }
 
   function convertCloudResponseToDraft(rawText, cloudData) {
@@ -2781,7 +3984,113 @@ window.BorisAssistant = (function () {
         titleManuallyEdited: false,
         category: dr.category || ((window.TenantEngine && window.TenantEngine.guessCategory) ? window.TenantEngine.guessCategory(cleanTitle) : 'כללי'),
         priority: ['רגילה', 'גבוהה', 'דחופה'].includes(dr.priority) ? dr.priority : detectPriorityFromText(rawText),
-        notes: ''
+        assignedTo: String(dr.assignedTo || '').trim(),
+        notes: String(dr.notes || '').trim(),
+        _origIntent: 'open_ticket',
+        _userCorrected: false
+      };
+    }
+
+    if (intent === 'update_ticket') {
+      if (role === 'teacher') return parseCommand(rawText, intent);
+      const allT = (typeof tickets !== 'undefined' && Array.isArray(tickets)) ? tickets : [];
+      let selId = dr.selectedTicketId && allT.some(t => String(t.id) === String(dr.selectedTicketId)) ? dr.selectedTicketId : '';
+      let gId = validSiteId(dr.gardenId);
+      if (selId && !gId) {
+        const tObj = allT.find(t => String(t.id) === String(selId));
+        if (tObj && typeof resolveTicketContext === 'function') gId = resolveTicketContext(tObj).garden?.id || '';
+      }
+      if (!selId && gId) {
+        const openAtG = getActiveTicketsForSite(pool.find(x => x.id === gId));
+        if (openAtG.length === 1) selId = openAtG[0].id;
+      }
+      return {
+        raw: rawText,
+        cleaned: stripWakeWordAndFillers(rawText),
+        intent: 'update_ticket',
+        gardenId: gId,
+        selectedTicketId: selId,
+        newStatus: String(dr.newStatus || ''),
+        newPriority: String(dr.newPriority || ''),
+        assignedTo: String(dr.assignedTo || ''),
+        newCategory: String(dr.newCategory || ''),
+        newTitle: String(dr.newTitle || ''),
+        addNote: String(dr.addNote || ''),
+        addMaterial: String(dr.addMaterial || '')
+      };
+    }
+
+    if (intent === 'transfer_ticket') {
+      if (role === 'teacher') return parseCommand(rawText, intent);
+      return {
+        raw: rawText,
+        cleaned: stripWakeWordAndFillers(rawText),
+        intent: 'transfer_ticket',
+        gardenId: validSiteId(dr.gardenId),
+        targetGardenId: validSiteId(dr.targetGardenId),
+        selectedTicketId: String(dr.selectedTicketId || ''),
+        updateAssignee: dr.updateAssignee !== false
+      };
+    }
+
+    if (intent === 'delete_ticket') {
+      if (role !== 'manager') return parseCommand(rawText, intent);
+      return {
+        raw: rawText,
+        cleaned: stripWakeWordAndFillers(rawText),
+        intent: 'delete_ticket',
+        gardenId: validSiteId(dr.gardenId),
+        selectedTicketId: String(dr.selectedTicketId || '')
+      };
+    }
+
+    if (intent === 'manage_site') {
+      return {
+        raw: rawText,
+        cleaned: stripWakeWordAndFillers(rawText),
+        intent: 'manage_site',
+        siteAction: String(dr.siteAction || 'navigate'),
+        gardenId: validSiteId(dr.gardenId),
+        navApp: dr.navApp === 'maps' ? 'maps' : 'waze',
+        siteName: String(dr.siteName || ''),
+        town: String(dr.town || ''),
+        region: String(dr.region || ''),
+        address: String(dr.address || ''),
+        contactName: String(dr.contactName || ''),
+        contactPhone: String(dr.contactPhone || ''),
+        gateCode: String(dr.gateCode || ''),
+        buildingNotes: String(dr.buildingNotes || '')
+      };
+    }
+
+    if (intent === 'app_action') {
+      return {
+        raw: rawText,
+        cleaned: stripWakeWordAndFillers(rawText),
+        intent: 'app_action',
+        appAction: String(dr.appAction || ''),
+        targetRole: String(dr.targetRole || ''),
+        filterStatus: String(dr.filterStatus || ''),
+        filterRegion: String(dr.filterRegion || ''),
+        filterTech: String(dr.filterTech || ''),
+        sortMode: String(dr.sortMode || ''),
+        searchQuery: String(dr.searchQuery || ''),
+        targetLang: String(dr.targetLang || ''),
+        personName: String(dr.personName || ''),
+        region: String(dr.region || ''),
+        selectedTicketId: String(dr.selectedTicketId || ''),
+        gardenId: validSiteId(dr.gardenId),
+        cloudReply: cloudData.reply || ''
+      };
+    }
+
+    if (intent === 'multi_action' && Array.isArray(dr.actions) && dr.actions.length) {
+      return {
+        raw: rawText,
+        cleaned: stripWakeWordAndFillers(rawText),
+        intent: 'multi_action',
+        actions: dr.actions.slice(0, 4),
+        cloudReply: cloudData.reply || ''
       };
     }
 
@@ -2790,16 +4099,19 @@ window.BorisAssistant = (function () {
       if (!ids.length && dr.gardenId && validSiteId(dr.gardenId)) ids.push(validSiteId(dr.gardenId));
       const fallbackDate = extractTargetDateFromText(rawText);
       const targetMode = (dr.targetMode === 'schedule' || dr.targetMode === 'route') ? dr.targetMode : fallbackDate.mode;
+      const routeAction = String(dr.routeAction || 'add');
       return {
         raw: rawText,
         cleaned: stripWakeWordAndFillers(rawText),
         intent: 'add_to_route',
-        gardenIds: ids.length ? ids : findMultipleSitesInText(rawText, pool).map(g => g.id),
+        routeAction,
+        gardenIds: ids.length ? ids : (routeAction === 'add' || routeAction === 'remove' ? findMultipleSitesInText(rawText, pool).map(g => g.id) : []),
         targetMode,
         dateIso: /^\d{4}-\d{2}-\d{2}$/.test(String(dr.dateIso || '')) ? dr.dateIso : fallbackDate.dateIso,
         dateLabel: dr.dateLabel || fallbackDate.label,
         timeSlot: dr.timeSlot || extractTimeWindowFromText(rawText),
-        scheduleNotes: dr.scheduleNotes || ''
+        scheduleNotes: dr.scheduleNotes || '',
+        scheduleItemId: String(dr.scheduleItemId || '')
       };
     }
 
@@ -2831,6 +4143,9 @@ window.BorisAssistant = (function () {
         raw: rawText,
         cleaned: stripWakeWordAndFillers(rawText),
         intent: 'add_shopping',
+        shoppingAction: String(dr.shoppingAction || 'add'),
+        shoppingItemId: String(dr.shoppingItemId || ''),
+        items: Array.isArray(dr.items) ? dr.items : [],
         gardenId: gId,
         itemName: String(dr.itemName || '').trim() || localShop.itemName,
         qty: Math.max(1, parseInt(dr.qty, 10) || localShop.qty || 1),
@@ -2960,6 +4275,10 @@ window.BorisAssistant = (function () {
       clearTimeout(borisSpeakTimer);
       borisSpeakTimer = null;
     }
+    if (borisSpeakStartTimer) {
+      clearTimeout(borisSpeakStartTimer);
+      borisSpeakStartTimer = null;
+    }
     if (borisSpeakSafetyTimer) {
       clearTimeout(borisSpeakSafetyTimer);
       borisSpeakSafetyTimer = null;
@@ -3073,15 +4392,21 @@ window.BorisAssistant = (function () {
       borisActiveUtterance = utter;
 
       let started = false;
+      const estMs = Math.max(4500, Math.min(18000, spokenText.length * 125));
       utter.onstart = () => {
         started = true;
         borisTtsUnlocked = true;
+        if (borisSpeakStartTimer) { clearTimeout(borisSpeakStartTimer); borisSpeakStartTimer = null; }
+        if (borisSpeakSafetyTimer) { clearTimeout(borisSpeakSafetyTimer); borisSpeakSafetyTimer = null; }
+        borisSpeakSafetyTimer = setTimeout(() => {
+          borisSpeakSafetyTimer = null;
+          if (borisActiveUtterance === utter) borisActiveUtterance = null;
+          setBorisSpeakingUi(false);
+        }, estMs);
         if (!enMode && langVoices.length === 0 && allVoices.length > 0) {
-          // OS spoke anyway
           lastTtsDiagnostic = '';
         }
         setBorisSpeakingUi(true);
-        // Play subtle weary breath right when Boris starts speaking (never blocks TTS gesture!)
         if (!isFallbackRetry && breathType && breathType !== 'none') {
           playBorisBreath(breathType);
         }
@@ -3089,12 +4414,14 @@ window.BorisAssistant = (function () {
 
       utter.onend = () => {
         if (borisActiveUtterance === utter) borisActiveUtterance = null;
+        if (borisSpeakStartTimer) { clearTimeout(borisSpeakStartTimer); borisSpeakStartTimer = null; }
         if (borisSpeakSafetyTimer) { clearTimeout(borisSpeakSafetyTimer); borisSpeakSafetyTimer = null; }
         setBorisSpeakingUi(false);
       };
 
       utter.onerror = (ev) => {
         if (borisActiveUtterance === utter) borisActiveUtterance = null;
+        if (borisSpeakStartTimer) { clearTimeout(borisSpeakStartTimer); borisSpeakStartTimer = null; }
         if (borisSpeakSafetyTimer) { clearTimeout(borisSpeakSafetyTimer); borisSpeakSafetyTimer = null; }
         const errCode = ev && ev.error ? String(ev.error) : '';
         if (errCode === 'interrupted' || errCode === 'canceled') {
@@ -3132,22 +4459,24 @@ window.BorisAssistant = (function () {
 
       window.speechSynthesis.speak(utter);
 
-      // Watchdog: if onstart never fired (common on Android if audio focus was still held or voice stalled)
-      const estMs = Math.max(3800, Math.min(13000, spokenText.length * 110));
-      borisSpeakSafetyTimer = setTimeout(() => {
-        if (!started && !isFallbackRetry && isVoiceEnabled() && !isListening) {
+      // Startup watchdog: wait 2800ms for Android/OS voice init before retrying with default OS voice
+      if (borisSpeakStartTimer) { clearTimeout(borisSpeakStartTimer); borisSpeakStartTimer = null; }
+      borisSpeakStartTimer = setTimeout(() => {
+        borisSpeakStartTimer = null;
+        if (started) return;
+        if (!isFallbackRetry && isVoiceEnabled() && !isListening) {
           try { window.speechSynthesis.cancel(); } catch (e) {}
           dispatchTtsUtterance(spokenText, 'none', true);
           return;
         }
-        if (!started && isFallbackRetry) {
+        if (isFallbackRetry) {
           lastTtsDiagnostic = enMode
             ? 'Voice did not start. Check device Media Volume & TTS voice settings, then tap 🔊.'
             : 'הקול לא התחיל — בדוק ווליום מדיה, ש-Speech Services by Google מותקן עם עברית, ולחץ 🔊.';
           updateSpeechBubbleUi(lastBorisLine, lastBorisMood, false);
         }
         setBorisSpeakingUi(false);
-      }, started ? estMs : 1200);
+      }, 2800);
     } catch (e) {
       setBorisSpeakingUi(false);
     }
@@ -3523,6 +4852,7 @@ window.BorisAssistant = (function () {
 
   // ==================== VOICE RECOGNITION (WEB SPEECH API) ====================
   function stopVoiceListening() {
+    micManuallyStopped = true;
     if (recognition) {
       try { recognition.stop(); } catch (e) {}
     }
@@ -3559,6 +4889,9 @@ window.BorisAssistant = (function () {
 
       const inp = document.getElementById('borisCommandInput');
       let finalTranscript = '';
+      micManuallyStopped = false;
+      micHadResult = false;
+      let micHadError = false;
 
       recognition.onstart = () => {
         isListening = true;
@@ -3572,11 +4905,15 @@ window.BorisAssistant = (function () {
           if (event.results[i].isFinal) finalTranscript += tr + ' ';
           else interim += tr;
         }
-        const combined = (finalTranscript + interim).trim();
-        if (inp && combined) inp.value = combined;
+        const combined = fixHebrewAsrTypos((finalTranscript + interim).trim());
+        if (combined) {
+          micHadResult = true;
+          if (inp) inp.value = combined;
+        }
       };
 
       recognition.onerror = (ev) => {
+        micHadError = true;
         isListening = false;
         updateVoiceButtonUi();
         if (ev && ev.error === 'not-allowed') {
@@ -3590,7 +4927,9 @@ window.BorisAssistant = (function () {
         isListening = false;
         updateVoiceButtonUi();
         const textNow = (inp ? inp.value : '').trim();
-        if (textNow) analyzeInputCommand(textNow, '', { afterMic: true });
+        if (!micManuallyStopped && !micHadError && micHadResult && textNow) {
+          analyzeInputCommand(textNow, '', { afterMic: true });
+        }
       };
 
       recognition.start();
@@ -3826,18 +5165,50 @@ window.BorisAssistant = (function () {
     const en = isEn();
     const lines = {
       route: en ? "Opening today's route. Here we go again..." : 'פותח לך את הסבב של היום. יאללה עוד נסיעות...',
+      truck_checklist: en ? 'Opening truck loadout checklist.' : 'פותח את צ׳ק-ליסט ההעמסה לרכב.',
+      materials_dict: en ? 'Opening smart materials dictionary.' : 'פותח את מילון החומרים.',
       shopping: en ? 'Opening the supplies list.' : 'פותח לך את רשימת הקניות.',
       schedule: en ? 'Opening the upcoming schedule.' : 'פותח לך את הלוז הקרוב.',
       map: en ? 'Opening the regional map.' : 'פותח לך את המפה.',
-      sites: en ? 'Opening sites management.' : 'פותח לך את רשימת האתרים.'
+      sites: en ? 'Opening sites management.' : 'פותח לך את רשימת האתרים.',
+      regions: en ? 'Opening regions management.' : 'פותח ניהול אזורים.',
+      managers: en ? 'Opening managers settings.' : 'פותח ניהול מנהלים.',
+      staff: en ? 'Opening team management.' : 'פותח ניהול צוות ועובדים.',
+      scanner: en ? 'Opening report scanner.' : 'פותח את סורק הדוחות.',
+      whatsapp_hub: en ? 'Opening WhatsApp Hub.' : 'פותח את מרכז הוואטסאפ.',
+      multi_wa: en ? 'Opening bulk WhatsApp report.' : 'פותח דיווח וואטסאפ מרוכז.',
+      backup: en ? 'Opening backup and trash.' : 'פותח גיבוי, שחזור וסל מחזור.',
+      branding: en ? 'Opening branding and team invite.' : 'פותח מיתוג והזמנת צוות.',
+      billing: en ? 'Opening subscription plans.' : 'פותח מנוי וחבילות.',
+      pins: en ? 'Opening PIN settings.' : 'פותח ניהול קודי גישה.',
+      cloud_status: en ? 'Opening cloud status.' : 'פותח סטטוס סנכרון וענן.',
+      new_ticket: en ? 'Opening new work order form.' : 'פותח טופס קריאה חדשה.',
+      my_sites: en ? 'Opening pinned sites.' : 'פותח את האתרים המוצמדים שלך.',
+      menu: en ? 'Opening app menu.' : 'פותח את התפריט הראשי.'
     };
-    speakBoris(lines[target] || (en ? 'Opening it now.' : 'פותח לך עכשיו.'), { breath: 'sigh', fatigueDelta: 6 });
+    speakBoris(lines[target] || (en ? 'Opening it now.' : 'פותח לך עכשיו.'), { breath: 'sigh', fatigueDelta: 5 });
     closeModal(true);
     setTimeout(() => {
       if (target === 'route' && typeof openDailyRouteModal === 'function') openDailyRouteModal('route');
+      else if (target === 'truck_checklist' && typeof openDailyRouteModal === 'function') openDailyRouteModal('truck');
+      else if (target === 'materials_dict' && typeof openDailyRouteModal === 'function') openDailyRouteModal('dict');
       else if (target === 'shopping' && typeof openShoppingModal === 'function') openShoppingModal('list');
       else if (target === 'schedule' && typeof openUpcomingScheduleFromMenu === 'function') openUpcomingScheduleFromMenu();
       else if (target === 'sites' && typeof openDirectoryModal === 'function') openDirectoryModal('gardens');
+      else if (target === 'regions' && typeof openDirectoryModal === 'function') openDirectoryModal('regions');
+      else if (target === 'managers' && typeof openDirectoryModal === 'function') openDirectoryModal('managers');
+      else if (target === 'staff' && typeof openDirectoryModal === 'function') openDirectoryModal('staff');
+      else if (target === 'scanner' && typeof openReportScannerModal === 'function') openReportScannerModal();
+      else if (target === 'whatsapp_hub' && typeof openWhatsAppHubModal === 'function') openWhatsAppHubModal('intake');
+      else if (target === 'multi_wa' && typeof openMultiWhatsAppReportModal === 'function') openMultiWhatsAppReportModal();
+      else if (target === 'backup' && typeof openBackupRestoreModal === 'function') openBackupRestoreModal();
+      else if (target === 'branding' && window.TenantEngine && window.TenantEngine.openBrandingModal) window.TenantEngine.openBrandingModal();
+      else if (target === 'billing' && window.BillingEngine && window.BillingEngine.openBillingModal) window.BillingEngine.openBillingModal();
+      else if (target === 'pins' && typeof openChangePinModal === 'function') openChangePinModal();
+      else if (target === 'cloud_status' && typeof openSqlModal === 'function') openSqlModal();
+      else if (target === 'new_ticket' && typeof openNewTicketModal === 'function') openNewTicketModal();
+      else if (target === 'my_sites' && typeof openMyInstitutionsModal === 'function') openMyInstitutionsModal();
+      else if (target === 'menu' && typeof openAppMenuModal === 'function') openAppMenuModal();
       else if (target === 'map' && typeof switchRole === 'function') {
         switchRole('admin', true);
         setTimeout(() => {
@@ -3875,6 +5246,22 @@ window.BorisAssistant = (function () {
     }
     if (d.intent === 'nav_action') {
       executeNavTarget(d.target);
+      return;
+    }
+    if (d.intent === 'app_action' && ['sync', 'export_csv', 'backup_json', 'undo', 'load_archive', 'set_lang', 'share_app', 'switch_role', 'set_filter', 'set_search', 'open_work_modal', 'open_completion_card', 'send_ticket_whatsapp'].includes(d.appAction)) {
+      executeAppAction(d);
+      return;
+    }
+    if (d.intent === 'manage_site' && (d.siteAction === 'navigate' || d.siteAction === 'pin' || d.siteAction === 'send_direct_link') && d.gardenId) {
+      executeManageSite(d);
+      return;
+    }
+    if (d.intent === 'add_to_route' && ['auto_fill', 'share_route', 'share_truck', 'share_schedule'].includes(d.routeAction)) {
+      executeAddToRoute(d);
+      return;
+    }
+    if (d.intent === 'add_shopping' && d.shoppingAction === 'share') {
+      executeAddShopping(d);
       return;
     }
     if (d.intent === 'answer_question') {
@@ -3926,6 +5313,33 @@ window.BorisAssistant = (function () {
     if (d.intent === 'open_ticket') {
       const g = getAllSitesPool().find(x => x.id === d.gardenId);
       speakBorisScenario('draft_open_ticket', { site: g ? getSiteTitle(g) : '', delayMs });
+      return;
+    }
+    if (d.intent === 'update_ticket') {
+      speakBoris(isEn() ? 'Prepared the ticket update. Review and confirm.' : 'הכנתי לך את העדכון לקריאה. תבדוק ותאשר.', { breath: 'sigh', mood: '✏️', fatigueDelta: 6, delayMs });
+      return;
+    }
+    if (d.intent === 'transfer_ticket') {
+      speakBoris(isEn() ? 'Ready to transfer the ticket. Confirm the destination site.' : 'הכנתי לך העברת קריאה לאתר אחר. תאשר יעד ונבצע.', { breath: 'sigh', mood: '🔄', fatigueDelta: 6, delayMs });
+      return;
+    }
+    if (d.intent === 'delete_ticket') {
+      speakBoris(isEn() ? 'Ready to delete that ticket. Confirm below.' : 'מוכן למחוק את הקריאה — היא תישמר בסל המחזור. תאשר למטה.', { breath: 'sigh', mood: '🗑️', fatigueDelta: 5, delayMs });
+      return;
+    }
+    if (d.intent === 'manage_site') {
+      speakBoris(d.siteAction === 'add'
+        ? (isEn() ? 'Prepared the new site card. Review and save.' : 'הכנתי לך טיוטה להוספת אתר חדש. תבדוק ותשמור.')
+        : (isEn() ? 'Prepared the site update. Review and save.' : 'הכנתי לך עדכון לפרטי האתר. תבדוק ותשמור.'), { breath: 'sigh', mood: '📍', fatigueDelta: 6, delayMs });
+      return;
+    }
+    if (d.intent === 'app_action') {
+      speakBoris(isEn() ? 'Ready to run that action. Hit confirm.' : 'מוכן לבצע את הפעולה. תלחץ אישור.', { breath: 'sigh', mood: '⚡', fatigueDelta: 5, delayMs });
+      return;
+    }
+    if (d.intent === 'multi_action') {
+      const cnt = Array.isArray(d.actions) ? d.actions.length : 0;
+      speakBoris(isEn() ? `Lined up ${cnt} actions in a row. Hit confirm.` : `הכנתי לך ${cnt} פעולות ברצף. תבדוק ותלחץ ביצוע.`, { breath: 'pant', mood: '⚡', fatigueDelta: 8, delayMs });
       return;
     }
     if (d.intent === 'site_report') {
@@ -4055,7 +5469,11 @@ window.BorisAssistant = (function () {
       renderDraftCard();
 
       // Always speak Boris's natural AI reply (with human cloud voice if returned!)
-      if (currentDraft.intent === 'voice_control' || currentDraft.intent === 'nav_action') {
+      const isInstantAppAct = currentDraft.intent === 'app_action' && ['sync', 'export_csv', 'backup_json', 'undo', 'load_archive', 'set_lang', 'share_app', 'switch_role', 'set_filter', 'set_search', 'open_work_modal', 'open_completion_card', 'send_ticket_whatsapp'].includes(currentDraft.appAction);
+      const isInstantSiteNav = currentDraft.intent === 'manage_site' && ['navigate', 'pin', 'send_direct_link'].includes(currentDraft.siteAction) && Boolean(currentDraft.gardenId);
+      const isInstantRouteShare = currentDraft.intent === 'add_to_route' && ['auto_fill', 'share_route', 'share_truck', 'share_schedule'].includes(currentDraft.routeAction);
+      const isInstantShopShare = currentDraft.intent === 'add_shopping' && currentDraft.shoppingAction === 'share';
+      if (currentDraft.intent === 'voice_control' || currentDraft.intent === 'nav_action' || isInstantAppAct || isInstantSiteNav || isInstantRouteShare || isInstantShopShare) {
         speakForCurrentDraft(0);
         return;
       }
@@ -4353,6 +5771,26 @@ window.BorisAssistant = (function () {
 
     if (d.intent === 'add_to_route') {
       const pool = getAllSitesPool();
+      const rAction = d.routeAction || 'add';
+      if (rAction === 'clear' || rAction === 'remove' || rAction === 'mark_schedule_done' || rAction === 'delete_schedule') {
+        const rmNames = (d.gardenIds || []).map(id => { const g = pool.find(x => x.id === id); return g ? getSiteTitle(g) : ''; }).filter(Boolean).join(', ');
+        const lblMap = {
+          clear: en ? "Clear all stops from today's route?" : 'לנקות את כל התחנות מהסבב של היום?',
+          remove: en ? `Remove from today's route: ${rmNames || 'selected site'}` : `להוציא מהסבב של היום: ${rmNames || 'האתר שנבחר'}`,
+          mark_schedule_done: en ? 'Mark scheduled job as completed?' : 'לסמן את העבודה בלו״ז כבוצעה?',
+          delete_schedule: en ? 'Delete item from upcoming schedule?' : 'למחוק את הפריט מהלו״ז הקרוב?'
+        };
+        box.innerHTML = `
+          <div class="bg-white border-2 border-teal-600 rounded-2xl p-3.5 space-y-3 shadow-sm">
+            <div class="text-xs font-extrabold text-stone-900">🚐 ${esc(lblMap[rAction])}</div>
+            <div class="flex gap-2">
+              <button type="button" onclick="BorisAssistant.executeAddToRoute()" class="flex-1 bg-stone-900 hover:bg-stone-800 text-amber-300 font-extrabold text-xs py-2.5 rounded-xl shadow transition">✅ ${en ? 'Confirm' : 'אשר ובצע'}</button>
+              <button type="button" onclick="BorisAssistant.clearDraft()" class="px-3.5 py-2.5 rounded-xl bg-stone-100 border border-stone-300 text-stone-700 font-bold text-xs">${en ? 'Cancel' : 'ביטול'}</button>
+            </div>
+          </div>
+        `;
+        return;
+      }
       const chosenGardens = (d.gardenIds || []).map(id => pool.find(g => g.id === id)).filter(Boolean);
       const isSched = d.targetMode === 'schedule';
 
@@ -4476,6 +5914,28 @@ window.BorisAssistant = (function () {
     }
 
     if (d.intent === 'add_shopping') {
+      const sAction = d.shoppingAction || 'add';
+      if (sAction === 'mark_bought' || sAction === 'mark_delivered' || sAction === 'delete') {
+        const targetIt = (typeof shoppingItems !== 'undefined' && Array.isArray(shoppingItems))
+          ? shoppingItems.find(x => x.id === d.shoppingItemId)
+          : null;
+        const nm = targetIt ? targetIt.name : (d.itemName || (en ? 'item' : 'פריט'));
+        const actionLbl = sAction === 'mark_bought'
+          ? (en ? `Mark as purchased: ${nm}` : `לסמן שנקנה: ${nm}`)
+          : sAction === 'mark_delivered'
+            ? (en ? `Mark as delivered: ${nm}` : `לסמן שנמסר: ${nm}`)
+            : (en ? `Remove from supplies list: ${nm}` : `למחוק מרשימת הקניות: ${nm}`);
+        box.innerHTML = `
+          <div class="bg-white border-2 border-purple-600 rounded-2xl p-3.5 space-y-3 shadow-sm">
+            <div class="text-xs font-extrabold text-stone-900">🛒 ${esc(actionLbl)}</div>
+            <div class="flex gap-2">
+              <button type="button" onclick="BorisAssistant.executeAddShopping()" class="flex-1 bg-purple-700 hover:bg-purple-800 text-white font-extrabold text-xs py-2.5 rounded-xl shadow transition">✅ ${en ? 'Confirm' : 'אשר ובצע'}</button>
+              <button type="button" onclick="BorisAssistant.clearDraft()" class="px-3.5 py-2.5 rounded-xl bg-stone-100 border border-stone-300 text-stone-700 font-bold text-xs">${en ? 'Cancel' : 'ביטול'}</button>
+            </div>
+          </div>
+        `;
+        return;
+      }
       const cats = (window.TenantEngine && window.TenantEngine.getCategories) ? window.TenantEngine.getCategories() : ['כללי'];
       box.innerHTML = `
         <div class="bg-white border-2 border-purple-600 rounded-2xl p-3.5 space-y-3 shadow-sm">
@@ -4511,6 +5971,196 @@ window.BorisAssistant = (function () {
             <button type="button" onclick="BorisAssistant.executeAddShopping()" class="flex-1 bg-purple-700 hover:bg-purple-800 text-white font-extrabold text-xs sm:text-sm py-3 rounded-xl shadow transition">✅ ${en ? 'Add to List' : 'הוסף לרשימת קניות'}</button>
             <button type="button" onclick="BorisAssistant.clearDraft()" class="px-3.5 py-3 rounded-xl bg-stone-100 border border-stone-300 text-stone-700 font-bold text-xs">${en ? 'Cancel' : 'ביטול'}</button>
           </div>
+        </div>
+      `;
+      return;
+    }
+
+    if (d.intent === 'update_ticket') {
+      const allT = (typeof tickets !== 'undefined' && Array.isArray(tickets)) ? tickets : [];
+      const openT = allT.filter(t => t && t.status !== 'טופלה');
+      const staffArr = typeof getAllAssignablePersonnel === 'function' ? getAllAssignablePersonnel() : [];
+      const cats = (window.TenantEngine && window.TenantEngine.getCategories) ? window.TenantEngine.getCategories() : ['כללי'];
+      box.innerHTML = `
+        <div class="bg-white border-2 border-indigo-500 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-indigo-950">✏️ ${en ? 'Update Existing Work Order' : 'עדכון קריאה קיימת'}</span>
+            <button type="button" onclick="BorisAssistant.clearDraft()" class="text-xs text-stone-400 hover:text-stone-700 font-bold">✕</button>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">${en ? 'Target Ticket:' : 'בחר קריאה לעדכון:'}</label>
+            <select id="borisUpdTicketSel" onchange="BorisAssistant.updateDraftField('selectedTicketId', this.value, true)" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none">
+              <option value="">${en ? '-- Select open ticket --' : '-- בחר קריאה פתוחה --'}</option>
+              ${openT.map(t => `<option value="${escA(t.id)}" ${String(t.id) === String(d.selectedTicketId) ? 'selected' : ''}>${esc(t.kindergarten)} • ${esc(t.title)} (${esc(t.status)})</option>`).join('')}
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">${en ? 'New Status:' : 'סטטוס חדש:'}</label>
+              <select id="borisUpdStatusSel" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2 py-2 text-xs font-bold text-slate-900 outline-none">
+                <option value="">${en ? '(No change)' : '(ללא שינוי)'}</option>
+                ${['פתוחה', 'בטיפול', 'ממתין לחלק', 'טופלה'].map(st => `<option value="${st}" ${d.newStatus === st ? 'selected' : ''}>${esc(st)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">${en ? 'New Priority:' : 'דחיפות חדשה:'}</label>
+              <select id="borisUpdPrioSel" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2 py-2 text-xs font-bold text-slate-900 outline-none">
+                <option value="">${en ? '(No change)' : '(ללא שינוי)'}</option>
+                ${['רגילה', 'גבוהה', 'דחופה'].map(pr => `<option value="${pr}" ${d.newPriority === pr ? 'selected' : ''}>${esc(pr)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">${en ? 'Reassign Crew:' : 'שיוך לטכנאי:'}</label>
+              <select id="borisUpdAssignSel" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2 py-2 text-xs font-bold text-slate-900 outline-none">
+                <option value="">${en ? '(No change)' : '(ללא שינוי)'}</option>
+                ${staffArr.map(p => `<option value="${escA(p)}" ${d.assignedTo === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">${en ? 'Category:' : 'קטגוריה:'}</label>
+              <select id="borisUpdCatSel" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2 py-2 text-xs font-bold text-slate-900 outline-none">
+                <option value="">${en ? '(No change)' : '(ללא שינוי)'}</option>
+                ${cats.map(c => `<option value="${escA(c)}" ${d.newCategory === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="borisUpdMatInp" value="${escA(d.addMaterial || '')}" placeholder="${en ? 'Add part/material (optional)...' : 'הוסף חלק/חומר (אופציונלי)...'}" class="bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none" />
+            <input id="borisUpdNoteInp" value="${escA(d.addNote || '')}" placeholder="${en ? 'Add note (optional)...' : 'הוסף הערה (אופציונלי)...'}" class="bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none" />
+          </div>
+          <button type="button" onclick="BorisAssistant.executeUpdateTicket()" class="w-full bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold text-xs py-2.5 rounded-xl shadow transition">✅ ${en ? 'Apply Changes' : 'שמור שינויים בקריאה'}</button>
+        </div>
+      `;
+      return;
+    }
+
+    if (d.intent === 'transfer_ticket') {
+      const allT = (typeof tickets !== 'undefined' && Array.isArray(tickets)) ? tickets.filter(t => t && t.status !== 'טופלה') : [];
+      box.innerHTML = `
+        <div class="bg-white border-2 border-amber-500 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-amber-950">🔄 ${en ? 'Transfer Ticket to Another Site' : 'העברת קריאה לאתר אחר'}</span>
+            <button type="button" onclick="BorisAssistant.clearDraft()" class="text-xs text-stone-400 hover:text-stone-700 font-bold">✕</button>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">${en ? 'Ticket to transfer:' : 'קריאה להעברה:'}</label>
+            <select id="borisTrfTicketSel" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none">
+              <option value="">${en ? '-- Select ticket --' : '-- בחר קריאה --'}</option>
+              ${allT.map(t => `<option value="${escA(t.id)}" ${String(t.id) === String(d.selectedTicketId) ? 'selected' : ''}>${esc(t.kindergarten)} • ${esc(t.title)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">${en ? 'Destination Site:' : 'אתר יעד חדש:'}</label>
+            <select id="borisTrfTargetGardenSel" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none">
+              ${buildSiteOptionsHtml(d.targetGardenId || '', true)}
+            </select>
+          </div>
+          <label class="flex items-center gap-2 text-xs font-bold text-slate-700">
+            <input id="borisTrfUpdateAssignChk" type="checkbox" ${d.updateAssignee !== false ? 'checked' : ''} class="rounded" />
+            <span>${en ? 'Auto-update assignee by new region' : 'עדכן איש צוות אוטומטית לפי האזור החדש'}</span>
+          </label>
+          <button type="button" onclick="BorisAssistant.executeTransferTicket()" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-xs py-2.5 rounded-xl shadow transition">🔄 ${en ? 'Transfer Now' : 'אשר העברה'}</button>
+        </div>
+      `;
+      return;
+    }
+
+    if (d.intent === 'delete_ticket') {
+      const allT = (typeof tickets !== 'undefined' && Array.isArray(tickets)) ? tickets.filter(t => t && t.status !== 'טופלה') : [];
+      box.innerHTML = `
+        <div class="bg-rose-50 border-2 border-rose-500 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-rose-950">🗑️ ${en ? 'Delete Ticket (Moves to Trash)' : 'מחיקת קריאה (עוברת לסל המחזור)'}</span>
+            <button type="button" onclick="BorisAssistant.clearDraft()" class="text-xs text-rose-400 hover:text-rose-700 font-bold">✕</button>
+          </div>
+          <select id="borisDelTicketSel" class="w-full bg-white border border-rose-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none">
+            <option value="">${en ? '-- Select ticket --' : '-- בחר קריאה למחיקה --'}</option>
+            ${allT.map(t => `<option value="${escA(t.id)}" ${String(t.id) === String(d.selectedTicketId) ? 'selected' : ''}>${esc(t.kindergarten)} • ${esc(t.title)}</option>`).join('')}
+          </select>
+          <button type="button" onclick="BorisAssistant.executeDeleteTicket()" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs py-2.5 rounded-xl shadow transition">🗑️ ${en ? 'Confirm Delete' : 'אשר מחיקה (ניתן לשחזר מהאשפה)'}</button>
+        </div>
+      `;
+      return;
+    }
+
+    if (d.intent === 'manage_site') {
+      const isAdd = d.siteAction === 'add';
+      const regs = typeof getAllRegions === 'function' ? getAllRegions() : ['אזור פעילות'];
+      box.innerHTML = `
+        <div class="bg-white border-2 border-teal-500 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-teal-950">📍 ${isAdd ? (en ? 'Add New Site' : 'הוספת אתר חדש') : (en ? 'Update Site Details' : 'עדכון פרטי אתר')}</span>
+            <button type="button" onclick="BorisAssistant.clearDraft()" class="text-xs text-stone-400 hover:text-stone-700 font-bold">✕</button>
+          </div>
+          ${isAdd ? `
+            <div class="grid grid-cols-2 gap-2">
+              <input id="borisSiteNameInp" value="${escA(d.siteName || '')}" placeholder="${en ? 'Site name *' : 'שם האתר *'}" class="bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none" />
+              <input id="borisSiteTownInp" value="${escA(d.town || '')}" placeholder="${en ? 'City' : 'יישוב'}" class="bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none" />
+            </div>
+            <select id="borisSiteRegSel" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none">
+              ${regs.map(r => `<option value="${escA(r)}" ${d.region === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}
+            </select>
+          ` : `
+            <select id="borisSiteTargetSel" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none">
+              ${buildSiteOptionsHtml(d.gardenId || '', true)}
+            </select>
+          `}
+          <div class="grid grid-cols-2 gap-2">
+            <input id="borisSiteAddrInp" value="${escA(d.address || '')}" placeholder="${en ? 'Street address' : 'כתובת רחוב'}" class="bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none" />
+            <input id="borisSiteGateInp" value="${escA(d.gateCode || '')}" placeholder="${en ? 'Gate code' : 'קוד שער / כניסה'}" class="bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none" />
+            <input id="borisSiteContactInp" value="${escA(d.contactName || '')}" placeholder="${en ? 'Contact name' : 'שם איש קשר'}" class="bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none" />
+            <input id="borisSitePhoneInp" value="${escA(d.contactPhone || '')}" placeholder="${en ? 'Phone' : 'טלפון'}" class="bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none" />
+          </div>
+          <input id="borisSiteNotesInp" value="${escA(d.buildingNotes || '')}" placeholder="${en ? 'Building notes (breaker, water shutoff...)' : 'הערות קבועות למבנה (שיבר, לוח חשמל...)'}" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none" />
+          <button type="button" onclick="BorisAssistant.executeManageSite()" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-extrabold text-xs py-2.5 rounded-xl shadow transition">✅ ${isAdd ? (en ? 'Create Site' : 'הוסף אתר') : (en ? 'Save Site Details' : 'שמור פרטי אתר')}</button>
+        </div>
+      `;
+      return;
+    }
+
+    if (d.intent === 'app_action') {
+      const actionTitle = d.appAction === 'add_staff'
+        ? (en ? `Add crew member: ${d.personName}` : `הוספת איש צוות: ${d.personName}`)
+        : d.appAction === 'add_region'
+          ? (en ? `Add region: ${d.region}` : `הוספת אזור: ${d.region}`)
+          : d.appAction === 'restore_last_trash'
+            ? (en ? 'Restore last deleted ticket from Trash' : 'שחזור הקריאה האחרונה מסל המחזור')
+            : (en ? `Execute action: ${d.appAction}` : `ביצוע פעולה: ${d.appAction}`);
+      box.innerHTML = `
+        <div class="bg-white border-2 border-stone-500 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
+          <div class="text-xs font-extrabold text-stone-900">⚡ ${esc(actionTitle)}</div>
+          <div class="flex gap-2">
+            <button type="button" onclick="BorisAssistant.executeAppAction()" class="flex-1 bg-stone-900 hover:bg-stone-800 text-amber-300 font-extrabold text-xs py-2.5 rounded-xl shadow transition">✅ ${en ? 'Confirm' : 'בצע עכשיו'}</button>
+            <button type="button" onclick="BorisAssistant.clearDraft()" class="px-3 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs rounded-xl">${en ? 'Cancel' : 'ביטול'}</button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    if (d.intent === 'multi_action' && Array.isArray(d.actions)) {
+      const pool = getAllSitesPool();
+      const stepLabels = d.actions.map((st, idx) => {
+        const dr = st.draft || {};
+        const g = dr.gardenId ? pool.find(x => x.id === dr.gardenId) : null;
+        const gTxt = g ? ` (${getSiteTitle(g)})` : '';
+        if (st.intent === 'open_ticket') return `${idx + 1}. ➕ פתיחת קריאה${gTxt}: "${dr.title || ''}"`;
+        if (st.intent === 'add_to_route') return `${idx + 1}. 🚐 עדכון סבב / לו״ז${gTxt}`;
+        if (st.intent === 'add_shopping') return `${idx + 1}. 🛒 הוספה לקניות: ${dr.itemName || ''}`;
+        if (st.intent === 'update_ticket') return `${idx + 1}. ✏️ עדכון קריאה${gTxt}`;
+        if (st.intent === 'close_ticket') return `${idx + 1}. ✅ סגירת קריאה${gTxt}`;
+        return `${idx + 1}. ⚡ ${st.intent}${gTxt}`;
+      });
+      box.innerHTML = `
+        <div class="bg-white border-2 border-amber-500 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-stone-900">⚡ ${en ? `Multi-Step Command (${d.actions.length} actions)` : `פקודה מורכבת (${d.actions.length} פעולות ברצף)`}</span>
+            <button type="button" onclick="BorisAssistant.clearDraft()" class="text-xs text-stone-400 hover:text-stone-700 font-bold">✕</button>
+          </div>
+          <ul class="space-y-1 text-xs font-bold text-stone-800 bg-amber-50/60 border border-amber-200 rounded-xl p-2.5">
+            ${stepLabels.map(l => `<li>${esc(l)}</li>`).join('')}
+          </ul>
+          <button type="button" onclick="BorisAssistant.executeMultiAction()" class="w-full bg-stone-900 hover:bg-stone-800 text-amber-300 font-extrabold text-xs py-2.5 rounded-xl shadow transition">⚡ ${en ? 'Execute All Steps' : 'בצע את כל הפעולות עכשיו'}</button>
         </div>
       `;
       return;
@@ -4679,6 +6329,9 @@ window.BorisAssistant = (function () {
   // ==================== DRAFT INTERACTIVE MUTATORS ====================
   function updateDraftField(field, value, skipRerender = false) {
     if (!currentDraft) return;
+    if (field === 'gardenId' || field === 'title') {
+      currentDraft._userCorrected = true;
+    }
     currentDraft[field] = value;
     if (field === 'gardenId' && currentDraft.intent === 'open_ticket' && !currentDraft.titleManuallyEdited) {
       const g = getAllSitesPool().find(x => x.id === value) || null;
@@ -4699,6 +6352,15 @@ window.BorisAssistant = (function () {
 
   function forceIntent(intentKey) {
     if (!currentDraft) return;
+    if (currentDraft.raw && currentDraft.intent && currentDraft.intent !== intentKey) {
+      sendBorisCorrectionToCloud({
+        userPhrase: currentDraft.raw,
+        wrongIntent: currentDraft.intent,
+        fixedIntent: intentKey,
+        fixedGardenId: currentDraft.gardenId || '',
+        fixedTitle: currentDraft.title || ''
+      });
+    }
     analyzeInputCommand(currentDraft.raw, intentKey);
   }
 
@@ -4788,6 +6450,12 @@ window.BorisAssistant = (function () {
     executeCloseTicket,
     executeAddShopping,
     executeReportAction,
-    executeNavTarget
+    executeNavTarget,
+    executeUpdateTicket,
+    executeTransferTicket,
+    executeDeleteTicket,
+    executeManageSite,
+    executeAppAction,
+    executeMultiAction
   };
 })();
