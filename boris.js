@@ -1055,10 +1055,10 @@ window.BorisAssistant = (function () {
     if (window.BorisOfflineEngine && typeof window.BorisOfflineEngine.parseCommand === 'function') return true;
     if (offlineParserLoading) return offlineParserLoading;
     const loader = (typeof window.loadScriptSafeOnce === 'function')
-      ? window.loadScriptSafeOnce('./boris-offline.js?v=multiorder-v36')
+      ? window.loadScriptSafeOnce('./boris-offline.js?v=multiorder-v37')
       : new Promise((resolve, reject) => {
           const s = document.createElement('script');
-          s.src = './boris-offline.js?v=multiorder-v36';
+          s.src = './boris-offline.js?v=multiorder-v37';
           s.async = true;
           s.onload = () => resolve(true);
           s.onerror = () => reject(new Error('OFFLINE_PARSER_LOAD_ERR'));
