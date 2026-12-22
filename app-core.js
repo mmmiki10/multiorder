@@ -204,6 +204,7 @@ const STORAGE_KEY_DELETED_TICKETS_TRASH = 'mo_deleted_tickets_trash_v1';
 const STORAGE_KEY_UPCOMING_SCHEDULE = 'mo_upcoming_schedule_v1';
 const STORAGE_KEY_MY_TECH_NAME = 'mo_my_tech_name_v1';
 const SESSION_SCHEDULE_EDIT_KEY = 'mo_schedule_edit_v1';
+const STORAGE_KEY_PERSISTENT_SCHEDULE_UNLOCK = 'mo_persistent_schedule_unlock_v1';
 
 const STORAGE_KEY_MANAGER_PIN = 'mo_manager_pin_v1';
 const STORAGE_KEY_TEACHER_PIN = 'mo_teacher_pin_v1';
@@ -2249,9 +2250,14 @@ function readPersistentAuth() {
 function validatePersistentAuthAgainstActivePins() {
   pruneInvalidUnlockedRoles();
   if (!isAuthenticatedSession) return;
-  if (!isManagerMode() && scheduleEditUnlocked) {
-    const savedSched = orgSessionGet(SESSION_SCHEDULE_EDIT_KEY);
-    if (savedSched && savedSched !== '1' && savedSched !== getActiveScheduleEditPin()) {
+  const savedSched = orgStorageGet(STORAGE_KEY_PERSISTENT_SCHEDULE_UNLOCK) || orgSessionGet(SESSION_SCHEDULE_EDIT_KEY);
+  if (savedSched && savedSched !== '1' && String(savedSched).trim() !== String(getActiveScheduleEditPin()).trim()) {
+    try {
+      orgStorageRemove(STORAGE_KEY_PERSISTENT_SCHEDULE_UNLOCK);
+      orgSessionRemove(SESSION_SCHEDULE_EDIT_KEY);
+    orgStorageRemove(STORAGE_KEY_PERSISTENT_SCHEDULE_UNLOCK);
+    } catch (e) {}
+    if (!isManagerMode() && scheduleEditUnlocked) {
       lockScheduleEditMode();
     }
   }
@@ -2282,7 +2288,7 @@ function completeGateLogin(targetMode, enteredPin = '') {
   resetAllCollapsibleStatesToMinimized();
   isAuthenticatedSession = true;
   editMode = targetMode;
-  scheduleEditUnlocked = (editMode === 'manager');
+  scheduleEditUnlocked = (editMode === 'manager') || hasSavedSchedulePinUnlock();
   try {
     orgSessionRemove(SESSION_MANUAL_LOCK_KEY);
     orgSessionSet(SESSION_AUTH_KEY, '1');
@@ -2355,7 +2361,7 @@ function initEditModeState() {
     if (savedAuth && (savedMode === 'manager' || savedMode === 'teacher' || savedMode === 'view')) {
       isAuthenticatedSession = true;
       editMode = savedMode;
-      scheduleEditUnlocked = (editMode === 'manager');
+      scheduleEditUnlocked = (editMode === 'manager') || hasSavedSchedulePinUnlock();
       if (persisted && persisted.mode === editMode && persisted.pin === getExpectedPinForEditMode(editMode)) {
         rememberUnlockedRole(editMode, persisted.pin);
       } else if (!isRoleDirectlyRemembered(editMode)) {
@@ -2364,7 +2370,7 @@ function initEditModeState() {
     } else if (persisted && persisted.pin === getExpectedPinForEditMode(persisted.mode)) {
       isAuthenticatedSession = true;
       editMode = persisted.mode;
-      scheduleEditUnlocked = (editMode === 'manager');
+      scheduleEditUnlocked = (editMode === 'manager') || hasSavedSchedulePinUnlock();
       orgSessionSet(SESSION_AUTH_KEY, '1');
       orgSessionSet(SESSION_EDIT_MODE_KEY, editMode);
       rememberUnlockedRole(editMode, persisted.pin);
@@ -2834,7 +2840,7 @@ function completePinUnlock(targetMode, enteredPin = '', rememberDirect = true) {
   resetAllCollapsibleStatesToMinimized();
   isAuthenticatedSession = true;
   editMode = targetMode;
-  scheduleEditUnlocked = (editMode === 'manager');
+  scheduleEditUnlocked = (editMode === 'manager') || hasSavedSchedulePinUnlock();
   try {
     orgSessionRemove(SESSION_MANUAL_LOCK_KEY);
     orgSessionSet(SESSION_AUTH_KEY, '1');
@@ -11531,8 +11537,14 @@ function updateUpcomingScheduleMenuUi() {
   const lbl = document.getElementById('menuUpcomingScheduleLabel');
   if (!badge) return;
 
-  const ctx = getRelevantUpcomingScheduleContext(false);
-  const activeItems = ctx.items.filter(it => !it.done).length;
+  let activeItems = 0;
+  if (editMode === 'teacher' && hasSavedSchedulePinUnlock()) {
+    const today = getIsoDateWithOffset(0);
+    activeItems = upcomingSchedule.filter(it => !it.done && it.date && it.date >= today).length;
+  } else {
+    const ctx = getRelevantUpcomingScheduleContext(false);
+    activeItems = ctx.items.filter(it => !it.done).length;
+  }
   if (lbl) lbl.textContent = isEnUi() ? 'Schedule' : 'לו״ז קרוב';
   badge.textContent = String(activeItems);
   badge.className = activeItems > 0
@@ -11540,11 +11552,18 @@ function updateUpcomingScheduleMenuUi() {
     : 'shrink-0 bg-slate-200 text-slate-700 text-[10px] px-1.5 py-0.5 rounded-full';
 }
 
-// ==================== DEDICATED SCHEDULE EDIT PIN (SEPARATE FROM MANAGER PIN) ====================
+// ==================== DEDICATED SCHEDULE EDIT PIN (PERSISTENT ON DEVICE, SEPARATE FROM MANAGER PIN) ====================
 function hasSavedSchedulePinUnlock() {
   try {
-    const saved = orgSessionGet(SESSION_SCHEDULE_EDIT_KEY);
-    return Boolean(saved && String(saved).trim() === String(getActiveScheduleEditPin()).trim());
+    const saved = orgStorageGet(STORAGE_KEY_PERSISTENT_SCHEDULE_UNLOCK) || orgSessionGet(SESSION_SCHEDULE_EDIT_KEY);
+    if (!saved) return false;
+    const expected = String(getActiveScheduleEditPin() || '').trim();
+    if (String(saved).trim() === expected && expected.length >= 4) {
+      return true;
+    }
+    orgStorageRemove(STORAGE_KEY_PERSISTENT_SCHEDULE_UNLOCK);
+    orgSessionRemove(SESSION_SCHEDULE_EDIT_KEY);
+    return false;
   } catch (e) {
     return false;
   }
@@ -11575,7 +11594,10 @@ function closeSchedulePinModal() {
 function completeSchedulePinUnlock(enteredPin = '') {
   scheduleEditUnlocked = true;
   const pinToStore = String(enteredPin || getActiveScheduleEditPin()).trim();
-  try { orgSessionSet(SESSION_SCHEDULE_EDIT_KEY, pinToStore); } catch (e) {}
+  try {
+    orgStorageSet(STORAGE_KEY_PERSISTENT_SCHEDULE_UNLOCK, pinToStore);
+    orgSessionSet(SESSION_SCHEDULE_EDIT_KEY, pinToStore);
+  } catch (e) {}
   const cb = pendingSchedulePinAction;
   pendingSchedulePinAction = null;
   document.getElementById('schedulePinModal')?.classList.add('hidden');
@@ -11628,7 +11650,10 @@ function submitSchedulePinUnlock(e) {
 function lockScheduleEditMode() {
   scheduleEditUnlocked = false;
   editingScheduleItemId = null;
-  try { orgSessionRemove(SESSION_SCHEDULE_EDIT_KEY); } catch (e) {}
+  try {
+    orgStorageRemove(STORAGE_KEY_PERSISTENT_SCHEDULE_UNLOCK);
+    orgSessionRemove(SESSION_SCHEDULE_EDIT_KEY);
+  } catch (e) {}
   updateUpcomingScheduleMenuUi();
   syncUpcomingScheduleModalModeUi();
   renderUpcomingScheduleModalList();
