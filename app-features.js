@@ -2054,6 +2054,9 @@ function debounceUi(key, fn, delay = 130) {
 
 function renderAll() {
   if (!isAuthenticatedSession) return;
+  if (typeof renderSampleDataBanner === 'function') {
+    renderSampleDataBanner();
+  }
   if (typeof renderUpcomingScheduleTopBanner === 'function') {
     renderUpcomingScheduleTopBanner();
   }
@@ -5351,3 +5354,513 @@ window.addEventListener('DOMContentLoaded', function() {
   updateInstallAppUi();
   initApp();
 });
+
+
+// ==================== SAMPLE DATA / DEMO ONBOARDING MODE (v39) ====================
+let _moSamplePromptDismissed = false;
+
+function isSampleSiteId(id) {
+  return String(id || '').startsWith('demo-site-');
+}
+
+function isSampleTicketId(id) {
+  return String(id || '').startsWith('DEMO-');
+}
+
+function getSampleDataCounts() {
+  const sites = (Array.isArray(gardensList) ? gardensList : []).filter(g => g && isSampleSiteId(g.id)).length;
+  const tks = (Array.isArray(tickets) ? tickets : []).filter(t => t && isSampleTicketId(t.id)).length;
+  const shops = (Array.isArray(shoppingItems) ? shoppingItems : []).filter(s => s && String(s.id || '').startsWith('demo-shp-')).length;
+  const sched = (Array.isArray(upcomingSchedule) ? upcomingSchedule : []).filter(u => u && String(u.id || '').startsWith('demo-us-')).length;
+  return { sites, tickets: tks, shops, sched, hasAny: (sites + tks + shops + sched) > 0 };
+}
+
+function dismissSampleDataPrompt() {
+  _moSamplePromptDismissed = true;
+  const host = document.getElementById('sampleDataBannerHost');
+  if (host) {
+    host.classList.add('hidden');
+    host.innerHTML = '';
+  }
+}
+
+function renderSampleDataBanner() {
+  const host = document.getElementById('sampleDataBannerHost');
+  if (!host) return;
+  if (!isAuthenticatedSession || editMode === 'teacher') {
+    host.classList.add('hidden');
+    return;
+  }
+
+  const en = isEnUi();
+  const counts = getSampleDataCounts();
+
+  // Case A: Sample data is currently active -> show persistent amber clear banner
+  if (counts.hasAny) {
+    host.classList.remove('hidden');
+    const summaryTxt = en
+      ? `Showing sample demo data (${counts.sites} sites, ${counts.tickets} work orders). Any real items you add will stay safe when clearing.`
+      : `מוצגים כרגע נתוני הדגמה (${counts.sites} מבנים, ${counts.tickets} קריאות). נתונים אמיתיים שתוסיף לא יימחקו בניקוי.`;
+    host.innerHTML = `
+      <div class="bg-amber-50 border-2 border-amber-400 rounded-2xl p-3 sm:p-3.5 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-start gap-2.5 min-w-0 flex-1">
+          <span class="text-xl leading-none shrink-0 mt-0.5">🧪</span>
+          <div class="min-w-0">
+            <div class="text-xs sm:text-sm font-extrabold text-amber-950">${en ? 'Sample Demo Mode Active' : 'מצב הדגמה פעיל'}</div>
+            <div class="text-[11px] font-semibold text-amber-900 leading-snug mt-0.5">${escapeHtml(summaryTxt)}</div>
+          </div>
+        </div>
+        ${isManagerMode() ? `
+          <button type="button" onclick="clearSampleDemoData()" class="shrink-0 bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 text-xs font-extrabold px-3.5 py-2 rounded-xl shadow-xs transition">
+            🧹 ${en ? 'Clear Samples & Start Clean' : 'נקה דוגמאות והתחל נקי'}
+          </button>
+        ` : ''}
+      </div>
+    `;
+    return;
+  }
+
+  // Case B: Brand-new empty workspace (0 sites & 0 tickets) in Manager mode -> show 1-click onboarding card
+  const isWorkspaceEmpty = (!Array.isArray(gardensList) || gardensList.length === 0) && (!Array.isArray(tickets) || tickets.length === 0);
+  if (isWorkspaceEmpty && isManagerMode() && !_moSamplePromptDismissed) {
+    host.classList.remove('hidden');
+    host.innerHTML = `
+      <div class="bg-gradient-to-l from-teal-900 via-teal-800 to-emerald-800 text-white rounded-2xl p-4 sm:p-5 shadow-md border border-teal-500/40 space-y-3">
+        <div class="flex items-start justify-between gap-3">
+          <div class="space-y-1">
+            <div class="inline-flex items-center gap-1.5 text-[10px] font-extrabold bg-white/15 border border-white/25 px-2.5 py-0.5 rounded-full">
+              <span>✨</span>
+              <span>${en ? 'Quick Interactive Tour' : 'הדגמה אינטראקטיבית מהירה'}</span>
+            </div>
+            <h3 class="text-sm sm:text-base font-extrabold leading-snug">${en ? 'Want to see MultiOrder in action?' : 'רוצה לראות איך האפליקציה נראית בפעולה?'}</h3>
+            <p class="text-xs text-teal-100 leading-relaxed">
+              ${en
+                ? 'Load 3 sample buildings, 4 realistic work orders (urgent, waiting on part & completed), supplies list & daily route in 1 click. Clear all samples anytime.'
+                : 'טען בלחיצה אחת 3 מבנים, 4 קריאות תחזוקה (דחופה, ממתינה לחלק וטופלה), רשימת קניות וסבב יומי להמחשה. בכל רגע אפשר למחוק את הדוגמאות ולהתחיל נקי.'}
+            </p>
+          </div>
+          <button type="button" onclick="dismissSampleDataPrompt()" title="${en ? 'Dismiss' : 'סגור'}" class="shrink-0 w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-extrabold flex items-center justify-center transition">✕</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="loadSampleDemoData()" class="bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-950 text-xs sm:text-sm font-extrabold px-4 py-2.5 rounded-xl shadow transition">
+            🚀 ${en ? 'Load Sample Data' : 'טען נתוני דוגמה להמחשה'}
+          </button>
+          <button type="button" onclick="dismissSampleDataPrompt()" class="bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl border border-white/20 transition">
+            ${en ? 'Start Empty' : 'אתחיל מאפס לבד'}
+          </button>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  host.classList.add('hidden');
+  host.innerHTML = '';
+}
+
+async function loadSampleDemoData() {
+  if (!isManagerMode()) return;
+  if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
+  if (getSampleDataCounts().hasAny) return;
+
+  const en = isEnUi();
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const hoursAgoIso = (h) => new Date(now.getTime() - h * 3600 * 1000).toISOString();
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const tomorrowIso = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+
+  if (!Array.isArray(regionsList) || !regionsList.length) {
+    regionsList = [en ? 'Central District' : 'אזור מרכז'];
+  }
+  const reg = regionsList[0];
+  const defaultAssignee = (Array.isArray(staffList) && staffList[0]) ? staffList[0] : (en ? 'Alex (Demo Tech)' : 'אבי (טכנאי דוגמה)');
+
+  const demoSites = en ? [
+    {
+      id: 'demo-site-1',
+      name: 'Oakwood Office Tower (Sample)',
+      town: 'Austin',
+      region: reg,
+      address: '401 Congress Ave, Austin, TX',
+      lat: 30.2666,
+      lng: -97.7431,
+      contact_name: 'Rachel Green',
+      contact_phone: '512-555-0101',
+      gate_code: '#4412*',
+      building_notes: 'Main electrical panel in Basement P1. Check in with lobby security.'
+    },
+    {
+      id: 'demo-site-2',
+      name: 'Cedar Medical Plaza (Sample)',
+      town: 'Austin',
+      region: reg,
+      address: '1301 W 38th St, Austin, TX',
+      lat: 30.3055,
+      lng: -97.7458,
+      contact_name: 'David Miller',
+      contact_phone: '512-555-0102',
+      gate_code: '1234#',
+      building_notes: 'Main water shutoff valve behind pump room on east side.'
+    },
+    {
+      id: 'demo-site-3',
+      name: 'Greenview Business Park (Sample)',
+      town: 'Round Rock',
+      region: reg,
+      address: '201 E Main St, Round Rock, TX',
+      lat: 30.5083,
+      lng: -97.6789,
+      contact_name: 'Sarah Adams',
+      contact_phone: '512-555-0103',
+      gate_code: '9988',
+      building_notes: 'Service truck access via North loading gate.'
+    }
+  ] : [
+    {
+      id: 'demo-site-1',
+      name: 'מגדל אלון (דוגמה)',
+      town: 'תל אביב',
+      region: reg,
+      address: 'יגאל אלון 94, תל אביב',
+      lat: 32.0719,
+      lng: 34.7938,
+      contact_name: 'רונית כהן',
+      contact_phone: '050-0000001',
+      gate_code: '#4412*',
+      building_notes: 'לוח חשמל ראשי בחניון 1-, מפתח אצל השומר בלובי'
+    },
+    {
+      id: 'demo-site-2',
+      name: 'מרכז רפואי השרון (דוגמה)',
+      town: 'פתח תקווה',
+      region: reg,
+      address: 'קפלן 12, פתח תקווה',
+      lat: 32.0840,
+      lng: 34.8878,
+      contact_name: 'דוד לוי',
+      contact_phone: '050-0000002',
+      gate_code: '1234#',
+      building_notes: 'שיבר מים ראשי בחצר האחורית ליד חדר משאבות'
+    },
+    {
+      id: 'demo-site-3',
+      name: 'מתחם המשרדים הירוק (דוגמה)',
+      town: 'רעננה',
+      region: reg,
+      address: 'אחוזה 140, רעננה',
+      lat: 32.1848,
+      lng: 34.8713,
+      contact_name: 'שירה אברהם',
+      contact_phone: '050-0000003',
+      gate_code: '9988',
+      building_notes: 'גישה לרכב שירות דרך שער צפון'
+    }
+  ];
+
+  // Add demo sites cleanly
+  gardensList.unshift(...demoSites);
+  invalidatePerfCaches();
+
+  const k1 = typeof gardenTicketKey === 'function' ? gardenTicketKey(demoSites[0]) : demoSites[0].name;
+  const k2 = typeof gardenTicketKey === 'function' ? gardenTicketKey(demoSites[1]) : demoSites[1].name;
+  const k3 = typeof gardenTicketKey === 'function' ? gardenTicketKey(demoSites[2]) : demoSites[2].name;
+
+  const demoTickets = en ? [
+    {
+      id: 'DEMO-101',
+      town: demoSites[0].town,
+      kindergarten: k1,
+      category: 'אינסטלציה',
+      title: 'Active leak under 2nd floor restroom sink valve',
+      description: 'Water pooling under vanity; angle stop valve needs immediate replacement.',
+      priority: 'דחופה',
+      status: 'פתוחה',
+      assigned_to: defaultAssignee,
+      materials: ['1/2" Angle Stop Valve', 'Teflon Tape'],
+      photo_before: '',
+      photo_after: '',
+      notes: '',
+      created_at: hoursAgoIso(2)
+    },
+    {
+      id: 'DEMO-102',
+      town: demoSites[1].town,
+      kindergarten: k2,
+      category: 'מיזוג',
+      title: 'Waiting room rooftop AC unit blowing warm air',
+      description: 'Checked thermostat & breaker; compressor capacitor tested weak.',
+      priority: 'גבוהה',
+      status: 'ממתין לחלק',
+      assigned_to: defaultAssignee,
+      materials: ['חסר: 45uF Run Capacitor'],
+      photo_before: '',
+      photo_after: '',
+      notes: 'Ordered replacement capacitor — install on next visit.',
+      created_at: hoursAgoIso(18)
+    },
+    {
+      id: 'DEMO-103',
+      town: demoSites[2].town,
+      kindergarten: k3,
+      category: 'נגרות ואלומיניום',
+      title: 'Replace rear service door lock cylinder',
+      description: 'Key sticks intermittently when unlocking from outside.',
+      priority: 'רגילה',
+      status: 'בטיפול',
+      assigned_to: defaultAssignee,
+      materials: ['70mm Mortise Cylinder'],
+      photo_before: '',
+      photo_after: '',
+      notes: 'Removed old cylinder, fitting new keyed set.',
+      created_at: hoursAgoIso(26)
+    },
+    {
+      id: 'DEMO-104',
+      town: demoSites[0].town,
+      kindergarten: k1,
+      category: 'חשמל',
+      title: 'Replaced 3 flickering LED ceiling panels in main lobby',
+      description: 'Swapped failed drivers and installed 3 new 40W LED panels.',
+      priority: 'רגילה',
+      status: 'טופלה',
+      assigned_to: defaultAssignee,
+      materials: ['40W LED Panel (x3)'],
+      photo_before: '',
+      photo_after: '',
+      notes: 'Tested circuit breaker and verified full lighting — ready for completion card.',
+      created_at: hoursAgoIso(48)
+    }
+  ] : [
+    {
+      id: 'DEMO-101',
+      town: demoSites[0].town,
+      kindergarten: k1,
+      category: 'אינסטלציה',
+      title: 'נזילה חזקה מברז ניל בשירותי קומה 2',
+      description: 'מים מצטברים מתחת לכיור — נדרשת החלפת ברז ניל מיידית.',
+      priority: 'דחופה',
+      status: 'פתוחה',
+      assigned_to: defaultAssignee,
+      materials: ['ברז ניל 1/2', 'סרט טפלון'],
+      photo_before: '',
+      photo_after: '',
+      notes: '',
+      created_at: hoursAgoIso(2)
+    },
+    {
+      id: 'DEMO-102',
+      town: demoSites[1].town,
+      kindergarten: k2,
+      category: 'מיזוג',
+      title: 'מזגן מיני מרכזי לא מקרר בחדר המתנה',
+      description: 'נבדק לוח חשמל ושלט — קבל מדחס חלש ונדרשת החלפה.',
+      priority: 'גבוהה',
+      status: 'ממתין לחלק',
+      assigned_to: defaultAssignee,
+      materials: ['חסר: קבל מדחס 45 מיקרו'],
+      photo_before: '',
+      photo_after: '',
+      notes: 'להביא קבל 45 מיקרו בהגעה הבאה.',
+      created_at: hoursAgoIso(18)
+    },
+    {
+      id: 'DEMO-103',
+      town: demoSites[2].town,
+      kindergarten: k3,
+      category: 'נגרות ואלומיניום',
+      title: 'החלפת צילינדר בדלת כניסה אחורית',
+      description: 'המפתח נתקע בפתיחה מבחוץ.',
+      priority: 'רגילה',
+      status: 'בטיפול',
+      assigned_to: defaultAssignee,
+      materials: ['צילינדר 70 מ״מ'],
+      photo_before: '',
+      photo_after: '',
+      notes: 'פורק צילינדר ישן, בהרכבת חדש.',
+      created_at: hoursAgoIso(26)
+    },
+    {
+      id: 'DEMO-104',
+      town: demoSites[0].town,
+      kindergarten: k1,
+      category: 'חשמל',
+      title: 'החלפת 3 גופי תאורה לד בלובי הכניסה',
+      description: 'הוחלפו 3 פאנלים מהבהבים ונבדק מאמ״ת בלוח.',
+      priority: 'רגילה',
+      status: 'טופלה',
+      assigned_to: defaultAssignee,
+      materials: ['פאנל LED 40W'],
+      photo_before: '',
+      photo_after: '',
+      notes: 'התאורה תקינה ומאירה מלא — מוכן להפקת כרטיס סגירה ממותג.',
+      created_at: hoursAgoIso(48)
+    }
+  ];
+
+  tickets.unshift(...demoTickets);
+  ticketMetaMap['DEMO-104'] = {
+    closed_at: hoursAgoIso(1),
+    closed_by: defaultAssignee
+  };
+
+  // Sample shopping items
+  const demoShop = [
+    {
+      id: 'demo-shp-1',
+      name: en ? '45uF Run Capacitor' : 'קבל מדחס 45 מיקרו',
+      qty: 1,
+      category: 'מיזוג',
+      gardenId: demoSites[1].id,
+      gardenLabel: demoSites[1].name,
+      town: demoSites[1].town,
+      region: reg,
+      ticketId: 'DEMO-102',
+      ticketTitle: demoTickets[1].title,
+      status: 'to_buy',
+      created_at: nowIso
+    },
+    {
+      id: 'demo-shp-2',
+      name: en ? '1/2" Angle Stop Valve' : 'ברז ניל 1/2',
+      qty: 2,
+      category: 'אינסטלציה',
+      gardenId: demoSites[0].id,
+      gardenLabel: demoSites[0].name,
+      town: demoSites[0].town,
+      region: reg,
+      ticketId: 'DEMO-101',
+      ticketTitle: demoTickets[0].title,
+      status: 'to_buy',
+      created_at: nowIso
+    }
+  ];
+  if (Array.isArray(shoppingItems)) {
+    shoppingItems.unshift(...demoShop);
+  }
+
+  // Sample daily route stops (local to device)
+  if (typeof dailyRoute !== 'undefined') {
+    if (!Array.isArray(dailyRoute.gardenIds)) dailyRoute.gardenIds = [];
+    if (typeof getTodayIsoDateKey === 'function') dailyRoute.date = getTodayIsoDateKey();
+    [demoSites[0].id, demoSites[1].id].forEach(id => {
+      if (!dailyRoute.gardenIds.includes(id)) dailyRoute.gardenIds.push(id);
+    });
+    if (typeof saveDailyRouteState === 'function') saveDailyRouteState();
+  }
+
+  // Sample upcoming schedule item for tomorrow
+  if (Array.isArray(upcomingSchedule)) {
+    const rawSched = {
+      id: 'demo-us-1',
+      date: tomorrowIso,
+      region: reg,
+      gardenId: demoSites[2].id,
+      gardenName: demoSites[2].name,
+      town: demoSites[2].town,
+      address: demoSites[2].address,
+      ticketIds: ['DEMO-103'],
+      ticketTitles: { 'DEMO-103': demoTickets[2].title },
+      autoCreatedTicketId: '',
+      assignedTo: defaultAssignee,
+      timeSlot: en ? '09:00' : '09:00 בבוקר',
+      notes: en ? 'Finish rear door lock replacement' : 'סיום החלפת צילינדר דלת אחורית',
+      done: false,
+      created_at: nowIso
+    };
+    upcomingSchedule.push(typeof normalizeUpcomingScheduleItem === 'function' ? normalizeUpcomingScheduleItem(rawSched, 0) : rawSched);
+    if (typeof saveUpcomingScheduleLocal === 'function') saveUpcomingScheduleLocal();
+  }
+
+  invalidatePerfCaches();
+  saveLocalCache();
+
+  // If on a paid cloud-synced plan, enqueue cleanly as batches
+  if (typeof hasCloudBackend === 'function' && hasCloudBackend()) {
+    enqueueOfflineOp({
+      type: 'upsert_tickets_batch',
+      key: 'demo_seed_tickets',
+      payload: demoTickets.map(t => ticketToDbPayload(t))
+    });
+    enqueueOfflineOp({
+      type: 'upsert_directory',
+      key: 'demo_seed_config',
+      payload: [
+        { key: 'regions', value: regionsList, updated_at: nowIso },
+        { key: 'gardens', value: gardensList, updated_at: nowIso },
+        { key: 'shopping_items', value: shoppingItems, updated_at: nowIso },
+        { key: 'upcoming_schedule', value: upcomingSchedule, updated_at: nowIso },
+        { key: 'ticket_meta', value: ticketMetaMap, updated_at: nowIso }
+      ]
+    });
+    commitOutboxNow();
+  }
+
+  if (typeof syncDirectoryControls === 'function') syncDirectoryControls();
+  renderAll();
+}
+
+async function clearSampleDemoData() {
+  if (!isManagerMode()) return;
+  if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
+
+  const counts = getSampleDataCounts();
+  if (!counts.hasAny) return;
+
+  const en = isEnUi();
+  const demoTicketIds = tickets.filter(t => t && isSampleTicketId(t.id)).map(t => t.id);
+
+  gardensList = gardensList.filter(g => !(g && isSampleSiteId(g.id)));
+  tickets = tickets.filter(t => !(t && isSampleTicketId(t.id)));
+  if (Array.isArray(shoppingItems)) {
+    shoppingItems = shoppingItems.filter(s => !(s && String(s.id || '').startsWith('demo-shp-')));
+  }
+  if (Array.isArray(upcomingSchedule)) {
+    upcomingSchedule = upcomingSchedule.filter(u => !(u && String(u.id || '').startsWith('demo-us-')));
+    if (typeof saveUpcomingScheduleLocal === 'function') saveUpcomingScheduleLocal();
+  }
+  demoTicketIds.forEach(id => {
+    if (ticketMetaMap && ticketMetaMap[id]) delete ticketMetaMap[id];
+  });
+  if (typeof dailyRoute !== 'undefined' && Array.isArray(dailyRoute.gardenIds)) {
+    dailyRoute.gardenIds = dailyRoute.gardenIds.filter(id => !isSampleSiteId(id));
+    if (typeof saveDailyRouteState === 'function') saveDailyRouteState();
+  }
+  if (typeof myInstitutions !== 'undefined' && Array.isArray(myInstitutions.gardenIds)) {
+    myInstitutions.gardenIds = myInstitutions.gardenIds.filter(id => !isSampleSiteId(id));
+    if (typeof saveMyInstitutionsState === 'function') saveMyInstitutionsState();
+  }
+
+  _moSamplePromptDismissed = true;
+  invalidatePerfCaches();
+  saveLocalCache();
+
+  if (typeof hasCloudBackend === 'function' && hasCloudBackend()) {
+    const nowIso = new Date().toISOString();
+    demoTicketIds.forEach(id => {
+      enqueueOfflineOp({ type: 'delete_ticket', key: id });
+    });
+    enqueueOfflineOp({
+      type: 'upsert_directory',
+      key: 'demo_clear_config',
+      payload: [
+        { key: 'gardens', value: gardensList, updated_at: nowIso },
+        { key: 'shopping_items', value: shoppingItems, updated_at: nowIso },
+        { key: 'upcoming_schedule', value: upcomingSchedule, updated_at: nowIso },
+        { key: 'ticket_meta', value: ticketMetaMap, updated_at: nowIso }
+      ]
+    });
+    commitOutboxNow();
+  }
+
+  if (typeof syncDirectoryControls === 'function') syncDirectoryControls();
+  renderAll();
+  if (typeof showUndoToast === 'function') {
+    const bar = document.getElementById('undoToastBar');
+    if (bar) bar.classList.add('hidden');
+  }
+  alert(en
+    ? '✅ Sample data cleared! Your workspace is clean and ready for real sites.'
+    : '✅ נתוני ההדגמה נוקו! המערכת נקייה ומוכנה לאתרים האמיתיים שלך.');
+}
