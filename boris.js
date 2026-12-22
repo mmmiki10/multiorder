@@ -1055,10 +1055,10 @@ window.BorisAssistant = (function () {
     if (window.BorisOfflineEngine && typeof window.BorisOfflineEngine.parseCommand === 'function') return true;
     if (offlineParserLoading) return offlineParserLoading;
     const loader = (typeof window.loadScriptSafeOnce === 'function')
-      ? window.loadScriptSafeOnce('./boris-offline.js?v=multiorder-v37')
+      ? window.loadScriptSafeOnce('./boris-offline.js?v=multiorder-v36')
       : new Promise((resolve, reject) => {
           const s = document.createElement('script');
-          s.src = './boris-offline.js?v=multiorder-v37';
+          s.src = './boris-offline.js?v=multiorder-v36';
           s.async = true;
           s.onload = () => resolve(true);
           s.onerror = () => reject(new Error('OFFLINE_PARSER_LOAD_ERR'));
@@ -2628,6 +2628,7 @@ window.BorisAssistant = (function () {
         signal: ctrl.signal,
         body: JSON.stringify({
           mode: 'tts_only',
+          orgKey: getCurrentOrgKeyForBoris(),
           text,
           lang: isEn() ? 'en' : 'he',
           fatigue: borisFatigue
@@ -2642,7 +2643,12 @@ window.BorisAssistant = (function () {
         return null;
       }
       if (!resp.ok) {
-        lastCloudTtsError = `HTTP_${resp.status}`;
+        let errCode = `HTTP_${resp.status}`;
+        try {
+          const errJson = await resp.json();
+          if (errJson && errJson.error) errCode = `${errCode}:${errJson.error}`;
+        } catch (_) {}
+        lastCloudTtsError = errCode;
         return null;
       }
       const data = await resp.json();
