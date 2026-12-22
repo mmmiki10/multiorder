@@ -10,7 +10,7 @@
     "standalone",
     "minimal-ui"
   ],
-  "orientation": "portrait",
+  "orientation": "any",
   "dir": "rtl",
   "lang": "he",
   "theme_color": "#0f766e",
@@ -20,6 +20,34 @@
     "productivity"
   ],
   "prefer_related_applications": false,
+  "shortcuts": [
+    {
+      "name": "פתיחת משימה חדשה",
+      "short_name": "משימה חדשה",
+      "description": "פתיחה מהירה של קריאת תחזוקה חדשה",
+      "url": "./index.html?new=1",
+      "icons": [
+        {
+          "src": "./icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "הסבב של היום",
+      "short_name": "הסבב שלי",
+      "description": "פתיחת המסלול היומי וצ׳ק-ליסט העמסה לרכב",
+      "url": "./index.html?open=route",
+      "icons": [
+        {
+          "src": "./icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
   "icons": [
     {
       "src": "./icon-192.png",

@@ -1,9 +1,9 @@
-// MultiOrder Global Config v1.3 (Multi-Tenant + Subscriptions + Launch Promo + TWA Ready)
+// MultiOrder Global Config v1.5 (Building Maintenance + Early PWA Capture + Safe Lazy Loader)
 window.MULTIORDER_CONFIG = {
   APP_NAME: 'MultiOrder',
-  APP_TAGLINE_HE: 'סדר וארגון רב-תחומי לצוותי שטח',
-  APP_TAGLINE_EN: 'All-in-One Multi-Field Operations',
-  APP_VERSION: '1.4.0',
+  APP_TAGLINE_HE: 'ניהול תחזוקת מבנים וצוותי שטח',
+  APP_TAGLINE_EN: 'Facility Maintenance & Field Ops',
+  APP_VERSION: '1.5.0',
 
   // פרטי פרויקט Supabase (ענן MultiOrder)
   SUPABASE_URL: 'https://tqjvsgqioaazdvuqgsem.supabase.co',
@@ -16,13 +16,9 @@ window.MULTIORDER_CONFIG = {
   // ==================== BILLING & SUBSCRIPTIONS CONFIG ====================
   BILLING: {
     TRIAL_DAYS: 30,
-    // טלפון וואטסאפ להזמנת מנוי ישיר / קוד הפעלה / העברה בנקאית (בפורמט בינלאומי ללא +, למשל 972501234567)
     SALES_WHATSAPP_PHONE: '',
-    // אימייל לתמיכה / פניות ארגונים
-    SUPPORT_EMAIL: '',
+    SUPPORT_EMAIL: 'mmmiki10@gmail.com',
 
-    // קישורי סליקה לאתר במחשב (Lemon Squeezy / Paddle / PayPlus / Morning) — ממלאים כשמוכנים לסליקה אוטומטית
-    // המערכת תוסיף אוטומטית ?checkout[custom][org_id]=... או &org_id=... כדי לשייך את התשלום לעסק
     WEB_CHECKOUT_URLS: {
       starter_monthly: '',
       starter_yearly: '',
@@ -32,7 +28,6 @@ window.MULTIORDER_CONFIG = {
       enterprise_yearly: ''
     },
 
-    // מזהי מוצר ב-Google Play Console (עבור TWA Digital Goods API באנדרואיד)
     GOOGLE_PLAY_SKUS: {
       starter_monthly: 'multiorder_starter_monthly',
       starter_yearly: 'multiorder_starter_yearly',
@@ -42,7 +37,6 @@ window.MULTIORDER_CONFIG = {
       enterprise_yearly: 'multiorder_enterprise_yearly'
     },
 
-    // מזהי מבצע ל-30 יום ניסיון חינם ב-Google Play Console (Offer IDs)
     GOOGLE_PLAY_TRIAL_OFFERS: {
       starter_monthly: 'trial-30d-starter-m',
       starter_yearly: 'trial-30d-starter-y',
@@ -52,7 +46,40 @@ window.MULTIORDER_CONFIG = {
       enterprise_yearly: 'trial-30d-enterprise-y'
     },
 
-    // קישור Edge Function לאימות רכישת Google Play ב-Supabase
     GOOGLE_PLAY_VERIFY_ENDPOINT: 'https://tqjvsgqioaazdvuqgsem.supabase.co/functions/v1/verify-google-play'
   }
+};
+
+// Capture PWA beforeinstallprompt early (before heavier JS files finish parsing)
+window.__MO_DEFERRED_INSTALL_PROMPT = null;
+window.addEventListener('beforeinstallprompt', function (e) {
+  e.preventDefault();
+  window.__MO_DEFERRED_INSTALL_PROMPT = e;
+  if (typeof window.updateInstallAppUi === 'function') {
+    try { window.updateInstallAppUi(); } catch (_) {}
+  }
+});
+window.addEventListener('appinstalled', function () {
+  window.__MO_DEFERRED_INSTALL_PROMPT = null;
+});
+
+// Shared, failure-safe dynamic script loader (cleans failed cache entry so Retry always works after flaky signal)
+window.__MO_LOADED_SCRIPTS = window.__MO_LOADED_SCRIPTS || {};
+window.loadScriptSafeOnce = function (url) {
+  if (!url) return Promise.reject(new Error('EMPTY_SCRIPT_URL'));
+  if (window.__MO_LOADED_SCRIPTS[url]) return window.__MO_LOADED_SCRIPTS[url];
+
+  window.__MO_LOADED_SCRIPTS[url] = new Promise(function (resolve, reject) {
+    var s = document.createElement('script');
+    s.src = url;
+    s.async = true;
+    s.onload = function () { resolve(true); };
+    s.onerror = function () {
+      delete window.__MO_LOADED_SCRIPTS[url];
+      if (s.parentNode) s.parentNode.removeChild(s);
+      reject(new Error('שגיאה בטעינת רכיב מהרשת — בדוק חיבור ונסה שוב'));
+    };
+    document.head.appendChild(s);
+  });
+  return window.__MO_LOADED_SCRIPTS[url];
 };
