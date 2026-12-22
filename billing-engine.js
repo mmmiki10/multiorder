@@ -167,6 +167,7 @@ window.BillingEngine = (function () {
   let serverClockOffsetMs = 0;
   let currentAuthUser = null;
   let ownerOrgsCache = [];
+  let ownerOrgsLoadedFromCloud = false;
   let childDepartmentsCache = [];
   let billingCycleUi = 'monthly'; // 'monthly' | 'yearly'
   let authModeUi = 'signin'; // 'signin' | 'signup'
@@ -330,7 +331,14 @@ window.BillingEngine = (function () {
 
   function getUsageStats() {
     const sitesCount = (typeof gardensList !== 'undefined' && Array.isArray(gardensList)) ? gardensList.length : 0;
-    const staffCount = (typeof staffList !== 'undefined' && Array.isArray(staffList)) ? Math.max(1, staffList.length) : 1;
+    const peopleSet = new Set();
+    if (typeof staffList !== 'undefined' && Array.isArray(staffList)) {
+      staffList.forEach((s) => { const n = String(s || '').trim(); if (n && n !== 'לא משויך') peopleSet.add(n); });
+    }
+    if (typeof areaManagersList !== 'undefined' && Array.isArray(areaManagersList)) {
+      areaManagersList.forEach((m) => { const n = String((m && m.name) || '').trim(); if (n) peopleSet.add(n); });
+    }
+    const staffCount = Math.max(1, peopleSet.size);
     const regionsCount = (typeof regionsList !== 'undefined' && Array.isArray(regionsList)) ? Math.max(1, regionsList.length) : 1;
     const deptsCount = 1 + childDepartmentsCache.length;
     return { sitesCount, staffCount, regionsCount, deptsCount };
@@ -514,10 +522,8 @@ window.BillingEngine = (function () {
 
   function canUseFeature(featureKey, promptIfBlocked = true) {
     const st = getStatus();
-    if (st.isExpired) {
-      if (promptIfBlocked) canWrite();
-      return false;
-    }
+    // Expired paid plans already downgrade st.plan to PLANS.free inside getStatus().
+    // Checking st.plan.features directly keeps Free features working and opens the upgrade modal for paid features.
     const allowed = Boolean(st.plan.features && st.plan.features[featureKey]);
     if (allowed) return true;
 
@@ -684,11 +690,15 @@ window.BillingEngine = (function () {
   }
 
   async function pullOwnerOrganizations() {
-    if (!sbClient || !currentAuthUser) return [];
+    if (!sbClient || !currentAuthUser) {
+      ownerOrgsLoadedFromCloud = false;
+      return [];
+    }
     try {
       const { data, error } = await sbClient.rpc('get_my_organizations');
       if (!error && Array.isArray(data)) {
         ownerOrgsCache = data;
+        ownerOrgsLoadedFromCloud = true;
         return data;
       }
     } catch (e) {}
@@ -697,19 +707,22 @@ window.BillingEngine = (function () {
 
   function getOwnedOrganizations() {
     if (!currentAuthUser) return [];
-    const uid = currentAuthUser.id;
-    const emailLow = String(currentAuthUser.email || '').toLowerCase();
     const map = new Map();
     (Array.isArray(ownerOrgsCache) ? ownerOrgsCache : []).forEach((o) => {
       if (o && o.id) map.set(o.id, o);
     });
+    if (ownerOrgsLoadedFromCloud) {
+      return Array.from(map.values());
+    }
+    const uid = currentAuthUser.id;
+    const emailLow = String(currentAuthUser.email || '').toLowerCase();
     const localSaved = (window.TenantEngine && window.TenantEngine.getSavedOrgsList)
       ? window.TenantEngine.getSavedOrgsList()
       : [];
     const active = getActiveOrgSafe();
     const combinedLocal = active ? [active, ...localSaved] : localSaved;
     combinedLocal.forEach((o) => {
-      if (!o || !o.id) return;
+      if (!o || !o.id || o.is_guest) return;
       const ownedByUid = o.owner_user_id && o.owner_user_id === uid;
       const ownedByEmail = emailLow && o.owner_email && String(o.owner_email).toLowerCase() === emailLow;
       if ((ownedByUid || ownedByEmail) && !map.has(o.id)) {
@@ -773,8 +786,8 @@ window.BillingEngine = (function () {
     }
     const en = isEn();
     openBillingModal(en
-      ? 'Upgrade to the Enterprise plan to create up to 3 separate businesses or departments under one account.'
-      : 'שדרג לחבילת ארגון ורשתות (Enterprise) כדי לפתוח עד 3 עסקים או מחלקות נפרדות תחת אותו חשבון.');
+      ? 'Each account manages one unified workspace. Upgrade your plan to unlock unlimited sites, regions, and field teams.'
+      : 'לכל חשבון מוגדרת סביבת עבודה אחת מרכזית. שדרג את החבילה שלך כדי לפתוח אתרים, אזורים וצוותים ללא הגבלה.');
   }
 
   function showGateWelcomePanel() {
@@ -838,24 +851,29 @@ window.BillingEngine = (function () {
     }
     const owned = await pullOwnerOrganizations();
     const guestStats = window.TenantEngine.getGuestStatsSummary ? window.TenantEngine.getGuestStatsSummary() : { sitesCount: 0, ticketsCount: 0 };
+    const hasGuestData = (guestStats.sitesCount > 0 || guestStats.ticketsCount > 0);
+    const en = isEn();
 
-    // If user ALREADY owns a cloud workspace, switch smoothly into their existing cloud workspace
     if (owned && owned.length > 0) {
       window.TenantEngine.setActiveOrg({ ...owned[0], is_guest: false });
+      if (hasGuestData) {
+        checkoutSuccessBannerMsg = en
+          ? `Signed into your existing workspace "${owned[0].company_name}". Your previous guest data (${guestStats.sitesCount} sites, ${guestStats.ticketsCount} jobs) was kept safely in local storage on this device.`
+          : `התחברת לעסק הקיים שלך "${owned[0].company_name}". הנתונים שהזנת במצב האורח (${guestStats.sitesCount} אתרים, ${guestStats.ticketsCount} קריאות) נשמרו ולא נמחקו במכשיר.`;
+      }
       return true;
     }
 
-    // New cloud account: create real workspace in Supabase and migrate all local guest sites/tickets into it!
     const activeGuest = window.TenantEngine.getActiveOrg();
     const tplId = (window.TenantEngine.getLockedIndustry && window.TenantEngine.getLockedIndustry()) || (activeGuest && activeGuest.template_id) || 'maintenance';
     const newOrg = {
       id: window.TenantEngine.generateOrgId(),
       invite_code: window.TenantEngine.generateInviteCode(),
-      company_name: (activeGuest && activeGuest.company_name) || (isEn() ? 'My Maintenance' : 'ניהול התחזוקה שלי'),
+      company_name: (activeGuest && activeGuest.company_name) || (en ? 'My Maintenance' : 'ניהול התחזוקה שלי'),
       logo_url: (activeGuest && activeGuest.logo_url) || '',
       brand_color: (activeGuest && activeGuest.brand_color) || '#0f766e',
       template_id: tplId,
-      lang: (activeGuest && activeGuest.lang) || (isEn() ? 'en' : 'he'),
+      lang: (activeGuest && activeGuest.lang) || (en ? 'en' : 'he'),
       custom_labels: {},
       custom_categories: [],
       owner_user_id: currentAuthUser.id,
@@ -871,10 +889,10 @@ window.BillingEngine = (function () {
       const createdOrg = (res.data && res.data.id) ? { ...newOrg, ...res.data } : newOrg;
       await window.TenantEngine.migrateGuestLocalDataToOrg(sbClient, createdOrg);
       await pullOwnerOrganizations();
-      if (guestStats.sitesCount > 0 || guestStats.ticketsCount > 0) {
-        checkoutSuccessBannerMsg = isEn()
-          ? `Cloud account connected! ${guestStats.sitesCount} sites & ${guestStats.ticketsCount} work orders backed up automatically.`
-          : `החשבון חובר לענן בהצלחה! ${guestStats.sitesCount} אתרים ו-${guestStats.ticketsCount} קריאות גובו אוטומטית.`;
+      if (hasGuestData) {
+        checkoutSuccessBannerMsg = en
+          ? `Account created! Your ${guestStats.sitesCount} sites & ${guestStats.ticketsCount} work orders were transferred. Upgrade to Basic or above for continuous automatic cloud sync.`
+          : `החשבון נוצר בהצלחה! ${guestStats.sitesCount} האתרים ו-${guestStats.ticketsCount} הקריאות שלך הועברו לחשבון. לסנכרון ענן רציף בין מכשירים ניתן לשדרג לחבילת בסיס ומעלה.`;
       }
       return true;
     }
@@ -1260,6 +1278,7 @@ window.BillingEngine = (function () {
     try { sessionStorage.clear(); } catch (e) {}
     currentAuthUser = null;
     ownerOrgsCache = [];
+    ownerOrgsLoadedFromCloud = false;
     window.location.reload();
   }
 
@@ -1811,6 +1830,13 @@ window.BillingEngine = (function () {
     lastBlockedReason = '';
   }
 
+  function reRenderIfOpen() {
+    const modal = document.getElementById('billingModal');
+    if (modal && !modal.classList.contains('hidden')) {
+      renderBillingModalContent();
+    }
+  }
+
   function renderBillingModalContent() {
     const st = getStatus();
     const en = isEn();
@@ -1959,7 +1985,9 @@ window.BillingEngine = (function () {
         }
       ];
 
-      const promoBannerHtml = LAUNCH_PROMO.enabled
+      const inPlayApp = isRunningInPlayTwa();
+      const hasLivePlayPrices = inPlayApp && Object.keys(playSkuDetailsMap).length > 0;
+      const promoBannerHtml = (LAUNCH_PROMO.enabled && !hasLivePlayPrices)
         ? `
           <div class="md:col-span-3 bg-gradient-to-l from-rose-600 via-orange-500 to-amber-500 text-white rounded-2xl px-4 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2 text-xs sm:text-sm font-extrabold">
@@ -1973,7 +2001,6 @@ window.BillingEngine = (function () {
         `
         : '';
 
-      const inPlayApp = isRunningInPlayTwa();
       const billingCfgNow = getBillingConfig();
       const currentPlanRank = st.isPaid ? (PLAN_RANK[st.planId] || 0) : 0;
       const cardsHtml = tiers.map(({ plan, highlight, bullets_he, bullets_en }) => {
@@ -1986,15 +2013,19 @@ window.BillingEngine = (function () {
           ? playSkuDetailsMap[billingCfgNow.GOOGLE_PLAY_SKUS[skuKey]]
           : null;
         const livePlayPriceStr = (playItem && playItem.price) ? formatPlayStorePrice(playItem.price) : '';
-        const billedNote = billingCycleUi === 'yearly'
-          ? (pr.isPromo
-              ? (en
-                  ? `Billed ${pr.curSym}${formatMoneyNumber(pr.billedCurrent)}/yr <span class="line-through text-slate-400">${pr.curSym}${formatMoneyNumber(pr.billedRegular)}</span> (2 months free)`
-                  : `בחיוב שנתי ${pr.curSym}${formatMoneyNumber(pr.billedCurrent)} <span class="line-through text-slate-400">${pr.curSym}${formatMoneyNumber(pr.billedRegular)}</span> (חודשיים חינם)`)
-              : (en
-                  ? `Billed ${pr.curSym}${formatMoneyNumber(pr.billedCurrent)}/year (2 months free)`
-                  : `בחיוב שנתי ${pr.curSym}${formatMoneyNumber(pr.billedCurrent)} (חודשיים חינם)`))
-          : (en ? 'Billed monthly • Cancel anytime' : 'חיוב חודשי • ביטול בכל עת');
+        const billedNote = livePlayPriceStr
+          ? (billingCycleUi === 'yearly'
+              ? (en ? 'Billed yearly via Google Play • Cancel anytime' : 'חיוב שנתי דרך Google Play • ביטול בכל עת')
+              : (en ? 'Billed monthly via Google Play • Cancel anytime' : 'חיוב חודשי דרך Google Play • ביטול בכל עת'))
+          : (billingCycleUi === 'yearly'
+              ? (pr.isPromo
+                  ? (en
+                      ? `Billed ${pr.curSym}${formatMoneyNumber(pr.billedCurrent)}/yr <span class="line-through text-slate-400">${pr.curSym}${formatMoneyNumber(pr.billedRegular)}</span> (2 months free)`
+                      : `בחיוב שנתי ${pr.curSym}${formatMoneyNumber(pr.billedCurrent)} <span class="line-through text-slate-400">${pr.curSym}${formatMoneyNumber(pr.billedRegular)}</span> (חודשיים חינם)`)
+                  : (en
+                      ? `Billed ${pr.curSym}${formatMoneyNumber(pr.billedCurrent)}/year (2 months free)`
+                      : `בחיוב שנתי ${pr.curSym}${formatMoneyNumber(pr.billedCurrent)} (חודשיים חינם)`))
+              : (en ? 'Billed monthly • Cancel anytime' : 'חיוב חודשי • ביטול בכל עת'));
         const bullets = en ? bullets_en : bullets_he;
 
         const priceBlockHtml = livePlayPriceStr
@@ -2262,32 +2293,7 @@ window.BillingEngine = (function () {
   }
 
   function renderEnterpriseMenuQuickSwitcher() {
-    const wrap = document.getElementById('menuEnterpriseDeptsQuickBox');
-    const listEl = document.getElementById('menuEnterpriseDeptsQuickList');
-    if (!wrap || !listEl) return;
-
-    const st = getStatus();
-    const org = getActiveOrgSafe();
-    const isEnt = false;
-    wrap.classList.toggle('hidden', true);
-    if (!isEnt) return;
-
-    const en = isEn();
-    const rootId = org.parent_org_id || org.id;
-    const allDepts = (window.TenantEngine && window.TenantEngine.getSavedOrgsList)
-      ? window.TenantEngine.getSavedOrgsList().filter((o) => o && (o.id === rootId || o.parent_org_id === rootId))
-      : [org];
-
-    const items = allDepts.length ? allDepts : [org];
-    listEl.innerHTML = items.map((d) => {
-      const isCur = d.id === org.id;
-      return `
-        <button type="button" onclick="if(!${isCur}){ closeAppMenuModal(); TenantEngine.switchToSavedOrg('${escHtml(d.id)}'); }" class="w-full text-right px-2.5 py-2 rounded-xl border text-xs flex items-center justify-between gap-2 transition ${isCur ? 'bg-purple-700 text-white border-purple-700 font-extrabold shadow-xs' : 'bg-white hover:bg-purple-50 text-slate-800 border-purple-200 font-bold'}">
-          <span class="truncate">🏢 ${escHtml(d.company_name)}</span>
-          <span class="shrink-0 text-[10px] ${isCur ? 'bg-white/20 text-white px-2 py-0.5 rounded-full' : 'text-purple-800'}">${isCur ? (en ? 'Active' : 'פעיל') : (en ? 'Switch →' : 'עבור ◀')}</span>
-        </button>
-      `;
-    }).join('');
+    document.getElementById('menuEnterpriseDeptsQuickBox')?.classList.add('hidden');
   }
 
   function applyPlanUiAdaptation() {
@@ -2641,7 +2647,13 @@ window.BillingEngine = (function () {
       if (sbClient.auth && sbClient.auth.onAuthStateChange) {
         sbClient.auth.onAuthStateChange((_ev, session) => {
           currentAuthUser = (session && session.user) ? session.user : null;
-          renderOwnerAccountBadges();
+          if (!currentAuthUser) {
+            ownerOrgsCache = [];
+            ownerOrgsLoadedFromCloud = false;
+            refreshUi();
+          } else {
+            pullOwnerOrganizations().then(() => refreshUi()).catch(() => refreshUi());
+          }
         });
       }
     }
@@ -2670,6 +2682,7 @@ window.BillingEngine = (function () {
     refreshUi,
     openBillingModal,
     closeBillingModal,
+    reRenderIfOpen,
     setBillingCycle,
     startPlanCheckout,
     submitActivationCode,

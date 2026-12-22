@@ -3,115 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MultiOrder • Pricing &amp; Plans | תמחור וחבילות</title>
-  <meta name="description" content="MultiOrder – Cloud SaaS for Facility Maintenance, Work Orders, Field Technicians, Daily Routes & Branded WhatsApp Completion Cards. Start free forever, upgrade anytime." />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --brand: #0f766e;
-      --brand-dark: #115e59;
-      --brand-darker: #134e4a;
-      --bg: #f1f5f9;
-      --surface: #ffffff;
-      --text: #0f172a;
-      --muted: #475569;
-      --border: #e2e8f0;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: 'Heebo', 'Inter', system-ui, -apple-system, sans-serif;
-      line-height: 1.7;
-    }
-    html[dir="ltr"] body {
-      font-family: 'Inter', 'Heebo', system-ui, -apple-system, sans-serif;
-    }
-    a { color: var(--brand); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    .topbar {
-      position: sticky; top: 0; z-index: 20;
-      background: linear-gradient(270deg, #115e59 0%, #0f766e 55%, #047857 100%);
-      color: #fff;
-      box-shadow: 0 2px 12px rgba(15, 23, 42, 0.12);
-    }
-    .topbar-inner {
-      max-width: 980px; margin: 0 auto; padding: 12px 16px;
-      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-    }
-    .brand-link {
-      display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-weight: 800; font-size: 17px;
-    }
-    .brand-link:hover { text-decoration: none; opacity: 0.95; }
-    .brand-logo {
-      width: 36px; height: 36px; border-radius: 10px; background: #fff; padding: 3px;
-      display: flex; align-items: center; justify-content: center;
-    }
-    .brand-logo img { width: 100%; height: 100%; object-fit: contain; }
-    .nav-links { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .nav-btn {
-      color: rgba(255,255,255,0.92); font-size: 13px; font-weight: 700;
-      padding: 6px 11px; border-radius: 10px; transition: background 0.15s;
-    }
-    .nav-btn:hover { background: rgba(255,255,255,0.16); text-decoration: none; }
-    .nav-btn.active { background: rgba(255,255,255,0.22); color: #fff; }
-    .nav-cta {
-      background: #fff; color: var(--brand-darker); font-size: 13px; font-weight: 800;
-      padding: 7px 14px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.12);
-    }
-    .nav-cta:hover { background: #f0fdfa; text-decoration: none; }
-    .lang-btn {
-      background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.28);
-      font-size: 12px; font-weight: 800; padding: 6px 10px; border-radius: 10px; cursor: pointer;
-    }
-    .lang-btn:hover { background: rgba(255,255,255,0.25); }
-    .container { max-width: 860px; margin: 28px auto 48px; padding: 0 16px; }
-    .doc-card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
-      padding: 28px 26px; box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
-    }
-    .badge {
-      display: inline-block; background: #f0fdfa; color: var(--brand-dark);
-      border: 1px solid #99f6e4; font-size: 12px; font-weight: 800;
-      padding: 3px 10px; border-radius: 999px; margin-bottom: 8px;
-    }
-    h1 { margin: 4px 0 6px; font-size: 26px; font-weight: 800; color: var(--text); line-height: 1.25; }
-    .updated { font-size: 13px; color: var(--muted); font-weight: 600; margin: 0 0 20px; }
-    h2 {
-      margin: 24px 0 8px; font-size: 17px; font-weight: 800; color: var(--brand-darker);
-      padding-top: 14px; border-top: 1px solid #f1f5f9;
-    }
-    h2:first-of-type { border-top: none; padding-top: 0; }
-    p { margin: 0 0 10px; font-size: 14.5px; color: #334155; }
-    ul { margin: 6px 0 12px; padding-inline-start: 22px; color: #334155; font-size: 14.5px; }
-    li { margin-bottom: 6px; }
-    .callout {
-      background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 14px;
-      padding: 14px 16px; margin: 14px 0; font-size: 14px; color: #134e4a; font-weight: 600;
-    }
-    .callout-amber {
-      background: #fffbeb; border: 1px solid #fde68a; border-radius: 14px;
-      padding: 14px 16px; margin: 14px 0; font-size: 14px; color: #78350f; font-weight: 600;
-    }
-    .footer {
-      max-width: 980px; margin: 0 auto 36px; padding: 18px 16px 0;
-      border-top: 1px solid var(--border);
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
-      font-size: 12.5px; color: var(--muted); font-weight: 600;
-    }
-    .footer-links { display: flex; flex-wrap: wrap; gap: 14px; }
-    .lang-block.hidden-lang { display: none; }
-    @media (max-width: 640px) {
-      .doc-card { padding: 20px 16px; border-radius: 16px; }
-      h1 { font-size: 22px; }
-    }
-  </style>
-
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./pages-common.css?v=multiorder-v36" />
+  <title>MultiOrder • Pricing &amp; Plans | תמחור וחבילות</title>
+  <meta name="description" content="MultiOrder – Cloud SaaS for Facility Maintenance, Work Orders, Field Technicians, Daily Routes, Branded WhatsApp Completion Cards &amp; Boris Voice AI Assistant." />
   <style>
     .pricing-container { max-width: 1160px; margin: 28px auto 52px; padding: 0 16px; }
     .hero {
@@ -137,7 +35,6 @@
       font-weight: 800; font-size: 14px; padding: 12px 20px; border-radius: 14px;
     }
     .btn-ghost:hover { background: rgba(255,255,255,0.24); text-decoration: none; }
-
     .promo-strip {
       background: linear-gradient(270deg, #e11d48 0%, #f97316 55%, #f59e0b 100%);
       color: #fff; border-radius: 18px; padding: 12px 18px; margin-bottom: 18px;
@@ -145,20 +42,14 @@
       font-size: 13.5px; font-weight: 800; box-shadow: 0 4px 14px rgba(225, 29, 72, 0.18);
     }
     .promo-tag { background: rgba(0,0,0,0.22); padding: 4px 12px; border-radius: 999px; font-size: 12px; }
-
     .cycle-wrap { display: flex; justify-content: center; margin: 18px 0 22px; }
-    .cycle-toggle {
-      display: inline-flex; background: #e2e8f0; padding: 4px; border-radius: 14px; gap: 4px;
-    }
+    .cycle-toggle { display: inline-flex; background: #e2e8f0; padding: 4px; border-radius: 14px; gap: 4px; }
     .cycle-btn {
       border: none; background: transparent; color: #475569; font-weight: 800; font-size: 13px;
       padding: 8px 18px; border-radius: 11px; cursor: pointer; font-family: inherit;
     }
     .cycle-btn.active { background: #0f766e; color: #fff; box-shadow: 0 2px 6px rgba(15, 118, 110, 0.25); }
-
-    .plans-grid {
-      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 30px;
-    }
+    .plans-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 30px; }
     @media (max-width: 1060px) { .plans-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .plan-card {
       background: #fff; border: 2px solid #e2e8f0; border-radius: 22px; padding: 24px 20px;
@@ -185,32 +76,20 @@
     }
     .plan-cta:hover { opacity: 0.92; text-decoration: none; }
     .plan-card.popular .plan-cta { background: #0f766e; }
-
     .section-card {
       background: #fff; border: 1px solid #e2e8f0; border-radius: 22px; padding: 24px;
       margin-bottom: 22px; box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
     }
-    .section-title { font-size: 20px; font-weight: 800; margin: 0 0 14px; color: #0f172a; }
+    .section-title { font-size: 20px; font-weight: 800; margin: 0 0 14px; color: #0f172a; border: none; padding: 0; }
     .industries-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-    .ind-item {
-      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 16px; padding: 14px;
-      font-size: 13.5px; font-weight: 700; color: #0f172a;
-    }
-    .ind-item.custom { background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 100%); border: 1.5px dashed #6366f1; color: #312e81; }
+    .ind-item { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 16px; padding: 14px; font-size: 13.5px; font-weight: 700; color: #0f172a; }
     .ind-sub { display: block; font-size: 12px; font-weight: 500; color: #475569; margin-top: 4px; }
-
-    .features-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .feat-item { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px; font-size: 13.5px; color: #334155; }
-    .feat-item strong { display: block; color: #0f172a; margin-bottom: 3px; font-size: 14.5px; }
-
-    .faq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-    .faq-item { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px; }
-    .faq-item strong { display: block; font-size: 14px; color: #0f172a; margin-bottom: 4px; }
+    .features-grid, .faq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .feat-item, .faq-item { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px; font-size: 13.5px; color: #334155; }
+    .feat-item strong, .faq-item strong { display: block; color: #0f172a; margin-bottom: 4px; font-size: 14.5px; }
     .faq-item p { margin: 0; font-size: 13px; color: #475569; }
-
     @media (max-width: 860px) {
-      .plans-grid, .industries-grid { grid-template-columns: 1fr; }
-      .features-grid, .faq-grid { grid-template-columns: 1fr; }
+      .plans-grid, .industries-grid, .features-grid, .faq-grid { grid-template-columns: 1fr; }
       .hero h1 { font-size: 25px; }
     }
   </style>
@@ -227,6 +106,7 @@
         <a class="nav-btn" href="./terms.html" data-i18n-he="תנאי שימוש" data-i18n-en="Terms">תנאי שימוש</a>
         <a class="nav-btn" href="./privacy.html" data-i18n-he="פרטיות" data-i18n-en="Privacy">פרטיות</a>
         <a class="nav-btn" href="./refund.html" data-i18n-he="החזרים" data-i18n-en="Refunds">החזרים</a>
+        <a class="nav-btn" href="./delete-account.html" data-i18n-he="מחיקת חשבון" data-i18n-en="Delete Account">מחיקת חשבון</a>
         <button type="button" id="pageLangToggleBtn" class="lang-btn" onclick="togglePageLang()">🇺🇸 English</button>
         <a class="nav-cta" href="./index.html" data-i18n-he="כניסה לאפליקציה" data-i18n-en="Open App">כניסה לאפליקציה</a>
       </nav>
@@ -234,24 +114,21 @@
   </header>
 
   <main class="pricing-container">
-    <!-- HERO -->
     <section class="hero">
       <span class="hero-pill" data-i18n-he="✨ גרסה חינמית לתמיד (עד 10 אתרים) • ללא הרשמה וללא אשראי" data-i18n-en="✨ Free Forever Plan (Up to 10 Sites) • No Sign-Up or Credit Card">✨ גרסה חינמית לתמיד (עד 10 אתרים) • ללא הרשמה וללא אשראי</span>
       <h1 data-i18n-he="MultiOrder — ניהול תחזוקת מבנים וצוותי שטח בלי בלגן" data-i18n-en="MultiOrder — Facility Maintenance &amp; Field Ops SaaS">MultiOrder — ניהול תחזוקת מבנים וצוותי שטח בלי בלגן</h1>
-      <p data-i18n-he="מערכת אחת מסודרת לניהול קריאות שירות, טכנאי שטח, תיקי מבנה, סבב יומי וצ׳ק-ליסט העמסה לרכב, תמונות לפני/אחרי, כרטיסי סגירה ממותגים לוואטסאפ וסורק דוחות בטיחות — במחשב ובנייד." data-i18n-en="One clean workspace for work orders, field technicians, building profiles, daily service routes, van load checklists, before/after photos, branded WhatsApp completion cards, and inspection scanning — on Desktop &amp; Mobile.">מערכת אחת מסודרת לניהול קריאות שירות, טכנאי שטח, תיקי מבנה, סבב יומי וצ׳ק-ליסט העמסה לרכב, תמונות לפני/אחרי, כרטיסי סגירה ממותגים לוואטסאפ וסורק דוחות בטיחות — במחשב ובנייד.</p>
+      <p data-i18n-he="מערכת אחת מסודרת לניהול קריאות שירות, טכנאי שטח, תיקי מבנה, סבב יומי וצ׳ק-ליסט העמסה לרכב, תמונות לפני/אחרי, כרטיסי סגירה ממותגים לוואטסאפ, סורק דוחות והעוזר הקולי בוריס — במחשב ובנייד." data-i18n-en="One clean workspace for work orders, field technicians, building profiles, daily service routes, van load checklists, before/after photos, branded WhatsApp completion cards, inspection scanning &amp; Boris Voice AI — on Desktop &amp; Mobile.">מערכת אחת מסודרת לניהול קריאות שירות, טכנאי שטח, תיקי מבנה, סבב יומי וצ׳ק-ליסט העמסה לרכב, תמונות לפני/אחרי, כרטיסי סגירה ממותגים לוואטסאפ, סורק דוחות והעוזר הקולי בוריס — במחשב ובנייד.</p>
       <div class="hero-actions">
         <a class="btn-primary" href="./index.html" data-i18n-he="🚀 התחל בחינם ללא הרשמה" data-i18n-en="🚀 Start Free Without Sign-Up">🚀 התחל בחינם ללא הרשמה</a>
         <a class="btn-ghost" href="#plans" data-i18n-he="צפה בחבילות ומחירים" data-i18n-en="View Plans &amp; Pricing">צפה בחבילות ומחירים</a>
       </div>
     </section>
 
-    <!-- PROMO BANNER -->
     <div id="plans" class="promo-strip">
-      <span data-i18n-he="🔥 מבצע השקה • 50% הנחה על כל החבילות!" data-i18n-en="🔥 Launch Offer • 50% OFF All Plans!">🔥 מבצע השקה • 50% הנחה על כל החבילות!</span>
+      <span data-i18n-he="🔥 מבצע השקה • 50% הנחה על כל המנויים + 30 יום ניסיון חינם למנויים חדשים!" data-i18n-en="🔥 Launch Offer • 50% OFF All Plans + 30-Day Free Trial on New Paid Plans!">🔥 מבצע השקה • 50% הנחה על כל המנויים + 30 יום ניסיון חינם למנויים חדשים!</span>
       <span class="promo-tag" data-i18n-he="ביטול בכל עת • 14 ימי החזר כספי מלא" data-i18n-en="Cancel anytime • 14-day money-back guarantee">ביטול בכל עת • 14 ימי החזר כספי מלא</span>
     </div>
 
-    <!-- BILLING CYCLE TOGGLE -->
     <div class="cycle-wrap">
       <div class="cycle-toggle">
         <button type="button" id="cycleMonthlyBtn" class="cycle-btn active" onclick="setPricingCycle('monthly')" data-i18n-he="חיוב חודשי" data-i18n-en="Monthly">חיוב חודשי</button>
@@ -259,25 +136,22 @@
       </div>
     </div>
 
-    <!-- 3 PRICING CARDS -->
     <section id="pricingGrid" class="plans-grid"></section>
 
-    <!-- BUILT FOR BUILDING MAINTENANCE TEAMS -->
     <section class="section-card">
-      <h2 class="section-title" style="border:none;padding:0;" data-i18n-he="למי MultiOrder נבנתה במיוחד?" data-i18n-en="Built Specifically for Building Maintenance Teams">למי MultiOrder נבנתה במיוחד?</h2>
+      <h2 class="section-title" data-i18n-he="למי MultiOrder נבנתה במיוחד?" data-i18n-en="Built Specifically for Building Maintenance Teams">למי MultiOrder נבנתה במיוחד?</h2>
       <div class="industries-grid">
         <div class="ind-item">🏢 <span data-i18n-he="חברות ניהול ואחזקת מבנים" data-i18n-en="Property &amp; Building Management">חברות ניהול ואחזקת מבנים</span><span class="ind-sub" data-i18n-he="מעקב מסודר לפי בניין, כתובת, קוד שער ואחראי מבנה" data-i18n-en="Organized by building, address, access codes &amp; site contacts">מעקב מסודר לפי בניין, כתובת, קוד שער ואחראי מבנה</span></div>
         <div class="ind-item">🏫 <span data-i18n-he="רשתות מוסדות, גנים ועמותות" data-i18n-en="Multi-Site Institutions &amp; Campuses">רשתות מוסדות, גנים ועמותות</span><span class="ind-sub" data-i18n-he="ניהול עשרות ומאות אתרים לפי אזורים, מנהלי אזור וטכנאים" data-i18n-en="Manage dozens or hundreds of sites across regions &amp; managers">ניהול עשרות ומאות אתרים לפי אזורים, מנהלי אזור וטכנאים</span></div>
         <div class="ind-item">🛠️ <span data-i18n-he="קבלני תחזוקה, חשמל, מיזוג ואינסטלציה" data-i18n-en="HVAC, Plumbing &amp; Electrical Contractors">קבלני תחזוקה, חשמל, מיזוג ואינסטלציה</span><span class="ind-sub" data-i18n-he="קריאות דחופות, חלקים חסרים ברשימת קניות וניווט Waze ישיר" data-i18n-en="Urgent tickets, parts shopping list &amp; 1-tap Waze navigation">קריאות דחופות, חלקים חסרים ברשימת קניות וניווט Waze ישיר</span></div>
         <div class="ind-item">🛡️ <span data-i18n-he="טיפול בדוחות בטיחות וביקורת" data-i18n-en="Safety &amp; Inspection Punch Lists">טיפול בדוחות בטיחות וביקורת</span><span class="ind-sub" data-i18n-he="סריקת PDF או צילום דוח להמרה מהירה לקריאות תחזוקה" data-i18n-en="Scan PDF or photo reports directly into actionable work orders">סריקת PDF או צילום דוח להמרה מהירה לקריאות תחזוקה</span></div>
         <div class="ind-item">🗺️ <span data-i18n-he="מפת שליטה ארצית לפי אזורים" data-i18n-en="Interactive Regional Command Map">מפת שליטה ארצית לפי אזורים</span><span class="ind-sub" data-i18n-he="צפייה חיה בקריאות פתוחות ודחופות על גבי מפה אינטראקטיבית" data-i18n-en="Live map view of open &amp; urgent work orders across territories">צפייה חיה בקריאות פתוחות ודחופות על גבי מפה אינטראקטיבית</span></div>
-        <div class="ind-item">📋 <span data-i18n-he="פורטל שקוף לאחראי אתרים" data-i18n-en="Live Site-Contact Portal">פורטל שקוף לאחראי אתרים</span><span class="ind-sub" data-i18n-he="פתיחת קריאה עם תמונה ומעקב סטטוס חי בלי עשרות שיחות טלפון" data-i18n-en="Submit work orders with photos &amp; track live repair progress">פתיחת קריאה עם תמונה ומעקב סטטוס חי בלי עשרות שיחות טלפון</span></div>
+        <div class="ind-item">👷 <span data-i18n-he="בוריס — העוזר הקולי בשטח (פרימיום)" data-i18n-en="Boris — Voice AI Field Assistant (Premium)">בוריס — העוזר הקולי בשטח (פרימיום)</span><span class="ind-sub" data-i18n-he="פתיחה וסגירת קריאות, דוחות מרוכזים והוספה לסבב בדיבור חופשי" data-i18n-en="Open/close tickets, generate reports &amp; plan routes hands-free by voice">פתיחה וסגירת קריאות, דוחות מרוכזים והוספה לסבב בדיבור חופשי</span></div>
       </div>
     </section>
 
-    <!-- KEY CAPABILITIES -->
     <section class="section-card">
-      <h2 class="section-title" style="border:none;padding:0;" data-i18n-he="הכל במקום אחד — בלי טפסים מנייר ובלי הודעות שהולכות לאיבוד" data-i18n-en="Everything in One Workspace — Zero Paperwork">הכל במקום אחד — בלי טפסים מנייר ובלי הודעות שהולכות לאיבוד</h2>
+      <h2 class="section-title" data-i18n-he="הכל במקום אחד — בלי טפסים מנייר ובלי הודעות שהולכות לאיבוד" data-i18n-en="Everything in One Workspace — Zero Paperwork">הכל במקום אחד — בלי טפסים מנייר ובלי הודעות שהולכות לאיבוד</h2>
       <div class="features-grid">
         <div class="feat-item">
           <strong data-i18n-he="🚐 מסלול יומי + צ׳ק-ליסט העמסה חכם" data-i18n-en="🚐 Daily Route &amp; Smart Loadout Checklist">🚐 מסלול יומי + צ׳ק-ליסט העמסה חכם</strong>
@@ -289,22 +163,21 @@
         </div>
         <div class="feat-item">
           <strong data-i18n-he="📡 עובד גם אופליין + מכונת זמן לגיבוי" data-i18n-en="📡 Offline-Ready + Cloud Time Machine">📡 עובד גם אופליין + מכונת זמן לגיבוי</strong>
-          <span data-i18n-he="שמירה מקומית במקלטים/חניונים וסנכרון אוטומטי בענן, כולל סל מחזור וייצוא JSON/CSV בכל עת." data-i18n-en="Works offline in basements and syncs automatically, with deleted-items trash and full JSON/CSV export.">שמירה מקומית במקלטים/חניונים וסנכרון אוטומטי בענן, כולל סל מחזור וייצוא JSON/CSV בכל עת.</span>
+          <span data-i18n-he="שמירה מקומית במקלטים/חניונים וסנכרון אוטומטי בענן למנויים, כולל סל מחזור וייצוא JSON/CSV בכל עת." data-i18n-en="Works offline in basements and syncs automatically to the cloud on paid plans, with trash recovery &amp; full JSON/CSV export.">שמירה מקומית במקלטים/חניונים וסנכרון אוטומטי בענן למנויים, כולל סל מחזור וייצוא JSON/CSV בכל עת.</span>
         </div>
         <div class="feat-item">
-          <strong data-i18n-he="🔐 3 רמות הרשאה (צוות / מזמין / מנהל)" data-i18n-en="🔐 3 Role Levels (Crew / Client / Manager)">🔐 3 רמות הרשאה (צוות / מזמין / מנהל)</strong>
-          <span data-i18n-he="ממשק מותאם לכל תפקיד עם פורטל לקוחות/מזמינים לפתיחת קריאות ומעקב שקוף בזמן אמת." data-i18n-en="Dedicated views per role including a Client/Requester portal for live status tracking.">ממשק מותאם לכל תפקיד עם פורטל לקוחות/מזמינים לפתיחת קריאות ומעקב שקוף בזמן אמת.</span>
+          <strong data-i18n-he="🔐 3 רמות הרשאה (צוות / אחראי אתר / מנהל)" data-i18n-en="🔐 3 Role Levels (Crew / Site Contact / Manager)">🔐 3 רמות הרשאה (צוות / אחראי אתר / מנהל)</strong>
+          <span data-i18n-he="ממשק מותאם לכל תפקיד עם הצטרפות צוות ישירה בקוד הזמנה ופורטל אחראי אתרים למעקב חי." data-i18n-en="Dedicated views per role with 1-tap invite-code team joining and a live Site Contact tracking portal.">ממשק מותאם לכל תפקיד עם הצטרפות צוות ישירה בקוד הזמנה ופורטל אחראי אתרים למעקב חי.</span>
         </div>
       </div>
     </section>
 
-    <!-- FAQ -->
     <section class="section-card">
-      <h2 class="section-title" style="border:none;padding:0;" data-i18n-he="שאלות נפוצות על מנויים ותשלומים" data-i18n-en="Billing &amp; Subscription FAQ">שאלות נפוצות על מנויים ותשלומים</h2>
+      <h2 class="section-title" data-i18n-he="שאלות נפוצות על מנויים ותשלומים" data-i18n-en="Billing &amp; Subscription FAQ">שאלות נפוצות על מנויים ותשלומים</h2>
       <div class="faq-grid">
         <div class="faq-item">
-          <strong data-i18n-he="האם הגרסה החינמית באמת בחינם וללא אשראי?" data-i18n-en="Is the Free plan really free with no credit card?">האם הגרסה החינמית באמת בחינם וללא אשראי?</strong>
-          <p data-i18n-he="כן. נרשמים ומתחילים לעבוד מיד בחינם עם עד 10 אתרים ולו״ז ליום אחד — ללא הגבלת זמן וללא הזנת אשראי. כשתרצו עוד אתרים, צוות, טווח לו״ז גדול יותר או כלי פרו — משדרגים בלחיצה." data-i18n-en="Yes. Sign up and start working free forever with up to 10 sites and a 1-day schedule — no credit card required. Upgrade anytime for more sites, crew, longer schedules &amp; Pro tools.">כן. נרשמים ומתחילים לעבוד מיד בחינם עם עד 10 אתרים ולו״ז ליום אחד — ללא הגבלת זמן וללא הזנת אשראי. כשתרצו עוד אתרים, צוות, טווח לו״ז גדול יותר או כלי פרו — משדרגים בלחיצה.</p>
+          <strong data-i18n-he="האם הגרסה החינמית באמת בחינם וללא הרשמה?" data-i18n-en="Is the Free plan really free with no sign-up or credit card?">האם הגרסה החינמית באמת בחינם וללא הרשמה?</strong>
+          <p data-i18n-he="כן. לוחצים על &quot;התחל בחינם ללא הרשמה&quot; ומתחילים לעבוד מיד עם עד 10 אתרים ולו״ז יומי (נשמר מקומית במכשיר), ללא אשראי וללא הגבלת זמן. לסנכרון ענן בין מכשירים, צוותים וכלים מתקדמים — מתחברים ומשדרגים בכל עת (כולל 30 יום ניסיון חינם למנויים חדשים)." data-i18n-en="Yes. Tap &quot;Start Free Without Sign-Up&quot; to begin immediately with up to 10 sites and a daily schedule saved locally on your device — no credit card required. Sign in and upgrade anytime for cloud sync, field teams &amp; Pro tools (with a 30-day free trial on new paid subscriptions).">כן. לוחצים על &quot;התחל בחינם ללא הרשמה&quot; ומתחילים לעבוד מיד עם עד 10 אתרים ולו״ז יומי (נשמר מקומית במכשיר), ללא אשראי וללא הגבלת זמן. לסנכרון ענן בין מכשירים, צוותים וכלים מתקדמים — מתחברים ומשדרגים בכל עת (כולל 30 יום ניסיון חינם למנויים חדשים).</p>
         </div>
         <div class="faq-item">
           <strong data-i18n-he="איך מתבצעת הסליקה והאם מקבלים חשבונית?" data-i18n-en="How are payments processed and invoiced?">איך מתבצעת הסליקה והאם מקבלים חשבונית?</strong>
@@ -312,7 +185,7 @@
         </div>
         <div class="faq-item">
           <strong data-i18n-he="מה קורה אם מבטלים מנוי?" data-i18n-en="What happens if I cancel?">מה קורה אם מבטלים מנוי?</strong>
-          <p data-i18n-he="ניתן לבטל בכל עת ללא קנסות. הגישה נמשכת עד סוף התקופה ששולמה, ויש גם החזר כספי מלא תוך 14 יום כמפורט במדיניות ההחזרים." data-i18n-en="Cancel anytime with zero fees. Access continues through the end of your billing period, backed by our 14-day money-back guarantee.">ניתן לבטל בכל עת ללא קנסות. הגישה נמשכת עד סוף התקופה ששולמה, ויש גם החזר כספי מלא תוך 14 יום כמפורט במדיניות ההחזרים.</p>
+          <p data-i18n-he="ניתן לבטל בכל עת ללא קנסות. הגישה נמשכת עד סוף התקופה ששולמה, ואחריה החשבון חוזר לתנאי החבילה החינמית (או מצב צפייה בלבד אם חורגים מ-10 אתרים) — כך שכל הנתונים נשארים זמינים לייצוא. בנוסף יש החזר כספי מלא תוך 14 יום בווב." data-i18n-en="Cancel anytime with zero fees. Access continues until the end of your paid period, then reverts to Free limits (or Read-Only if above 10 sites so your data stays exportable). Web subscriptions also carry a 14-day money-back guarantee.">ניתן לבטל בכל עת ללא קנסות. הגישה נמשכת עד סוף התקופה ששולמה, ואחריה החשבון חוזר לתנאי החבילה החינמית (או מצב צפייה בלבד אם חורגים מ-10 אתרים) — כך שכל הנתונים נשארים זמינים לייצוא. בנוסף יש החזר כספי מלא תוך 14 יום בווב.</p>
         </div>
         <div class="faq-item">
           <strong data-i18n-he="איך יוצרים קשר לתמיכה או שאלות?" data-i18n-en="How do I contact support?">איך יוצרים קשר לתמיכה או שאלות?</strong>
@@ -329,7 +202,8 @@
       <a href="./terms.html" data-i18n-he="תנאי שימוש" data-i18n-en="Terms of Service">תנאי שימוש</a>
       <a href="./privacy.html" data-i18n-he="מדיניות פרטיות" data-i18n-en="Privacy Policy">מדיניות פרטיות</a>
       <a href="./refund.html" data-i18n-he="מדיניות החזרים" data-i18n-en="Refund Policy">מדיניות החזרים</a>
-      <a href="./index.html" data-i18n-he="כניסה למערכת" data-i18n-en="Sign In">כניסה למערכת</a>
+      <a href="./delete-account.html" data-i18n-he="מחיקת חשבון ונתונים" data-i18n-en="Delete Account &amp; Data">מחיקת חשבון ונתונים</a>
+      <a href="./index.html" data-i18n-he="כניסה למערכת" data-i18n-en="Open App">כניסה למערכת</a>
     </div>
   </footer>
 
@@ -337,60 +211,47 @@
     var currentCycle = 'monthly';
     var PLANS_DATA = [
       {
-        id: 'free',
-        isFree: true,
-        popular: false,
-        color: '#475569',
-        name_he: 'חינם (התחלה)',
-        name_en: 'Free',
-        badge_he: 'חינם לתמיד',
-        badge_en: 'Free Forever',
+        id: 'free', isFree: true, popular: false, color: '#475569',
+        name_he: 'חינם (התחלה)', name_en: 'Free',
+        badge_he: 'חינם לתמיד', badge_en: 'Free Forever',
         reg_ils_mo: 0, reg_ils_yr: 0, ils_mo: 0, ils_yr: 0,
         reg_usd_mo: 0, reg_usd_yr: 0, usd_mo: 0, usd_yr: 0,
         bullets_he: [
           '👤 משתמש אחד (בעל העסק)',
           '📍 עד 10 אתרים / מבנים • אזור 1',
           '📅 תכנון לו״ז ליום אחד (היום)',
-          '🛠️ ניהול קריאות תחזוקה, תמונות וניווט'
+          '💾 שמירה מקומית במכשיר • ללא הרשמה וללא אשראי'
         ],
         bullets_en: [
           '👤 1 Owner User (Solo)',
           '📍 Up to 10 Sites / Buildings • 1 Region',
           '📅 1-day schedule (Today)',
-          '🛠️ Work orders, photos & GPS navigation'
+          '💾 Saved locally on device • No sign-up or credit card'
         ]
       },
       {
-        id: 'starter',
-        popular: false,
-        color: '#059669',
-        name_he: 'בסיס (עצמאי)',
-        name_en: 'Basic (Solo)',
-        badge_he: 'עצמאי',
-        badge_en: 'Solo',
+        id: 'starter', popular: false, color: '#059669',
+        name_he: 'בסיס (עצמאי)', name_en: 'Basic (Solo)',
+        badge_he: 'עצמאי', badge_en: 'Solo',
         reg_ils_mo: 49, reg_ils_yr: 490, ils_mo: 25, ils_yr: 250,
         reg_usd_mo: 12, reg_usd_yr: 120, usd_mo: 6, usd_yr: 60,
         bullets_he: [
           '👤 משתמש אחד (בעל העסק)',
           '📍 עד 30 אתרים / מבנים • אזור 1',
           '📅 תכנון לו״ז עד 3 ימים קדימה',
-          '☁️ סנכרון ענן, ניהול קריאות וגיבוי מלא'
+          '☁️ סנכרון ענן אוטומטי בין מחשב ונייד וגיבוי מלא'
         ],
         bullets_en: [
           '👤 1 Owner User (Solo)',
           '📍 Up to 30 Sites / Buildings • 1 Region',
           '📅 Schedule up to 3 days ahead',
-          '☁️ Cloud sync, work orders & full backup'
+          '☁️ Automatic PC &amp; Mobile cloud sync + full backup'
         ]
       },
       {
-        id: 'business',
-        popular: true,
-        color: '#0284c7',
-        name_he: 'עסקים וצוותים',
-        name_en: 'Business & Teams',
-        badge_he: 'הכי פופולרי',
-        badge_en: 'Most Popular',
+        id: 'business', popular: true, color: '#0284c7',
+        name_he: 'עסקים וצוותים', name_en: 'Business &amp; Teams',
+        badge_he: 'הכי פופולרי', badge_en: 'Most Popular',
         reg_ils_mo: 149, reg_ils_yr: 1490, ils_mo: 75, ils_yr: 750,
         reg_usd_mo: 39, reg_usd_yr: 390, usd_mo: 19, usd_yr: 190,
         bullets_he: [
@@ -403,30 +264,26 @@
           '👥 Up to 8 Field Techs + Site Contact Portal',
           '📍 Up to 100 Sites / Buildings • 5 Regions',
           '📅 Schedule up to 7 days ahead (1 week)',
-          '🎨 Custom Branding, WhatsApp Cards, Route, Map, Scanner & CSV'
+          '🎨 Custom Branding, WhatsApp Cards, Route, Map, Scanner &amp; CSV'
         ]
       },
       {
-        id: 'enterprise',
-        popular: false,
-        color: '#7c3aed',
-        name_he: 'פרימיום (ללא הגבלה)',
-        name_en: 'Premium (Unlimited)',
-        badge_he: 'ללא הגבלה',
-        badge_en: 'Unlimited',
+        id: 'enterprise', popular: false, color: '#7c3aed',
+        name_he: 'פרימיום (ללא הגבלה)', name_en: 'Premium (Unlimited)',
+        badge_he: 'ללא הגבלה', badge_en: 'Unlimited',
         reg_ils_mo: 390, reg_ils_yr: 3900, ils_mo: 195, ils_yr: 1950,
         reg_usd_mo: 99, reg_usd_yr: 990, usd_mo: 49, usd_yr: 490,
         bullets_he: [
           '♾️ ללא הגבלת אתרים, מבנים, טכנאים ואזורים',
           '📅 תכנון לו״ז ללא הגבלת ימים קדימה',
-          '🗺️ מפת שליטה ארצית מלאה ומנהלי אזורים',
-          '⚡ כל כלי הפרו, גיבויים ומיתוג מלא ללא תקרה'
+          '👷 העוזר האישי בוריס (פקודות קול וטקסט בשטח — שם מותאם אישית)',
+          '🗺️ מפת שליטה ארצית, מנהלי אזורים וכל כלי הפרו ללא תקרה'
         ],
         bullets_en: [
-          '♾️ Unlimited Sites, Buildings, Techs & Regions',
+          '♾️ Unlimited Sites, Buildings, Techs &amp; Regions',
           '📅 Unlimited schedule planning horizon',
-          '🗺️ Full Multi-Region Command Map & Area Managers',
-          '⚡ All Pro Tools, Backups & Custom Branding with zero caps'
+          '👷 Boris Voice AI Field Assistant (Voice &amp; text commands, custom name)',
+          '🗺️ Full Regional Command Map, Area Managers &amp; all Pro tools'
         ]
       }
     ];
@@ -453,7 +310,7 @@
               ? (en
                   ? 'Billed ' + sym + fmtNum(curYr) + '/yr (regular ' + sym + fmtNum(regYr) + ') • 2 months free'
                   : 'בחיוב שנתי ' + sym + fmtNum(curYr) + ' (במקום ' + sym + fmtNum(regYr) + ') • חודשיים חינם')
-              : (en ? 'Billed monthly • Cancel anytime' : 'חיוב חודשי • ביטול בכל עת'));
+              : (en ? '30-day free trial • Billed monthly • Cancel anytime' : '30 יום ניסיון חינם • חיוב חודשי • ביטול בכל עת'));
         var bullets = en ? p.bullets_en : p.bullets_he;
         var priceTopHtml = p.isFree
           ? '<div class="price-old-row"><span class="discount-chip" style="background:#f1f5f9;color:#334155;border-color:#cbd5e1;">' + (en ? 'Start Here' : 'מתחילים כאן') + '</span></div>' +
@@ -468,7 +325,7 @@
             '</div>';
         var ctaLbl = p.isFree
           ? (en ? 'Start Free Without Sign-Up →' : 'התחל בחינם ללא הרשמה ◀')
-          : (en ? 'Start Free & Upgrade Anytime →' : 'התחל חינם ושדרג בכל עת ◀');
+          : (en ? 'Start 30-Day Free Trial →' : 'התחל 30 יום ניסיון חינם ◀');
 
         return (
           '<div class="plan-card' + (p.popular ? ' popular' : '') + '">' +
@@ -498,50 +355,6 @@
       renderPricingCards();
     };
   </script>
-
-  <script>
-    (function () {
-      var KEY = 'multiorder_ui_lang_v1';
-      function detectLang() {
-        try {
-          var p = new URLSearchParams(window.location.search).get('lang');
-          if (p === 'en' || p === 'he') return p;
-        } catch (e) {}
-        try {
-          var s = localStorage.getItem(KEY);
-          if (s === 'en' || s === 'he') return s;
-        } catch (e) {}
-        var nav = (navigator.language || '').toLowerCase();
-        if (nav.indexOf('he') === 0 || nav.indexOf('iw') === 0) return 'he';
-        if (nav.indexOf('en') === 0) return 'en';
-        return 'he';
-      }
-      function applyLang(lang) {
-        var isEn = lang === 'en';
-        document.documentElement.lang = isEn ? 'en' : 'he';
-        document.documentElement.dir = isEn ? 'ltr' : 'rtl';
-        document.querySelectorAll('[data-lang-block]').forEach(function (el) {
-          var match = el.getAttribute('data-lang-block') === lang;
-          el.classList.toggle('hidden-lang', !match);
-        });
-        document.querySelectorAll('[data-i18n-he]').forEach(function (el) {
-          el.textContent = isEn ? (el.getAttribute('data-i18n-en') || '') : (el.getAttribute('data-i18n-he') || '');
-        });
-        var btn = document.getElementById('pageLangToggleBtn');
-        if (btn) btn.textContent = isEn ? '🇮🇱 עברית' : '🇺🇸 English';
-        window.__moPageLang = lang;
-        if (typeof window.onPageLangChanged === 'function') {
-          window.onPageLangChanged(lang);
-        }
-      }
-      window.togglePageLang = function () {
-        var next = window.__moPageLang === 'en' ? 'he' : 'en';
-        try { localStorage.setItem(KEY, next); } catch (e) {}
-        applyLang(next);
-      };
-      applyLang(detectLang());
-    })();
-  </script>
-
+  <script src="./pages-lang.js?v=multiorder-v36"></script>
 </body>
 </html>

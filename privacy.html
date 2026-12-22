@@ -3,114 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Privacy Policy • מדיניות פרטיות – MultiOrder</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --brand: #0f766e;
-      --brand-dark: #115e59;
-      --brand-darker: #134e4a;
-      --bg: #f1f5f9;
-      --surface: #ffffff;
-      --text: #0f172a;
-      --muted: #475569;
-      --border: #e2e8f0;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: 'Heebo', 'Inter', system-ui, -apple-system, sans-serif;
-      line-height: 1.7;
-    }
-    html[dir="ltr"] body {
-      font-family: 'Inter', 'Heebo', system-ui, -apple-system, sans-serif;
-    }
-    a { color: var(--brand); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    .topbar {
-      position: sticky; top: 0; z-index: 20;
-      background: linear-gradient(270deg, #115e59 0%, #0f766e 55%, #047857 100%);
-      color: #fff;
-      box-shadow: 0 2px 12px rgba(15, 23, 42, 0.12);
-    }
-    .topbar-inner {
-      max-width: 980px; margin: 0 auto; padding: 12px 16px;
-      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-    }
-    .brand-link {
-      display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-weight: 800; font-size: 17px;
-    }
-    .brand-link:hover { text-decoration: none; opacity: 0.95; }
-    .brand-logo {
-      width: 36px; height: 36px; border-radius: 10px; background: #fff; padding: 3px;
-      display: flex; align-items: center; justify-content: center;
-    }
-    .brand-logo img { width: 100%; height: 100%; object-fit: contain; }
-    .nav-links { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .nav-btn {
-      color: rgba(255,255,255,0.92); font-size: 13px; font-weight: 700;
-      padding: 6px 11px; border-radius: 10px; transition: background 0.15s;
-    }
-    .nav-btn:hover { background: rgba(255,255,255,0.16); text-decoration: none; }
-    .nav-btn.active { background: rgba(255,255,255,0.22); color: #fff; }
-    .nav-cta {
-      background: #fff; color: var(--brand-darker); font-size: 13px; font-weight: 800;
-      padding: 7px 14px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.12);
-    }
-    .nav-cta:hover { background: #f0fdfa; text-decoration: none; }
-    .lang-btn {
-      background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.28);
-      font-size: 12px; font-weight: 800; padding: 6px 10px; border-radius: 10px; cursor: pointer;
-    }
-    .lang-btn:hover { background: rgba(255,255,255,0.25); }
-    .container { max-width: 860px; margin: 28px auto 48px; padding: 0 16px; }
-    .doc-card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
-      padding: 28px 26px; box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
-    }
-    .badge {
-      display: inline-block; background: #f0fdfa; color: var(--brand-dark);
-      border: 1px solid #99f6e4; font-size: 12px; font-weight: 800;
-      padding: 3px 10px; border-radius: 999px; margin-bottom: 8px;
-    }
-    h1 { margin: 4px 0 6px; font-size: 26px; font-weight: 800; color: var(--text); line-height: 1.25; }
-    .updated { font-size: 13px; color: var(--muted); font-weight: 600; margin: 0 0 20px; }
-    h2 {
-      margin: 24px 0 8px; font-size: 17px; font-weight: 800; color: var(--brand-darker);
-      padding-top: 14px; border-top: 1px solid #f1f5f9;
-    }
-    h2:first-of-type { border-top: none; padding-top: 0; }
-    p { margin: 0 0 10px; font-size: 14.5px; color: #334155; }
-    ul { margin: 6px 0 12px; padding-inline-start: 22px; color: #334155; font-size: 14.5px; }
-    li { margin-bottom: 6px; }
-    .callout {
-      background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 14px;
-      padding: 14px 16px; margin: 14px 0; font-size: 14px; color: #134e4a; font-weight: 600;
-    }
-    .callout-amber {
-      background: #fffbeb; border: 1px solid #fde68a; border-radius: 14px;
-      padding: 14px 16px; margin: 14px 0; font-size: 14px; color: #78350f; font-weight: 600;
-    }
-    .footer {
-      max-width: 980px; margin: 0 auto 36px; padding: 18px 16px 0;
-      border-top: 1px solid var(--border);
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
-      font-size: 12.5px; color: var(--muted); font-weight: 600;
-    }
-    .footer-links { display: flex; flex-wrap: wrap; gap: 14px; }
-    .lang-block.hidden-lang { display: none; }
-    @media (max-width: 640px) {
-      .doc-card { padding: 20px 16px; border-radius: 16px; }
-      h1 { font-size: 22px; }
-    }
-  </style>
-
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./pages-common.css?v=multiorder-v36" />
+  <title>Privacy Policy • מדיניות פרטיות – MultiOrder</title>
 </head>
 <body>
   <header class="topbar">
@@ -124,6 +22,7 @@
         <a class="nav-btn" href="./terms.html" data-i18n-he="תנאי שימוש" data-i18n-en="Terms">תנאי שימוש</a>
         <a class="nav-btn active" href="./privacy.html" data-i18n-he="פרטיות" data-i18n-en="Privacy">פרטיות</a>
         <a class="nav-btn" href="./refund.html" data-i18n-he="החזרים" data-i18n-en="Refunds">החזרים</a>
+        <a class="nav-btn" href="./delete-account.html" data-i18n-he="מחיקת חשבון" data-i18n-en="Delete Account">מחיקת חשבון</a>
         <button type="button" id="pageLangToggleBtn" class="lang-btn" onclick="togglePageLang()">🇺🇸 English</button>
         <a class="nav-cta" href="./index.html" data-i18n-he="כניסה לאפליקציה" data-i18n-en="Open App">כניסה לאפליקציה</a>
       </nav>
@@ -137,44 +36,50 @@
       <h1>מדיניות פרטיות – MultiOrder</h1>
       <p class="updated">עודכן לאחרונה: דצמבר 2026</p>
 
-      <p>ב-<strong>MultiOrder</strong> אנו מכבדים את פרטיותך ומחויבים להגן על המידע האישי והעסקי שלך. מסמך זה מפרט איזה מידע נאסף, כיצד אנו משתמשים בו ומהן זכויותיך.</p>
+      <p>ב-<strong>MultiOrder</strong> אנו מכבדים את פרטיותך ומחויבים להגן על המידע האישי והעסקי שלך. מסמך זה מפרט איזה מידע נאסף, כיצד אנו משתמשים בו, אילו ספקי משנה מעבדים אותו ומהן זכויותיך.</p>
 
       <h2>1. המידע שאנו אוספים</h2>
       <ul>
-        <li><strong>פרטי חשבון ואימות:</strong> בעת הרשמה או התחברות (באימייל וסיסמה או באמצעות Google Sign-In), אנו שומרים את כתובת האימייל ומזהה המשתמש הייחודי לצורך זיהוי, שיוך לסביבת העבודה וסנכרון בין מכשירים.</li>
-        <li><strong>נתונים תפעוליים של העסק:</strong> מידע שאתה וצוותך מזינים מרצונכם — כגון משימות, אתרים/יעדים, כתובות, נקודות GPS שאתה בוחר לשמור, רשימות ציוד/קניות, תמונות עבודה (לפני/אחרי), לוחות זמנים והגדרות מיתוג (לוגו ושם עסק).</li>
+        <li><strong>מצב חינמי ללא הרשמה (Guest):</strong> איננו אוספים פרטי זיהוי אישיים. הנתונים שאתה מזין נשמרים מקומית במכשירך בלבד עד שתבחר לפתוח חשבון ענן.</li>
+        <li><strong>פרטי חשבון ואימות:</strong> בעת הרשמה או התחברות (באימייל וסיסמה או באמצעות Google Sign-In), אנו שומרים את כתובת האימייל ומזהה המשתמש הייחודי לצורך אימות, שיוך לסביבת העבודה וסנכרון בין מכשירים.</li>
+        <li><strong>נתונים תפעוליים של העסק:</strong> מידע שאתה וצוותך מזינים מרצונכם — כגון קריאות שירות, אתרים/מבנים, כתובות, אנשי קשר וקודי גישה לשער, נקודות GPS שאתה בוחר לשמור, רשימות ציוד וקניות, תמונות עבודה (לפני/אחרי), לוחות זמנים והגדרות מיתוג (לוגו ושם עסק).</li>
+        <li><strong>קלט קולי והרשאת מיקרופון (מנויי פרימיום — העוזר בוריס):</strong> בעת לחיצה יזומה על כפתור המיקרופון בבוריס, הדפדפן ממיר את הדיבור לטקסט (Web Speech API) כדי להפעיל פקודות או שאלות באפליקציה. איננו מקליטים אודיו ברקע ואיננו שומרים הקלטות קול גולמיות של המשתמש.</li>
         <li><strong>נתוני מנוי:</strong> סוג החבילה, תוקף המנוי ומזהי מנוי מספק הסליקה. <strong>איננו אוספים ואיננו שומרים פרטי כרטיס אשראי.</strong></li>
       </ul>
 
-      <h2>2. כיצד אנו משתמשים במידע</h2>
+      <h2>2. שימוש בבינה מלאכותית (בוריס) ושמירת זיכרון ארגוני</h2>
+      <p>במנוי פרימיום, כאשר משתמש מפעיל באופן יזום את העוזר <strong>בוריס</strong>, טקסט הפקודה והקשר תפעולי רלוונטי מהארגון (שמות אתרים, קריאות פתוחות, צוות ולוח זמנים) נשלחים בצורה מאובטחת דרך שרת Supabase אל <strong>Google Gemini API</strong> לצורך הבנת הפקודה, ניסוח תשובה והפקת קול דיבור (TTS). כמו כן נשמרות עובדות עבודה ותיקונים שאושרו על ידי המשתמש בטבלאות מבודדות לפי הארגון (<code>boris_memory</code> / <code>boris_corrections</code>) לשיפור הדיוק בשטח. הנתונים אינם נמכרים ואינם משותפים בין ארגונים שונים.</p>
+
+      <h2>3. כיצד אנו משתמשים במידע</h2>
       <ul>
         <li>הפעלת האפליקציה, סנכרון בזמן אמת בין חברי הצוות וגיבוי בענן.</li>
-        <li>הפרדה הרמטית בין ארגונים (כל חברה ניגשת אך ורק לנתונים המשוייכים ל-<code>organization_id</code> שלה).</li>
-        <li>ניהול תקופת הניסיון, החבילה הפעילה ותמיכה טכנית לפי פנייתך.</li>
-        <li><strong>אפס מכירת מידע:</strong> איננו מוכרים, משכירים או משתפים את המידע שלך עם גורמי פרסום או צדדים שלישיים למטרות שיווק.</li>
+        <li>הפרדה בין ארגונים (כל חברה ניגשת אך ורק לנתונים המשויכים ל-<code>organization_id</code> שלה).</li>
+        <li>המרת כתובות רחוב לקואורדינטות על המפה (Geocoding) וסריקת דוחות (OCR/PDF מתבצעים מקומית בדפדפן שלך).</li>
+        <li>ניהול המנוי, תקופת הניסיון ומענה לפניות תמיכה.</li>
+        <li><strong>אפס מכירת מידע:</strong> איננו מוכרים, משכירים או משתפים את המידע שלך עם גורמי פרסום.</li>
       </ul>
 
-      <h2>3. עיבוד תשלומים וספקי תשתית</h2>
-      <p>אנו נעזרים בספקי תשתית מוכרים ומאובטחים לצורך הפעלת השירות:</p>
+      <h2>4. ספקי תשתית, סליקה וצדדים שלישיים</h2>
       <ul>
-        <li><strong>Supabase:</strong> אימות משתמשים, מסד נתונים מאובטח בענן ואחסון תמונות.</li>
-        <li><strong>ספקי סליקה (Merchant of Record):</strong> תשלומי Web מעובדים על ידי Lemon Squeezy או Paddle, ותשלומי אנדרואיד דרך Google Play Billing. ספקים אלו מעבדים את פרטי התשלום ישירות תחת תקני אבטחה מחמירים (PCI-DSS).</li>
-        <li><strong>מפות וניווט:</strong> תצוגת המפה עושה שימוש ב-OpenStreetMap / Esri / Leaflet, וקישורי הניווט מפנים ל-Waze או Google Maps לפי בחירת המשתמש.</li>
+        <li><strong>Supabase:</strong> אימות משתמשים, מסד נתונים בענן, Edge Functions ואחסון תמונות.</li>
+        <li><strong>Google Gemini / שירותי קול (TTS):</strong> עיבוד פקודות והפקת קול לעוזר בוריס (למנויי פרימיום בלבד בעת הפעלה יזומה).</li>
+        <li><strong>ספקי סליקה (Merchant of Record):</strong> תשלומי Web מעובדים על ידי Lemon Squeezy או Paddle, ותשלומי אנדרואיד דרך Google Play Billing תחת תקן PCI-DSS.</li>
+        <li><strong>מפות, איתור כתובות וניווט:</strong> תצוגת המפה עושה שימוש ב-OpenStreetMap / Esri / Leaflet; פעולת "דייק כתובות" שולחת כתובת רחוב ויישוב בלבד לשירותי Geocoding (ArcGIS / Komoot Photon / OpenStreetMap Nominatim); וקישורי הניווט מפנים ל-Waze או Google Maps לפי בחירתך.</li>
       </ul>
 
-      <h2>4. אחסון מקומי במכשיר ועבודה אופליין</h2>
-      <p>לצורך מהירות ותמיכה בעבודה בשטח ללא קליטה, האפליקציה שומרת עותק מקומי מוצפן/מבודד בדפדפן (<code>localStorage</code> / <code>Service Worker</code>). תוכל להסיר את כל הנתונים המקומיים מהמכשיר בכל רגע דרך כפתור <strong>"הסר מהמכשיר"</strong> או <strong>"נקה מכשיר"</strong> בתוך האפליקציה.</p>
+      <h2>5. אחסון מקומי במכשיר ועבודה אופליין</h2>
+      <p>לצורך מהירות ותמיכה בעבודה בשטח ללא קליטה, האפליקציה שומרת עותק מקומי מבודד בדפדפן (<code>localStorage</code>, <code>IndexedDB</code> ו-<code>Service Worker</code>). תוכל להסיר את כל הנתונים המקומיים מהמכשיר בכל רגע דרך כפתור <strong>"הסר מהמכשיר"</strong> או <strong>"נקה מכשיר"</strong> בתוך האפליקציה.</p>
 
-      <h2>5. זכויותיך, ייצוא ומחיקת מידע</h2>
+      <h2>6. זכויותיך, ייצוא ומחיקת חשבון ונתונים</h2>
       <ul>
         <li><strong>ייצוא נתונים:</strong> באפשרותך להוריד בכל עת גיבוי מלא של כל נתוני העסק (JSON / CSV) מתוך מסך הגיבוי והשחזור.</li>
-        <li><strong>מחיקה מלאה:</strong> ניתן לבקש מחיקה מלאה וצמיתה של החשבון וכל נתוני הארגון מהענן בפנייה למייל <a href="mailto:mmmiki10@gmail.com"><strong>mmmiki10@gmail.com</strong></a>. הבקשה תטופל תוך עד 14 ימי עסקים.</li>
+        <li><strong>מחיקה מלאה או חלקית:</strong> ניתן לבקש מחיקה מלאה של החשבון וכל נתוני הארגון מהענן (כולל תמונות וזיכרון בוריס) בהתאם להנחיות ב<a href="./delete-account.html"><strong>עמוד מחיקת החשבון והנתונים</strong></a> או במייל <a href="mailto:mmmiki10@gmail.com"><strong>mmmiki10@gmail.com</strong></a>. הבקשה תטופל תוך עד <strong>14 ימי עסקים</strong>.</li>
       </ul>
 
-      <h2>6. קטינים</h2>
+      <h2>7. קטינים</h2>
       <p>MultiOrder היא מערכת עסקית (B2B) ואינה מיועדת לשימוש קטינים מתחת לגיל 16.</p>
 
-      <h2>7. יצירת קשר בנושא פרטיות</h2>
+      <h2>8. יצירת קשר בנושא פרטיות</h2>
       <p>לכל שאלה או בקשה הנוגעת לפרטיות ואבטחת מידע: <a href="mailto:mmmiki10@gmail.com"><strong>mmmiki10@gmail.com</strong></a>.</p>
     </article>
 
@@ -184,43 +89,50 @@
       <h1>Privacy Policy – MultiOrder</h1>
       <p class="updated">Last updated: December 2026</p>
 
-      <p>At <strong>MultiOrder</strong>, we respect your privacy and are committed to protecting your personal and operational data. This policy explains what data we collect, how we use it, and your rights.</p>
+      <p>At <strong>MultiOrder</strong>, we respect your privacy and are committed to protecting your personal and operational data. This policy explains what data we collect, how we use it, which sub-processors process it, and your rights.</p>
 
       <h2>1. Information We Collect</h2>
       <ul>
-        <li><strong>Account &amp; Authentication Data:</strong> When you sign up or sign in (via Email/Password or Google Sign-In), we collect your email address and account ID strictly for authentication, workspace ownership, and cross-device syncing.</li>
-        <li><strong>Operational Workspace Data:</strong> Information you and your team choose to enter — such as tasks, destinations/sites, addresses, user-saved GPS pins, supply/shopping lists, work photos (before/after), schedules, and workspace branding (logo and company name).</li>
-        <li><strong>Subscription Metadata:</strong> Active plan tier, renewal dates, and payment provider subscription IDs. <strong>We never collect or store your credit card numbers.</strong></li>
+        <li><strong>Free Local Mode (No Sign-Up):</strong> We collect no personal identity data. Everything you enter stays locally on your device until you choose to create a cloud account.</li>
+        <li><strong>Account &amp; Authentication Data:</strong> When you sign up or sign in (via Email/Password or Google Sign-In), we store your email address and account ID strictly for authentication, workspace ownership, and cross-device syncing.</li>
+        <li><strong>Operational Workspace Data:</strong> Information you and your team choose to enter — such as work orders, sites/buildings, street addresses, site contacts and access codes, user-saved GPS pins, supply/shopping lists, work photos (before/after), schedules, and workspace branding (logo and company name).</li>
+        <li><strong>Voice Input &amp; Microphone Permission (Premium — Boris Assistant):</strong> Only when you actively tap the microphone button inside Boris, your browser converts speech to text (Web Speech API) to run field commands or questions. We never record background audio and never store raw voice recordings of users.</li>
+        <li><strong>Subscription Metadata:</strong> Active plan tier, renewal dates, and payment provider subscription IDs. <strong>We never collect or store credit card numbers.</strong></li>
       </ul>
 
-      <h2>2. How We Use Your Information</h2>
+      <h2>2. AI Assistant (Boris) &amp; Organization Memory</h2>
+      <p>On the Premium plan, when a user intentionally submits a command or question to <strong>Boris</strong>, the prompt text and relevant workspace context (matching sites, open work orders, crew names, and schedule items) are transmitted securely via Supabase Edge Functions to the <strong>Google Gemini API</strong> to parse the request, generate a response, and synthesize speech audio (TTS). Approved operational facts and corrections may be saved per organization in isolated tables (<code>boris_memory</code> / <code>boris_corrections</code>) to improve accuracy. Workspace data is never sold or shared across organizations.</p>
+
+      <h2>3. How We Use Your Information</h2>
       <ul>
         <li>To operate the application, provide real-time multi-device team sync, and maintain cloud backups.</li>
-        <li>To enforce strict tenant isolation so each company only accesses data scoped to its own <code>organization_id</code>.</li>
+        <li>To enforce tenant isolation so each company only accesses data scoped to its own <code>organization_id</code>.</li>
+        <li>To geocode street addresses onto your map (note: PDF &amp; OCR report scanning runs locally in your browser).</li>
         <li>To manage free trials, active subscriptions, and respond to support requests.</li>
         <li><strong>No Data Selling:</strong> We never sell, rent, or share personal or business data with third-party advertisers.</li>
       </ul>
 
-      <h2>3. Payment Processing &amp; Infrastructure Sub-Processors</h2>
+      <h2>4. Infrastructure, Payment &amp; Third-Party Sub-Processors</h2>
       <ul>
-        <li><strong>Supabase:</strong> Secure cloud database, user authentication, and media storage.</li>
-        <li><strong>Payment Providers (Merchant of Record):</strong> Web checkouts are processed by Lemon Squeezy or Paddle, and Android subscriptions by Google Play Billing, under PCI-DSS compliant security standards.</li>
-        <li><strong>Maps &amp; Navigation:</strong> Map views use OpenStreetMap / Esri / Leaflet tiles, and navigation links open Waze or Google Maps at your request.</li>
+        <li><strong>Supabase:</strong> Cloud database, user authentication, Edge Functions, and media storage.</li>
+        <li><strong>Google Gemini / Speech TTS Providers:</strong> Natural-language command parsing and voice synthesis for Boris (Premium users only, on explicit user invocation).</li>
+        <li><strong>Payment Providers (Merchant of Record):</strong> Web checkouts are processed by Lemon Squeezy or Paddle, and Android subscriptions by Google Play Billing, under PCI-DSS security standards.</li>
+        <li><strong>Maps, Geocoding &amp; Navigation:</strong> Map tiles load from OpenStreetMap / Esri / Leaflet; optional address geocoding sends only the street address and city to ArcGIS / Komoot Photon / OpenStreetMap Nominatim; navigation links open Waze or Google Maps at your request.</li>
       </ul>
 
-      <h2>4. Local Storage &amp; Offline Support</h2>
-      <p>To support fast performance and offline field work, MultiOrder caches workspace data locally in your browser (<code>localStorage</code> and <code>Service Worker</code>). You can erase all local data from any device anytime using the <strong>"Remove from Device"</strong> or <strong>"Wipe Device"</strong> controls inside the app.</p>
+      <h2>5. Local Device Storage &amp; Offline Support</h2>
+      <p>To support fast performance and offline field work, MultiOrder caches workspace data locally in your browser (<code>localStorage</code>, <code>IndexedDB</code>, and <code>Service Worker</code>). You can erase all local data from any device anytime using the <strong>"Remove from Device"</strong> or <strong>"Wipe Device"</strong> controls inside the app.</p>
 
-      <h2>5. Your Rights, Export &amp; Account Deletion</h2>
+      <h2>6. Your Rights, Export &amp; Account Deletion</h2>
       <ul>
         <li><strong>Data Portability:</strong> Workspace managers can export a full JSON backup or CSV report at any time directly inside the app.</li>
-        <li><strong>Complete Deletion:</strong> You may request permanent deletion of your account and all cloud workspace data by emailing <a href="mailto:mmmiki10@gmail.com"><strong>mmmiki10@gmail.com</strong></a>. Requests are completed within 14 business days.</li>
+        <li><strong>Full or Partial Deletion:</strong> You may request permanent deletion of your account and all cloud workspace data (including photos and Boris memory) by following the steps on our <a href="./delete-account.html"><strong>Account &amp; Data Deletion page</strong></a> or emailing <a href="mailto:mmmiki10@gmail.com"><strong>mmmiki10@gmail.com</strong></a>. Verified requests are completed within <strong>14 business days</strong>.</li>
       </ul>
 
-      <h2>6. Children's Privacy</h2>
+      <h2>7. Children's Privacy</h2>
       <p>MultiOrder is a B2B business tool and is not intended for children under the age of 16.</p>
 
-      <h2>7. Privacy Contact</h2>
+      <h2>8. Privacy Contact</h2>
       <p>For privacy inquiries or data deletion requests, contact: <a href="mailto:mmmiki10@gmail.com"><strong>mmmiki10@gmail.com</strong></a>.</p>
     </article>
   </main>
@@ -232,53 +144,10 @@
       <a href="./terms.html" data-i18n-he="תנאי שימוש" data-i18n-en="Terms of Service">תנאי שימוש</a>
       <a href="./privacy.html" data-i18n-he="מדיניות פרטיות" data-i18n-en="Privacy Policy">מדיניות פרטיות</a>
       <a href="./refund.html" data-i18n-he="מדיניות החזרים" data-i18n-en="Refund Policy">מדיניות החזרים</a>
-      <a href="./index.html" data-i18n-he="כניסה למערכת" data-i18n-en="Sign In">כניסה למערכת</a>
+      <a href="./delete-account.html" data-i18n-he="מחיקת חשבון ונתונים" data-i18n-en="Delete Account &amp; Data">מחיקת חשבון ונתונים</a>
+      <a href="./index.html" data-i18n-he="כניסה למערכת" data-i18n-en="Open App">כניסה למערכת</a>
     </div>
   </footer>
-
-  <script>
-    (function () {
-      var KEY = 'multiorder_ui_lang_v1';
-      function detectLang() {
-        try {
-          var p = new URLSearchParams(window.location.search).get('lang');
-          if (p === 'en' || p === 'he') return p;
-        } catch (e) {}
-        try {
-          var s = localStorage.getItem(KEY);
-          if (s === 'en' || s === 'he') return s;
-        } catch (e) {}
-        var nav = (navigator.language || '').toLowerCase();
-        if (nav.indexOf('he') === 0 || nav.indexOf('iw') === 0) return 'he';
-        if (nav.indexOf('en') === 0) return 'en';
-        return 'he';
-      }
-      function applyLang(lang) {
-        var isEn = lang === 'en';
-        document.documentElement.lang = isEn ? 'en' : 'he';
-        document.documentElement.dir = isEn ? 'ltr' : 'rtl';
-        document.querySelectorAll('[data-lang-block]').forEach(function (el) {
-          var match = el.getAttribute('data-lang-block') === lang;
-          el.classList.toggle('hidden-lang', !match);
-        });
-        document.querySelectorAll('[data-i18n-he]').forEach(function (el) {
-          el.textContent = isEn ? (el.getAttribute('data-i18n-en') || '') : (el.getAttribute('data-i18n-he') || '');
-        });
-        var btn = document.getElementById('pageLangToggleBtn');
-        if (btn) btn.textContent = isEn ? '🇮🇱 עברית' : '🇺🇸 English';
-        window.__moPageLang = lang;
-        if (typeof window.onPageLangChanged === 'function') {
-          window.onPageLangChanged(lang);
-        }
-      }
-      window.togglePageLang = function () {
-        var next = window.__moPageLang === 'en' ? 'he' : 'en';
-        try { localStorage.setItem(KEY, next); } catch (e) {}
-        applyLang(next);
-      };
-      applyLang(detectLang());
-    })();
-  </script>
-
+  <script src="./pages-lang.js?v=multiorder-v36"></script>
 </body>
 </html>

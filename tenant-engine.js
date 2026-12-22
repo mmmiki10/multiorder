@@ -6,6 +6,18 @@ window.TenantEngine = (function () {
   // מתג נעילת תחום לתצוגה החיצונית — שנה ל-'' (מחרוזת ריקה) כדי לפתוח מחדש את כל 5 התחומים
   const LOCKED_INDUSTRY = 'maintenance';
 
+  function escHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[c]);
+  }
+  function escAttr(str) {
+    return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function escJsStr(str) {
+    return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;').replace(/\r|\n/g, ' ');
+  }
+
   const BRAND_COLOR_PRESETS = [
     { name: 'טורקיז', hex: '#0f766e' },
     { name: 'כחול עסקי', hex: '#0284c7' },
@@ -18,259 +30,6 @@ window.TenantEngine = (function () {
   ];
 
   const BUILTIN_TEMPLATES = {
-    delivery: {
-      id: 'delivery',
-      version: 2,
-      name_he: 'שליחויות והפצה',
-      name_en: 'Deliveries & Logistics',
-      icon: '📦',
-      default_color: '#d97706',
-      labels: {
-        site: 'יעד / לקוח',
-        sites: 'יעדים',
-        allSites: 'כל היעדים',
-        siteShort: 'יעד',
-        siteIcon: '📍',
-        itemsIcon: '📦',
-        task: 'משלוח',
-        tasks: 'משלוחים',
-        taskShort: 'משלוח',
-        taskNew: 'פתיחת משלוח חדש',
-        worker: 'שליח',
-        workers: 'שליחים',
-        requester: 'מוקד / שולח',
-        manager: 'סדרן הפצה',
-        managers: 'סדרני הפצה',
-        items: 'חבילות וציוד הפצה',
-        issueField: 'פרטי משלוח / חבילה',
-        issuePlaceholder: 'לדוגמה: 2 קרטונים שביר / מעטפת מסמכים דחופה / איסוף חבילה',
-        domainAction: 'שליחויות והפצה',
-        vehicle: 'רכב הפצה',
-        routeTitle: 'קו החלוקה של היום',
-        routeShort: 'קו חלוקה',
-        shoppingTitle: 'ציוד הפצה וחבילות',
-        shoppingShort: 'ציוד והפצה',
-        contactFileTitle: 'כרטיס לקוח / יעד',
-        contactNameLabel: 'שם איש קשר / מקבל:',
-        gateCodeLabel: '🔑 קוד כניסה / קומה / שער:',
-        siteNotesLabel: '📝 הנחיות מסירה קבועות (שעות קבלה, חניה, פריקה):',
-        summaryNotesLabel: 'הערות מסירה:',
-        summaryNotesPlaceholder: 'לדוגמה: נמסר לידי הלקוח / הושאר בעמדת הקבלה...',
-        regionDefault: 'אזור הפצה'
-      },
-      statuses: {
-        'פתוחה': { label: 'ממתין לאיסוף', icon: '📦', doneBtn: '' },
-        'בטיפול': { label: 'בדרך ליעד', icon: '🚚', doneBtn: '' },
-        'ממתין לחלק': { label: 'ממתין לתיאום', icon: '📞', doneBtn: '' },
-        'טופלה': { label: 'נמסר', icon: '✅', doneBtn: '✅ סמן כנמסר' }
-      },
-      photos: {
-        before: 'צילום איסוף',
-        after: 'הוכחת מסירה',
-        beforeShort: 'איסוף',
-        afterShort: 'מסירה ✓',
-        beforeOnly: 'צילום איסוף חבילה',
-        afterOnly: 'הוכחת מסירה ליעד ✓',
-        newTaskPhoto: 'צילום איסוף / חבילה'
-      },
-      categories: ['משלוח רגיל', 'משלוח אקספרס', 'שביר / מיוחד', 'איסוף והחזרה', 'מסמכים', 'כללי'],
-      categoryIcons: {
-        'משלוח רגיל': '📦',
-        'משלוח אקספרס': '⚡',
-        'שביר / מיוחד': '🍷',
-        'איסוף והחזרה': '🔄',
-        'מסמכים': '📄',
-        'כללי': '🚚'
-      },
-      categoryRules: [
-        { cat: 'משלוח אקספרס', words: ['אקספרס', 'בהול', 'דחוף', 'מיידי', 'היום', 'אולטרה'] },
-        { cat: 'שביר / מיוחד', words: ['שביר', 'זכוכית', 'עדין', 'קירור', 'מקרר', 'מיוחד', 'כבד', 'משטח'] },
-        { cat: 'איסוף והחזרה', words: ['איסוף', 'החזרה', 'החלפה', 'זיכוי', 'חזרה'] },
-        { cat: 'מסמכים', words: ['מסמך', 'מסמכים', 'מעטפה', 'חוזה', 'חתימה', 'צ׳ק', 'חשבונית'] },
-        { cat: 'משלוח רגיל', words: ['חבילה', 'חבילות', 'ארגז', 'קרטון', 'משלוח', 'שקית', 'ציוד'] }
-      ],
-      quickTags: [
-        { cat: 'משלוח רגיל', prefix: 'משלוח חבילה - ', prio: null, icon: '📦', label: 'משלוח רגיל', cls: 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200' },
-        { cat: 'משלוח אקספרס', prefix: 'משלוח אקספרס דחוף - ', prio: 'דחופה', icon: '⚡', label: 'אקספרס דחוף', cls: 'bg-rose-50 hover:bg-rose-100 text-rose-900 border-rose-200' },
-        { cat: 'שביר / מיוחד', prefix: 'משלוח שביר / מיוחד - ', prio: 'גבוהה', icon: '🍷', label: 'שביר / מיוחד', cls: 'bg-purple-50 hover:bg-purple-100 text-purple-900 border-purple-200' },
-        { cat: 'איסוף והחזרה', prefix: 'איסוף והחזרה - ', prio: null, icon: '🔄', label: 'איסוף / החזרה', cls: 'bg-sky-50 hover:bg-sky-100 text-sky-900 border-sky-200' },
-        { cat: 'מסמכים', prefix: 'מסירת מסמכים - ', prio: null, icon: '📄', label: 'מסמכים / מעטפה', cls: 'bg-teal-50 hover:bg-teal-100 text-teal-900 border-teal-200' },
-        { cat: 'כללי', prefix: 'משלוח בתיאום מראש - ', prio: null, icon: '📞', label: 'בתיאום מראש', cls: 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300' }
-      ],
-      presetMaterials: [
-        'חבילות', 'מדבקות כתובת', 'ארגזים', 'ציוד קשירה', 'ניילון נצמד',
-        'מדבקות שביר', 'שקיות אטימה', 'עגלת משא', 'סרט הדבקה', 'תעודות משלוח',
-        'רצועות ראצ׳ט', 'שמיכות הגנה', 'מעטפות מרופדות', 'עט סימון'
-      ],
-      materialsDict: [
-        { id: 'dl-pkg', category: 'משלוח רגיל', label: 'חבילות / ארגזים / קרטונים', keywords: ['חבילה', 'חבילות', 'ארגז', 'קרטון', 'משלוח'], materials: ['חבילות', 'ארגזים', 'מדבקות כתובת', 'סרט הדבקה', 'תעודות משלוח'] },
-        { id: 'dl-fragile', category: 'שביר / מיוחד', label: 'שביר / ציוד עדין', keywords: ['שביר', 'זכוכית', 'עדין', 'מכשיר', 'מסך'], materials: ['מדבקות שביר', 'ניילון נצמד', 'שמיכות הגנה', 'ציוד קשירה'] },
-        { id: 'dl-heavy', category: 'שביר / מיוחד', label: 'משטח / ציוד כבד', keywords: ['כבד', 'משטח', 'גדול', 'פריקה', 'קומות'], materials: ['עגלת משא', 'רצועות ראצ׳ט', 'ציוד קשירה'] },
-        { id: 'dl-docs', category: 'מסמכים', label: 'מסמכים / מעטפות / חתימה', keywords: ['מסמך', 'מסמכים', 'מעטפה', 'חוזה', 'חתימה'], materials: ['שקיות אטימה', 'מעטפות מרופדות', 'תעודות משלוח', 'עט סימון'] },
-        { id: 'dl-pickup', category: 'איסוף והחזרה', label: 'איסוף והחזרה', keywords: ['איסוף', 'החזרה', 'החלפה'], materials: ['מדבקות כתובת', 'שקיות אטימה', 'סרט הדבקה', 'תעודות משלוח'] }
-      ],
-      scanner: {
-        mode: 'delivery_list',
-        enableSanitationFilter: false,
-        title: 'קליטת רשימת משלוחים / צ׳קליסט מסירה',
-        subtitle: 'המרת רשימת כתובות, קו חלוקה או צילום תעודות משלוח ליעדים ומשלוחים מסודרים',
-        menuLabel: 'קליטת רשימת משלוחים / צ׳קליסט',
-        placeholder: 'צלם דף חלוקה, העלה PDF או הדבק כאן רשימת משלוחים (שורה לכל משלוח)...\nלדוגמה:\n1. א.ב. ציוד - פתח תקווה - 3 ארגזים רגיל\n2. משלוח אקספרס דחוף - מעטפת מסמכים לחתימה\n3. קרטון שביר ללקוח דנה - לתאם טלפונית לפני הגעה',
-        typeOptions: [
-          { value: 'auto', label: '📦 רשימת משלוחים / קו חלוקה' },
-          { value: 'checklist', label: '📋 צ׳קליסט מסירה ואיסופים' }
-        ],
-        maintTabTitle: '📦 משלוחים לשיבוץ',
-        ignoredTabTitle: '🚫 שורות שסוננו',
-        sourceDefault: 'רשימת משלוחים'
-      },
-      requesterPresets: [
-        { icon: '📦', label: 'החבילה מוכנה לאיסוף', text: 'החבילה מוכנה ומחכה לאיסוף מיידי' },
-        { icon: '🕐', label: 'שעות קבלה עד 16:00', text: 'הלקוח זמין לקבלת המשלוח היום עד השעה 16:00' },
-        { icon: '📞', label: 'להתקשר לפני הגעה', text: 'נא להתקשר ללקוח 15 דקות לפני הגעה ליעד' },
-        { icon: '📍', label: 'עדכון כתובת / הערה', text: 'עדכון חשוב לכתובת או להנחיות המסירה' }
-      ],
-      card: {
-        doneTitle: 'אישור מסירה והשלמת משלוח',
-        activeTitle: 'עדכון סטטוס משלוח',
-        multiDoneTitle: 'סיכום מסירות והפצה',
-        multiActiveTitle: 'דוח סטטוס משלוחים',
-        siteHeader: 'יעד / לקוח',
-        summaryLabel: 'הערות מסירה:',
-        itemsLabel: 'חבילות וציוד:',
-        defaultDoneNote: 'המשלוח נמסר ליעד בשלמותו.',
-        modalTitle: 'כרטיס אישור מסירה ממותג',
-        modalSub: 'תמונה מעוצבת עם הלוגו שלך והוכחת מסירה לשליחה ללקוח או למוקד'
-      },
-      csvHeaders: ['מזהה', 'אזור', 'יישוב', 'יעד/לקוח', 'כתובת', 'סוג משלוח', 'פרטי משלוח', 'דחיפות', 'סטטוס', 'שליח', 'תאריך פתיחה', 'ימים פתוח', 'תאריך מסירה', 'נמסר ע״י', 'חבילות/ציוד', 'הערות']
-    },
-
-    cleaning: {
-      id: 'cleaning',
-      version: 2,
-      name_he: 'ניקיון ואחזקה',
-      name_en: 'Cleaning Services',
-      icon: '🧹',
-      default_color: '#0284c7',
-      labels: {
-        site: 'נכס / משרד',
-        sites: 'נכסים',
-        allSites: 'כל הנכסים',
-        siteShort: 'נכס',
-        siteIcon: '🏢',
-        itemsIcon: '🧴',
-        task: 'משימת ניקיון',
-        tasks: 'משימות ניקיון',
-        taskShort: 'משימה',
-        taskNew: 'פתיחת משימת ניקיון חדשה',
-        worker: 'עובד/ת ניקיון',
-        workers: 'צוות ניקיון',
-        requester: 'אחראי נכס',
-        manager: 'מנהל עבודה',
-        managers: 'מנהלי עבודה',
-        items: 'חומרי ניקוי וציוד',
-        issueField: 'פירוט משימת הניקיון',
-        issuePlaceholder: 'לדוגמה: שטיפה יסודית + חיטוי חדרי רחצה / ניקוי חלונות',
-        domainAction: 'ניקיון ואחזקה',
-        vehicle: 'עגלה / רכב ניקיון',
-        routeTitle: 'מסלול הניקיון של היום',
-        routeShort: 'מסלול ניקיון',
-        shoppingTitle: 'חומרי ניקוי והצטיידות',
-        shoppingShort: 'חומרי ניקוי',
-        contactFileTitle: 'כרטיס נכס / משרד',
-        contactNameLabel: 'שם אחראי נכס:',
-        gateCodeLabel: '🔑 קוד כניסה / אזעקה / מפתח:',
-        siteNotesLabel: '📝 הנחיות ניקיון קבועות (מחסן חומרים, שעות כניסה, דגשים):',
-        summaryNotesLabel: 'סיכום ניקיון:',
-        summaryNotesPlaceholder: 'תאר בקצרה מה נוקה והושלם בנכס...',
-        regionDefault: 'אזור שירות'
-      },
-      statuses: {
-        'פתוחה': { label: 'ממתין', icon: '⏳', doneBtn: '' },
-        'בטיפול': { label: 'בניקיון', icon: '🧹', doneBtn: '' },
-        'ממתין לחלק': { label: 'חסר חומר', icon: '🧴', doneBtn: '' },
-        'טופלה': { label: 'הושלם', icon: '✅', doneBtn: '✅ סמן כהושלם' }
-      },
-      photos: {
-        before: 'מצב לפני ניקיון',
-        after: 'אישור אחרי ניקיון',
-        beforeShort: 'לפני ניקיון',
-        afterShort: 'אחרי ניקיון ✓',
-        beforeOnly: 'תיעוד מצב לפני ניקיון',
-        afterOnly: 'אישור מצב אחרי ניקיון ✓',
-        newTaskPhoto: 'צילום מצב לפני ניקיון'
-      },
-      categories: ['ניקיון שוטף', 'פוליש והברקה', 'חלונות וזכוכיות', 'חיטוי וחדרי רחצה', 'ניקיון אחרי שיפוץ', 'כללי'],
-      categoryIcons: {
-        'ניקיון שוטף': '🧹',
-        'פוליש והברקה': '✨',
-        'חלונות וזכוכיות': '🪟',
-        'חיטוי וחדרי רחצה': '🧴',
-        'ניקיון אחרי שיפוץ': '🏗️',
-        'כללי': '🧽'
-      },
-      categoryRules: [
-        { cat: 'פוליש והברקה', words: ['פוליש', 'הברקה', 'וקס', 'קריסטל', 'מכונת שטיפה'] },
-        { cat: 'חלונות וזכוכיות', words: ['חלון', 'חלונות', 'זכוכית', 'ויטרינה', 'מראה', 'תריס'] },
-        { cat: 'חיטוי וחדרי רחצה', words: ['חיטוי', 'שירותים', 'אסלה', 'כיור', 'אבנית', 'ריח', 'מטבחון'] },
-        { cat: 'ניקיון אחרי שיפוץ', words: ['שיפוץ', 'אבק בנייה', 'צבע', 'טיח', 'רובה', 'יסודי'] },
-        { cat: 'ניקיון שוטף', words: ['שוטף', 'שטיפה', 'טאטוא', 'שאיבה', 'פחים', 'משרד', 'לובי'] }
-      ],
-      quickTags: [
-        { cat: 'ניקיון שוטף', prefix: 'ניקיון שוטף - ', prio: null, icon: '🧹', label: 'ניקיון שוטף', cls: 'bg-sky-50 hover:bg-sky-100 text-sky-900 border-sky-200' },
-        { cat: 'חיטוי וחדרי רחצה', prefix: 'חיטוי וניקוי חדרי רחצה - ', prio: null, icon: '🧴', label: 'חיטוי ושירותים', cls: 'bg-teal-50 hover:bg-teal-100 text-teal-900 border-teal-200' },
-        { cat: 'חלונות וזכוכיות', prefix: 'ניקוי חלונות וזכוכיות - ', prio: null, icon: '🪟', label: 'חלונות וזכוכיות', cls: 'bg-cyan-50 hover:bg-cyan-100 text-cyan-900 border-cyan-200' },
-        { cat: 'פוליש והברקה', prefix: 'פוליש והברקת רצפות - ', prio: null, icon: '✨', label: 'פוליש והברקה', cls: 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200' },
-        { cat: 'ניקיון אחרי שיפוץ', prefix: 'ניקיון יסודי אחרי שיפוץ - ', prio: 'גבוהה', icon: '🏗️', label: 'אחרי שיפוץ', cls: 'bg-orange-50 hover:bg-orange-100 text-orange-900 border-orange-200' },
-        { cat: 'כללי', prefix: 'ניקיון דחוף / מפגע - ', prio: 'דחופה', icon: '🚨', label: 'ניקיון דחוף', cls: 'bg-rose-50 hover:bg-rose-100 text-rose-900 border-rose-200' }
-      ],
-      presetMaterials: [
-        'נוזל רצפות', 'אקונומיקה', 'נוזל חלונות', 'מטליות מיקרופייבר', 'שקיות אשפה עבות',
-        'כפפות חד-פעמיות', 'מגב ומטאטא', 'מסיר אבנית', 'מסיר שומנים', 'תרסיס חיטוי',
-        'סקוץ׳', 'נייר תעשייתי', 'שואב אבק', 'ווקס / פוליש'
-      ],
-      materialsDict: [
-        { id: 'cl-floor', category: 'ניקיון שוטף', label: 'שטיפת רצפות וניקיון שוטף', keywords: ['שטיפה', 'רצפה', 'שוטף', 'לובי', 'משרד'], materials: ['נוזל רצפות', 'מגב ומטאטא', 'מטליות מיקרופייבר', 'שקיות אשפה עבות'] },
-        { id: 'cl-san', category: 'חיטוי וחדרי רחצה', label: 'חיטוי ושירותים', keywords: ['חיטוי', 'שירותים', 'אסלה', 'כיור', 'אבנית'], materials: ['אקונומיקה', 'מסיר אבנית', 'תרסיס חיטוי', 'כפפות חד-פעמיות'] },
-        { id: 'cl-glass', category: 'חלונות וזכוכיות', label: 'חלונות וזכוכיות', keywords: ['חלון', 'חלונות', 'זכוכית', 'ויטרינה', 'מראה'], materials: ['נוזל חלונות', 'מטליות מיקרופייבר', 'נייר תעשייתי'] },
-        { id: 'cl-post', category: 'ניקיון אחרי שיפוץ', label: 'ניקיון אחרי שיפוץ / שומנים', keywords: ['שיפוץ', 'יסודי', 'שומן', 'מטבח', 'אבק'], materials: ['מסיר שומנים', 'סקוץ׳', 'שואב אבק', 'שקיות אשפה עבות'] }
-      ],
-      scanner: {
-        mode: 'checklist',
-        enableSanitationFilter: false,
-        title: 'קליטת צ׳קליסט ניקיון לנכס',
-        subtitle: 'המרת רשימת משימות ניקיון או ביקורת לקוח למשימות מסודרות',
-        menuLabel: 'קליטת צ׳קליסט ניקיון',
-        placeholder: 'הדבק כאן רשימת משימות ניקיון (שורה לכל משימה)...\nלדוגמה:\n1. ניקוי יסודי לחלונות וויטרינה בכניסה\n2. חיטוי מלא של חדרי הרחצה והמטבחון\n3. שאיבת שטיחים והחלפת שקיות אשפה',
-        typeOptions: [
-          { value: 'auto', label: '🧹 צ׳קליסט ניקיון לנכס' },
-          { value: 'checklist', label: '📋 רשימת בקשות לקוח' }
-        ],
-        maintTabTitle: '🧹 משימות ניקיון לשיבוץ',
-        ignoredTabTitle: '🚫 שורות שסוננו',
-        sourceDefault: 'צ׳קליסט ניקיון'
-      },
-      requesterPresets: [
-        { icon: '🔑', label: 'הנכס פתוח לניקיון', text: 'הנכס פתוח — ניתן להיכנס ולהתחיל בניקיון' },
-        { icon: '🕐', label: 'כניסה עד 17:00', text: 'ניתן לבצע ניקיון היום עד השעה 17:00' },
-        { icon: '📞', label: 'תיאום מפתח', text: 'נא לתאם קבלת מפתח לפני ההגעה לנכס' },
-        { icon: '✨', label: 'דגש מיוחד לניקיון', text: 'עדכון: נדרש דגש מיוחד באזור הכניסה / המטבחון' }
-      ],
-      card: {
-        doneTitle: 'אישור השלמת ניקיון',
-        activeTitle: 'עדכון משימת ניקיון',
-        multiDoneTitle: 'סיכום עבודות ניקיון',
-        multiActiveTitle: 'דוח סטטוס ניקיון',
-        siteHeader: 'הנכס המנוקה',
-        summaryLabel: 'סיכום ניקיון:',
-        itemsLabel: 'חומרי ניקוי וציוד:',
-        defaultDoneNote: 'הניקיון הושלם ונבדקה תקינות ושביעות רצון במקום.',
-        modalTitle: 'כרטיס אישור ניקיון ממותג',
-        modalSub: 'תמונה מעוצבת עם הלוגו שלך ותמונות לפני/אחרי לשליחה ללקוח'
-      },
-      csvHeaders: ['מזהה', 'אזור', 'יישוב', 'נכס/משרד', 'כתובת', 'סוג ניקיון', 'משימה', 'דחיפות', 'סטטוס', 'עובד/ת ניקיון', 'תאריך פתיחה', 'ימים פתוח', 'תאריך סיום', 'בוצע ע״י', 'חומרים', 'הערות']
-    },
-
     maintenance: {
       id: 'maintenance',
       version: 2,
@@ -408,254 +167,6 @@ window.TenantEngine = (function () {
       csvHeaders: ['מזהה', 'אזור', 'יישוב', 'אתר/מבנה', 'כתובת', 'תחום', 'תקלה', 'דחיפות', 'סטטוס', 'טכנאי', 'תאריך פתיחה', 'ימים פתוחה', 'תאריך סגירה', 'נסגר על ידי', 'חומרים', 'הערות']
     },
 
-    gardening: {
-      id: 'gardening',
-      version: 2,
-      name_he: 'גינון ופיתוח נוף',
-      name_en: 'Landscaping & Gardening',
-      icon: '🌿',
-      default_color: '#15803d',
-      labels: {
-        site: 'גינה / שטח',
-        sites: 'גינות',
-        allSites: 'כל הגינות',
-        siteShort: 'גינה',
-        siteIcon: '🌿',
-        itemsIcon: '🌱',
-        task: 'עבודת גינון',
-        tasks: 'עבודות גינון',
-        taskShort: 'עבודה',
-        taskNew: 'פתיחת עבודת גינון חדשה',
-        worker: 'גנן',
-        workers: 'צוות גינון',
-        requester: 'לקוח / ועד',
-        manager: 'מנהל עבודה',
-        managers: 'מנהלי עבודה',
-        items: 'ציוד וחומרי גינון',
-        issueField: 'פירוט עבודת הגינון',
-        issuePlaceholder: 'לדוגמה: כיסוח דשא וגיזום גדר חיה / תיקון קו טפטפות',
-        domainAction: 'גינון ופיתוח נוף',
-        vehicle: 'רכב גינון',
-        routeTitle: 'מסלול הגינון של היום',
-        routeShort: 'מסלול גינון',
-        shoppingTitle: 'ציוד, צמחים וחומרי גינון',
-        shoppingShort: 'ציוד גינון',
-        contactFileTitle: 'כרטיס גינה / לקוח',
-        contactNameLabel: 'שם הלקוח / ועד:',
-        gateCodeLabel: '🔑 קוד שער / ברז ראשי:',
-        siteNotesLabel: '📝 הערות קבועות לשטח (מחשב השקיה, סוג דשא, פינוי גזם):',
-        summaryNotesLabel: 'סיכום עבודה:',
-        summaryNotesPlaceholder: 'תאר מה בוצע בגינה (כיסוח, גיזום, השקיה)...',
-        regionDefault: 'אזור עבודה'
-      },
-      statuses: {
-        'פתוחה': { label: 'מתוכנן', icon: '⏳', doneBtn: '' },
-        'בטיפול': { label: 'בביצוע', icon: '🌿', doneBtn: '' },
-        'ממתין לחלק': { label: 'חסר ציוד', icon: '🪴', doneBtn: '' },
-        'טופלה': { label: 'הושלם', icon: '✅', doneBtn: '✅ סמן כהושלם' }
-      },
-      photos: {
-        before: 'לפני עבודה',
-        after: 'אחרי גינון',
-        beforeShort: 'לפני',
-        afterShort: 'אחרי ✓',
-        beforeOnly: 'מצב השטח לפני עבודה',
-        afterOnly: 'תוצאת הגינון ✓',
-        newTaskPhoto: 'צילום שטח / גינה'
-      },
-      categories: ['כיסוח וגיזום', 'מערכת השקיה', 'שתילה ודישון', 'ניקוי שטח ומפוח', 'עצים וגדר חיה', 'כללי'],
-      categoryIcons: {
-        'כיסוח וגיזום': '✂️',
-        'מערכת השקיה': '💧',
-        'שתילה ודישון': '🌱',
-        'ניקוי שטח ומפוח': '💨',
-        'עצים וגדר חיה': '🌳',
-        'כללי': '🌿'
-      },
-      categoryRules: [
-        { cat: 'מערכת השקיה', words: ['השקיה', 'טפטפ', 'מחשב השקיה', 'ממטרה', 'צינור 16', 'נזילה בגינה', 'ברז חשמלי'] },
-        { cat: 'שתילה ודישון', words: ['שתילה', 'שתיל', 'פרחים', 'דשן', 'קומפוסט', 'אדמה', 'ערוגה'] },
-        { cat: 'ניקוי שטח ומפוח', words: ['מפוח', 'עלים', 'גזם', 'עשבייה', 'ניקוי שטח'] },
-        { cat: 'עצים וגדר חיה', words: ['עץ', 'עצים', 'גדר חיה', 'כריתה', 'ענף', 'גיזום גבוה'] },
-        { cat: 'כיסוח וגיזום', words: ['כיסוח', 'דשא', 'גיזום', 'חרמש', 'מכסחת'] }
-      ],
-      quickTags: [
-        { cat: 'כיסוח וגיזום', prefix: 'כיסוח דשא וגיזום - ', prio: null, icon: '✂️', label: 'כיסוח וגיזום', cls: 'bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border-emerald-200' },
-        { cat: 'מערכת השקיה', prefix: 'בדיקה / תיקון השקיה - ', prio: 'גבוהה', icon: '💧', label: 'מערכת השקיה', cls: 'bg-sky-50 hover:bg-sky-100 text-sky-900 border-sky-200' },
-        { cat: 'שתילה ודישון', prefix: 'שתילה ודישון - ', prio: null, icon: '🌱', label: 'שתילה ודישון', cls: 'bg-lime-50 hover:bg-lime-100 text-lime-900 border-lime-200' },
-        { cat: 'ניקוי שטח ומפוח', prefix: 'ניקוי עלים ומפוח - ', prio: null, icon: '💨', label: 'ניקוי ומפוח', cls: 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200' },
-        { cat: 'עצים וגדר חיה', prefix: 'גיזום עצים / גדר חיה - ', prio: null, icon: '🌳', label: 'עצים וגדר חיה', cls: 'bg-teal-50 hover:bg-teal-100 text-teal-900 border-teal-200' },
-        { cat: 'כללי', prefix: 'ענף שבור / מפגע דחוף - ', prio: 'דחופה', icon: '🚨', label: 'מפגע דחוף', cls: 'bg-rose-50 hover:bg-rose-100 text-rose-900 border-rose-200' }
-      ],
-      presetMaterials: [
-        'דלק/שמן למכונות', 'חוט חרמש', 'שקיות גזם', 'מזמרה ומסור', 'מחברי טפטפות',
-        'צינור 16 מ״מ', 'דשן בשחרור איטי', 'קומפוסט', 'כפפות עבודה', 'מפוח עלים', 'ממטרות'
-      ],
-      materialsDict: [
-        { id: 'gd-irr', category: 'מערכת השקיה', label: 'השקיה וטפטפות', keywords: ['השקיה', 'טפטפ', 'ממטרה', 'נזילה', 'מחשב השקיה'], materials: ['צינור 16 מ״מ', 'מחברי טפטפות', 'ממטרות'] },
-        { id: 'gd-trim', category: 'כיסוח וגיזום', label: 'כיסוח דשא וגיזום', keywords: ['כיסוח', 'דשא', 'גיזום', 'גדר חיה', 'עץ'], materials: ['דלק/שמן למכונות', 'חוט חרמש', 'מזמרה ומסור', 'שקיות גזם'] },
-        { id: 'gd-plant', category: 'שתילה ודישון', label: 'שתילה ודישון', keywords: ['שתילה', 'דשן', 'קומפוסט', 'פרחים'], materials: ['קומפוסט', 'דשן בשחרור איטי', 'כפפות עבודה'] }
-      ],
-      scanner: {
-        mode: 'checklist',
-        enableSanitationFilter: false,
-        title: 'קליטת רשימת עבודות גינון',
-        subtitle: 'המרת רשימת גינות או עבודות מתוכננות למשימות מסודרות',
-        menuLabel: 'קליטת רשימת עבודות גינון',
-        placeholder: 'הדבק כאן רשימת עבודות גינון (שורה לכל משימה)...\nלדוגמה:\n1. כיסוח דשא ופינוי גזם בחצר קדמית\n2. החלפת קו טפטפות בערוגת הכניסה\n3. דישון עצים וגיזום גדר חיה',
-        typeOptions: [
-          { value: 'auto', label: '🌿 רשימת עבודות גינון' },
-          { value: 'checklist', label: '📋 תוכנית אחזקה חודשית' }
-        ],
-        maintTabTitle: '🌿 עבודות גינון לשיבוץ',
-        ignoredTabTitle: '🚫 שורות שסוננו',
-        sourceDefault: 'רשימת גינון'
-      },
-      requesterPresets: [
-        { icon: '🚪', label: 'השער פתוח לגינה', text: 'השער לגינה פתוח — ניתן להיכנס לעבוד' },
-        { icon: '💧', label: 'ברז השקיה פתוח', text: 'ברז ההשקיה הראשי זמין לבדיקה' },
-        { icon: '📞', label: 'לתאם לפני הגעה', text: 'נא לתאם טלפונית לפני הגעה לגינה' },
-        { icon: '🌿', label: 'תוספת עבודה', text: 'עדכון: נשמח להוסיף גם פינוי גזם / גיזום נוסף' }
-      ],
-      card: {
-        doneTitle: 'אישור ביצוע עבודת גינון',
-        activeTitle: 'עדכון עבודת גינון',
-        multiDoneTitle: 'סיכום עבודות גינון',
-        multiActiveTitle: 'דוח סטטוס גינון',
-        siteHeader: 'הגינה / השטח',
-        summaryLabel: 'סיכום עבודה:',
-        itemsLabel: 'ציוד וחומרים:',
-        defaultDoneNote: 'עבודת הגינון הושלמה והשטח הושאר נקי ומסודר.',
-        modalTitle: 'כרטיס אישור גינון ממותג',
-        modalSub: 'תמונה מעוצבת עם הלוגו שלך ותמונות לפני/אחרי לשליחה ללקוח'
-      },
-      csvHeaders: ['מזהה', 'אזור', 'יישוב', 'גינה/שטח', 'כתובת', 'סוג עבודה', 'פירוט עבודה', 'דחיפות', 'סטטוס', 'גנן', 'תאריך פתיחה', 'ימים פתוח', 'תאריך סיום', 'בוצע ע״י', 'ציוד/חומרים', 'הערות']
-    },
-
-    pest: {
-      id: 'pest',
-      version: 2,
-      name_he: 'הדברה ותברואה',
-      name_en: 'Pest Control',
-      icon: '🪲',
-      default_color: '#b45309',
-      labels: {
-        site: 'נכס / עסק',
-        sites: 'נכסים',
-        allSites: 'כל הנכסים',
-        siteShort: 'נכס',
-        siteIcon: '🏠',
-        itemsIcon: '🪲',
-        task: 'קריאת הדברה',
-        tasks: 'קריאות הדברה',
-        taskShort: 'קריאה',
-        taskNew: 'פתיחת קריאת הדברה חדשה',
-        worker: 'מדביר',
-        workers: 'מדבירים',
-        requester: 'לקוח',
-        manager: 'מנהל תפעול',
-        managers: 'מנהלי תפעול',
-        items: 'חומרי הדברה וציוד',
-        issueField: 'סוג מטרד / טיפול הדברה',
-        issuePlaceholder: 'לדוגמה: טיפול בתיקנים במטבח / הצבת תחנות למכרסמים',
-        domainAction: 'הדברה',
-        vehicle: 'רכב הדברה',
-        routeTitle: 'סבב ההדברות של היום',
-        routeShort: 'סבב הדברות',
-        shoppingTitle: 'חומרי הדברה וציוד',
-        shoppingShort: 'חומרי הדברה',
-        contactFileTitle: 'כרטיס לקוח / נכס',
-        contactNameLabel: 'שם הלקוח:',
-        gateCodeLabel: '🔑 קוד כניסה / שער:',
-        siteNotesLabel: '📝 הערות בטיחות קבועות (חיות מחמד, אלרגיות, מחסן מזון):',
-        summaryNotesLabel: 'סיכום טיפול והנחיות:',
-        summaryNotesPlaceholder: 'חומר שבוצע, זמן חזרה לנכס והנחיות בטיחות...',
-        regionDefault: 'אזור שירות'
-      },
-      statuses: {
-        'פתוחה': { label: 'פתוחה', icon: '⏳', doneBtn: '' },
-        'בטיפול': { label: 'בטיפול', icon: '🪲', doneBtn: '' },
-        'ממתין לחלק': { label: 'נדרש מעקב', icon: '🔍', doneBtn: '' },
-        'טופלה': { label: 'הודבר', icon: '✅', doneBtn: '✅ סמן כהודבר' }
-      },
-      photos: {
-        before: 'תיעוד לפני טיפול',
-        after: 'אישור הדברה',
-        beforeShort: 'לפני',
-        afterShort: 'אחרי ✓',
-        beforeOnly: 'תיעוד ממצאים לפני הדברה',
-        afterOnly: 'אישור טיפול / תחנות הדברה ✓',
-        newTaskPhoto: 'צילום המפגע'
-      },
-      categories: ['תיקנים ונמלים', 'מכרסמים', 'יתושים ומעופפים', 'יונים והרחקה', 'ביקורת תקופתית', 'כללי'],
-      categoryIcons: {
-        'תיקנים ונמלים': '🪳',
-        'מכרסמים': '🐀',
-        'יתושים ומעופפים': '🦟',
-        'יונים והרחקה': '🕊️',
-        'ביקורת תקופתית': '📋',
-        'כללי': '🪲'
-      },
-      categoryRules: [
-        { cat: 'תיקנים ונמלים', words: ['תיקן', 'ג׳וק', 'גוק', 'נמלים', 'נמלה', 'ג׳ל'] },
-        { cat: 'מכרסמים', words: ['עכבר', 'חולדה', 'מכרסם', 'תחנת האכלה', 'מלכודת'] },
-        { cat: 'יתושים ומעופפים', words: ['יתוש', 'זבוב', 'צרעה', 'קן צרעות', 'מעופפ'] },
-        { cat: 'יונים והרחקה', words: ['יונים', 'יונה', 'דוקרנים', 'רשת יונים'] },
-        { cat: 'ביקורת תקופתית', words: ['ביקורת', 'תקופתי', 'אישור הדברה', 'ניטור'] }
-      ],
-      quickTags: [
-        { cat: 'תיקנים ונמלים', prefix: 'הדברת תיקנים / נמלים - ', prio: null, icon: '🪳', label: 'תיקנים ונמלים', cls: 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200' },
-        { cat: 'מכרסמים', prefix: 'טיפול במכרסמים / תחנות - ', prio: 'גבוהה', icon: '🐀', label: 'מכרסמים', cls: 'bg-rose-50 hover:bg-rose-100 text-rose-900 border-rose-200' },
-        { cat: 'יתושים ומעופפים', prefix: 'הדברת יתושים / צרעות - ', prio: null, icon: '🦟', label: 'יתושים / צרעות', cls: 'bg-sky-50 hover:bg-sky-100 text-sky-900 border-sky-200' },
-        { cat: 'יונים והרחקה', prefix: 'הרחקת יונים / דוקרנים - ', prio: null, icon: '🕊️', label: 'הרחקת יונים', cls: 'bg-teal-50 hover:bg-teal-100 text-teal-900 border-teal-200' },
-        { cat: 'ביקורת תקופתית', prefix: 'ביקורת ניטור תקופתית - ', prio: null, icon: '📋', label: 'ביקורת תקופתית', cls: 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300' }
-      ],
-      presetMaterials: [
-        'ג׳ל תיקנים', 'ג׳ל נמלים', 'תחנות האכלה למכרסמים', 'מלכודות דבק',
-        'חומר ריסוס מיקרוקפסולרי', 'מרסס גב', 'דוקרנים ליונים', 'רשת יונים',
-        'ציוד מיגון ומסכה', 'תעודת הדברה'
-      ],
-      materialsDict: [
-        { id: 'ps-roach', category: 'תיקנים ונמלים', label: 'תיקנים ונמלים', keywords: ['תיקן', 'ג׳וק', 'נמלים', 'ריסוס'], materials: ['ג׳ל תיקנים', 'ג׳ל נמלים', 'חומר ריסוס מיקרוקפסולרי', 'מרסס גב', 'תעודת הדברה'] },
-        { id: 'ps-rodent', category: 'מכרסמים', label: 'מכרסמים ותחנות ניטור', keywords: ['עכבר', 'חולדה', 'מכרסם', 'תחנה'], materials: ['תחנות האכלה למכרסמים', 'מלכודות דבק', 'תעודת הדברה'] },
-        { id: 'ps-bird', category: 'יונים והרחקה', label: 'הרחקת יונים', keywords: ['יונים', 'דוקרנים', 'רשת'], materials: ['דוקרנים ליונים', 'רשת יונים'] }
-      ],
-      scanner: {
-        mode: 'checklist',
-        enableSanitationFilter: false,
-        title: 'קליטת רשימת ביקורות וקריאות הדברה',
-        subtitle: 'המרת רשימת אתרים וטיפולים תקופתיים לקריאות מסודרות',
-        menuLabel: 'קליטת רשימת הדברות',
-        placeholder: 'הדבק כאן רשימת טיפולי הדברה (שורה לכל אתר/קריאה)...\nלדוגמה:\n1. מסעדת השף - בדיקת תחנות ניטור חודשית\n2. טיפול נמלים במטבח משרדי\n3. התקנת דוקרנים ליונים במסתור כביסה',
-        typeOptions: [
-          { value: 'auto', label: '🪲 רשימת קריאות הדברה' },
-          { value: 'checklist', label: '📋 סבב ניטור תקופתי' }
-        ],
-        maintTabTitle: '🪲 קריאות הדברה לשיבוץ',
-        ignoredTabTitle: '🚫 שורות שסוננו',
-        sourceDefault: 'רשימת הדברה'
-      },
-      requesterPresets: [
-        { icon: '🏠', label: 'המקום פנוי לטיפול', text: 'הנכס פנוי מאנשים ומוכן לביצוע ההדברה' },
-        { icon: '📞', label: 'תיאום לפני הגעה', text: 'נא לתאם טלפונית לפני ההגעה לטיפול' },
-        { icon: '🐾', label: 'יש בעלי חיים במקום', text: 'לתשומת לב: יש בעלי חיים / דרישת חומר ירוק' },
-        { icon: '⚠️', label: 'נצפה מפגע נוסף', text: 'עדכון: נצפתה פעילות נוספת של מזיקים באזור המטבח' }
-      ],
-      card: {
-        doneTitle: 'אישור ביצוע טיפול הדברה',
-        activeTitle: 'עדכון קריאת הדברה',
-        multiDoneTitle: 'סיכום טיפולי הדברה',
-        multiActiveTitle: 'דוח סטטוס הדברות',
-        siteHeader: 'הנכס המטופל',
-        summaryLabel: 'סיכום טיפול והנחיות:',
-        itemsLabel: 'חומרים ואמצעים:',
-        defaultDoneNote: 'בוצע טיפול הדברה מלא ונמסרו הנחיות בטיחות ללקוח.',
-        modalTitle: 'כרטיס אישור הדברה ממותג',
-        modalSub: 'תמונה מעוצבת עם הלוגו שלך לשליחה ללקוח בוואטסאפ'
-      },
-      csvHeaders: ['מזהה', 'אזור', 'יישוב', 'נכס/עסק', 'כתובת', 'סוג מטרד', 'פירוט טיפול', 'דחיפות', 'סטטוס', 'מדביר', 'תאריך פתיחה', 'ימים פתוח', 'תאריך ביצוע', 'בוצע ע״י', 'חומרים', 'הערות']
-    },
-
     custom: {
       id: 'custom',
       version: 2,
@@ -775,248 +286,6 @@ window.TenantEngine = (function () {
 
 
   const EN_TEMPLATE_PROFILES = {
-    delivery: {
-      name: 'Deliveries & Logistics',
-      labels: {
-        site: 'Destination / Client',
-        sites: 'Destinations',
-        allSites: 'All Destinations',
-        siteShort: 'Destination',
-        siteIcon: '📍',
-        itemsIcon: '📦',
-        task: 'Delivery',
-        tasks: 'Deliveries',
-        taskShort: 'Delivery',
-        taskNew: 'New Delivery',
-        worker: 'Driver',
-        workers: 'Drivers',
-        requester: 'Dispatcher / Sender',
-        manager: 'Ops Manager',
-        managers: 'Ops Managers',
-        items: 'Packages & Gear',
-        issueField: 'Delivery / Package Details',
-        issuePlaceholder: 'e.g. 2 fragile boxes / Rush legal envelope / Return pickup',
-        domainAction: 'Deliveries',
-        vehicle: 'Delivery Van',
-        routeTitle: "Today's Delivery Route",
-        routeShort: "Today's Route",
-        shoppingTitle: 'Packages & Dispatch Gear',
-        shoppingShort: 'Gear & Supplies',
-        contactFileTitle: 'Client / Drop-Off Card',
-        contactNameLabel: 'Recipient / Contact Name:',
-        gateCodeLabel: '🔑 Gate / Door / Suite Code:',
-        siteNotesLabel: '📝 Permanent Drop-Off Notes (loading dock, hours, parking):',
-        summaryNotesLabel: 'Delivery Notes:',
-        summaryNotesPlaceholder: 'e.g. Handed to front desk / Left at loading dock...',
-        regionDefault: 'Service Area'
-      },
-      statuses: {
-        'פתוחה': { label: 'Pending Pickup', icon: '📦', doneBtn: '' },
-        'בטיפול': { label: 'En Route', icon: '🚚', doneBtn: '' },
-        'ממתין לחלק': { label: 'Needs Scheduling', icon: '📞', doneBtn: '' },
-        'טופלה': { label: 'Delivered', icon: '✅', doneBtn: '✅ Mark Delivered' }
-      },
-      photos: {
-        before: 'Pickup Photo',
-        after: 'Proof of Delivery',
-        beforeShort: 'Pickup',
-        afterShort: 'Delivered ✓',
-        beforeOnly: 'Package Pickup Photo',
-        afterOnly: 'Proof of Delivery ✓',
-        newTaskPhoto: 'Pickup / Package Photo'
-      },
-      categories: ['Standard Delivery', 'Express / Rush', 'Fragile / Special', 'Pickup & Return', 'Documents', 'General'],
-      categoryIcons: {
-        'Standard Delivery': '📦', 'Express / Rush': '⚡', 'Fragile / Special': '🍷',
-        'Pickup & Return': '🔄', 'Documents': '📄', 'General': '🚚'
-      },
-      categoryHeToEn: {
-        'משלוח רגיל': 'Standard Delivery', 'משלוח אקספרס': 'Express / Rush',
-        'שביר / מיוחד': 'Fragile / Special', 'איסוף והחזרה': 'Pickup & Return',
-        'מסמכים': 'Documents', 'כללי': 'General'
-      },
-      categoryRules: [
-        { cat: 'Express / Rush', words: ['rush', 'express', 'urgent', 'asap', 'same day', 'priority', 'אקספרס', 'דחוף'] },
-        { cat: 'Fragile / Special', words: ['fragile', 'glass', 'cold', 'heavy', 'pallet', 'handle with care', 'שביר', 'כבד'] },
-        { cat: 'Pickup & Return', words: ['pickup', 'pick up', 'return', 'exchange', 'rma', 'איסוף', 'החזרה'] },
-        { cat: 'Documents', words: ['doc', 'envelope', 'contract', 'signature', 'check', 'invoice', 'מסמך', 'מעטפה'] },
-        { cat: 'Standard Delivery', words: ['box', 'boxes', 'package', 'parcel', 'drop', 'delivery', 'חבילה', 'ארגז'] }
-      ],
-      quickTags: [
-        { cat: 'Standard Delivery', prefix: 'Package Delivery - ', prio: null, icon: '📦', label: 'Standard Delivery', cls: 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200' },
-        { cat: 'Express / Rush', prefix: 'Rush Express Delivery - ', prio: 'דחופה', icon: '⚡', label: 'Rush / Express', cls: 'bg-rose-50 hover:bg-rose-100 text-rose-900 border-rose-200' },
-        { cat: 'Fragile / Special', prefix: 'Fragile / Special Handling - ', prio: 'גבוהה', icon: '🍷', label: 'Fragile / Special', cls: 'bg-purple-50 hover:bg-purple-100 text-purple-900 border-purple-200' },
-        { cat: 'Pickup & Return', prefix: 'Pickup / Return - ', prio: null, icon: '🔄', label: 'Pickup & Return', cls: 'bg-sky-50 hover:bg-sky-100 text-sky-900 border-sky-200' },
-        { cat: 'Documents', prefix: 'Document Drop-Off - ', prio: null, icon: '📄', label: 'Documents', cls: 'bg-teal-50 hover:bg-teal-100 text-teal-900 border-teal-200' },
-        { cat: 'General', prefix: 'Call Ahead Delivery - ', prio: null, icon: '📞', label: 'Call Ahead', cls: 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300' }
-      ],
-      presetMaterials: [
-        'Packages', 'Shipping Labels', 'Cardboard Boxes', 'Tie-Down Straps', 'Stretch Wrap',
-        'Fragile Stickers', 'Tamper-Evident Bags', 'Hand Truck / Dolly', 'Packing Tape', 'Packing Slips',
-        'Ratchet Straps', 'Moving Blankets', 'Padded Envelopes', 'Sharpie Marker'
-      ],
-      materialsDict: [
-        { id: 'dl-en-pkg', category: 'Standard Delivery', label: 'Packages & Boxes', keywords: ['box', 'package', 'parcel', 'delivery'], materials: ['Packages', 'Shipping Labels', 'Packing Tape', 'Packing Slips'] },
-        { id: 'dl-en-frag', category: 'Fragile / Special', label: 'Fragile / Heavy Freight', keywords: ['fragile', 'glass', 'heavy', 'pallet'], materials: ['Fragile Stickers', 'Stretch Wrap', 'Moving Blankets', 'Hand Truck / Dolly', 'Ratchet Straps'] },
-        { id: 'dl-en-docs', category: 'Documents', label: 'Documents & Envelopes', keywords: ['doc', 'envelope', 'contract', 'signature'], materials: ['Padded Envelopes', 'Tamper-Evident Bags', 'Packing Slips'] }
-      ],
-      scanner: {
-        mode: 'delivery_list',
-        enableSanitationFilter: false,
-        title: 'Import Delivery Sheet / Manifest',
-        subtitle: 'Turn a pasted stop list, photo, or PDF manifest into organized deliveries',
-        menuLabel: 'Import Delivery Sheet / Manifest',
-        placeholder: 'Snap a manifest, upload a PDF, or paste deliveries (one per line)...\nExample:\n1. Hudson Coffee Roasters - 3 boxes standard delivery\n2. Rush legal envelope - 350 5th Ave Suite 1200\n3. Fragile glass display - call client 15 min prior',
-        typeOptions: [
-          { value: 'auto', label: '📦 Delivery Manifest / Route Sheet' },
-          { value: 'checklist', label: '📋 Pickup & Drop-Off Checklist' }
-        ],
-        maintTabTitle: '📦 Deliveries to Schedule',
-        ignoredTabTitle: '🚫 Skipped Lines',
-        sourceDefault: 'Delivery Manifest'
-      },
-      requesterPresets: [
-        { icon: '📦', label: 'Ready for pickup', text: 'Package is packed and ready for immediate pickup' },
-        { icon: '🕐', label: 'Receiving until 4 PM', text: 'Receiving dock is open today until 4:00 PM' },
-        { icon: '📞', label: 'Call 15 min ahead', text: 'Please call the recipient 15 minutes before arrival' },
-        { icon: '📍', label: 'Drop-off note', text: 'Updated drop-off instructions — use side entrance' }
-      ],
-      card: {
-        doneTitle: 'Proof of Delivery Confirmation',
-        activeTitle: 'Delivery Status Update',
-        multiDoneTitle: 'Delivery Summary Report',
-        multiActiveTitle: 'Active Deliveries Report',
-        siteHeader: 'Destination / Client',
-        summaryLabel: 'Delivery Notes:',
-        itemsLabel: 'Packages & Gear:',
-        defaultDoneNote: 'Delivered in full and verified on site.',
-        modalTitle: 'Branded Proof of Delivery Card',
-        modalSub: 'High-res branded PNG with your logo & Proof of Delivery photo for WhatsApp or text'
-      },
-      csvHeaders: ['ID', 'Region', 'City', 'Destination/Client', 'Address', 'Type', 'Details', 'Priority', 'Status', 'Driver', 'Created Date', 'Days Open', 'Delivered At', 'Delivered By', 'Packages/Gear', 'Notes']
-    },
-
-    cleaning: {
-      name: 'Cleaning Services',
-      labels: {
-        site: 'Property / Office',
-        sites: 'Properties',
-        allSites: 'All Properties',
-        siteShort: 'Property',
-        siteIcon: '🏢',
-        itemsIcon: '🧴',
-        task: 'Cleaning Job',
-        tasks: 'Cleaning Jobs',
-        taskShort: 'Job',
-        taskNew: 'New Cleaning Job',
-        worker: 'Cleaner',
-        workers: 'Cleaning Crew',
-        requester: 'Property Contact',
-        manager: 'Site Supervisor',
-        managers: 'Site Supervisors',
-        items: 'Cleaning Supplies',
-        issueField: 'Cleaning Scope / Details',
-        issuePlaceholder: 'e.g. Deep mop + restroom sanitizing / Lobby glass & windows',
-        domainAction: 'Cleaning',
-        vehicle: 'Service Van / Cart',
-        routeTitle: "Today's Cleaning Route",
-        routeShort: "Today's Route",
-        shoppingTitle: 'Cleaning Supplies & Restock',
-        shoppingShort: 'Supplies',
-        contactFileTitle: 'Property Profile',
-        contactNameLabel: 'Property Manager / Contact:',
-        gateCodeLabel: '🔑 Entry / Alarm / Key Code:',
-        siteNotesLabel: '📝 Property Notes (supply closet, access hours, priorities):',
-        summaryNotesLabel: 'Cleaning Summary:',
-        summaryNotesPlaceholder: 'Briefly note what was cleaned and inspected...',
-        regionDefault: 'Service Area'
-      },
-      statuses: {
-        'פתוחה': { label: 'Scheduled', icon: '⏳', doneBtn: '' },
-        'בטיפול': { label: 'Cleaning', icon: '🧹', doneBtn: '' },
-        'ממתין לחלק': { label: 'Low Supplies', icon: '🧴', doneBtn: '' },
-        'טופלה': { label: 'Completed', icon: '✅', doneBtn: '✅ Mark Complete' }
-      },
-      photos: {
-        before: 'Before Cleaning',
-        after: 'After Cleaning',
-        beforeShort: 'Before',
-        afterShort: 'After ✓',
-        beforeOnly: 'Before Cleaning Photo',
-        afterOnly: 'After Cleaning Inspection ✓',
-        newTaskPhoto: 'Before Cleaning Photo'
-      },
-      categories: ['Routine Cleaning', 'Floor Polishing', 'Windows & Glass', 'Restroom Sanitizing', 'Post-Construction', 'General'],
-      categoryIcons: {
-        'Routine Cleaning': '🧹', 'Floor Polishing': '✨', 'Windows & Glass': '🪟',
-        'Restroom Sanitizing': '🧴', 'Post-Construction': '🏗️', 'General': '🧽'
-      },
-      categoryHeToEn: {
-        'ניקיון שוטף': 'Routine Cleaning', 'פוליש והברקה': 'Floor Polishing',
-        'חלונות וזכוכיות': 'Windows & Glass', 'חיטוי וחדרי רחצה': 'Restroom Sanitizing',
-        'ניקיון אחרי שיפוץ': 'Post-Construction', 'כללי': 'General'
-      },
-      categoryRules: [
-        { cat: 'Floor Polishing', words: ['polish', 'wax', 'buff', 'floor', 'פוליש'] },
-        { cat: 'Windows & Glass', words: ['window', 'glass', 'mirror', 'storefront', 'חלון', 'זכוכית'] },
-        { cat: 'Restroom Sanitizing', words: ['restroom', 'bathroom', 'toilet', 'sanitize', 'disinfect', 'שירותים', 'חיטוי'] },
-        { cat: 'Post-Construction', words: ['construction', 'renovation', 'dust', 'deep clean', 'שיפוץ'] },
-        { cat: 'Routine Cleaning', words: ['routine', 'mop', 'vacuum', 'trash', 'office', 'lobby', 'שוטף'] }
-      ],
-      quickTags: [
-        { cat: 'Routine Cleaning', prefix: 'Routine Cleaning - ', prio: null, icon: '🧹', label: 'Routine Cleaning', cls: 'bg-sky-50 hover:bg-sky-100 text-sky-900 border-sky-200' },
-        { cat: 'Restroom Sanitizing', prefix: 'Restroom Deep Sanitize - ', prio: null, icon: '🧴', label: 'Restrooms', cls: 'bg-teal-50 hover:bg-teal-100 text-teal-900 border-teal-200' },
-        { cat: 'Windows & Glass', prefix: 'Windows & Glass Cleaning - ', prio: null, icon: '🪟', label: 'Windows & Glass', cls: 'bg-cyan-50 hover:bg-cyan-100 text-cyan-900 border-cyan-200' },
-        { cat: 'Floor Polishing', prefix: 'Floor Buffing & Wax - ', prio: null, icon: '✨', label: 'Floor Polish', cls: 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200' },
-        { cat: 'Post-Construction', prefix: 'Post-Construction Cleanup - ', prio: 'גבוהה', icon: '🏗️', label: 'Post-Construction', cls: 'bg-orange-50 hover:bg-orange-100 text-orange-900 border-orange-200' },
-        { cat: 'General', prefix: 'Urgent Spill / Cleanup - ', prio: 'דחופה', icon: '🚨', label: 'Urgent Cleanup', cls: 'bg-rose-50 hover:bg-rose-100 text-rose-900 border-rose-200' }
-      ],
-      presetMaterials: [
-        'Floor Cleaner', 'Disinfectant / Bleach', 'Glass Cleaner', 'Microfiber Cloths', 'Heavy-Duty Trash Bags',
-        'Disposable Gloves', 'Mop & Broom', 'Descaler', 'Degreaser', 'Sanitizing Spray',
-        'Scrub Pads', 'Paper Towels', 'Vacuum Cleaner', 'Floor Wax'
-      ],
-      materialsDict: [
-        { id: 'cl-en-fl', category: 'Routine Cleaning', label: 'Routine Floor & Office', keywords: ['mop', 'floor', 'routine', 'office', 'lobby'], materials: ['Floor Cleaner', 'Mop & Broom', 'Microfiber Cloths', 'Heavy-Duty Trash Bags'] },
-        { id: 'cl-en-rr', category: 'Restroom Sanitizing', label: 'Restroom Sanitizing', keywords: ['restroom', 'bathroom', 'toilet', 'sanitize'], materials: ['Disinfectant / Bleach', 'Descaler', 'Sanitizing Spray', 'Disposable Gloves'] },
-        { id: 'cl-en-gl', category: 'Windows & Glass', label: 'Windows & Glass', keywords: ['window', 'glass', 'mirror'], materials: ['Glass Cleaner', 'Microfiber Cloths', 'Paper Towels'] }
-      ],
-      scanner: {
-        mode: 'checklist',
-        enableSanitationFilter: false,
-        title: 'Import Cleaning Checklist',
-        subtitle: 'Convert a property walkthrough list or PDF into structured cleaning jobs',
-        menuLabel: 'Import Cleaning Checklist',
-        placeholder: 'Paste cleaning tasks (one per line)...\nExample:\n1. Deep clean lobby glass & front entrance\n2. Sanitize restrooms & restock paper towels\n3. Vacuum conference rooms & empty bins',
-        typeOptions: [
-          { value: 'auto', label: '🧹 Property Cleaning Checklist' },
-          { value: 'checklist', label: '📋 Client Request List' }
-        ],
-        maintTabTitle: '🧹 Cleaning Jobs to Schedule',
-        ignoredTabTitle: '🚫 Skipped Lines',
-        sourceDefault: 'Cleaning Checklist'
-      },
-      requesterPresets: [
-        { icon: '🔑', label: 'Property unlocked', text: 'Property is unlocked and ready for the cleaning crew' },
-        { icon: '🕐', label: 'Access until 5 PM', text: 'Crew can access the building today until 5:00 PM' },
-        { icon: '📞', label: 'Coordinate key pickup', text: 'Please call ahead to pick up the front desk key' },
-        { icon: '✨', label: 'Extra focus area', text: 'Please pay extra attention to the lobby and kitchenette' }
-      ],
-      card: {
-        doneTitle: 'Cleaning Completion Report',
-        activeTitle: 'Cleaning Job Update',
-        multiDoneTitle: 'Cleaning Summary Report',
-        multiActiveTitle: 'Cleaning Status Report',
-        siteHeader: 'Property Serviced',
-        summaryLabel: 'Cleaning Summary:',
-        itemsLabel: 'Supplies Used:',
-        defaultDoneNote: 'Property cleaned thoroughly and inspected on site.',
-        modalTitle: 'Branded Cleaning Confirmation Card',
-        modalSub: 'Share a clean before/after branded summary card with your client'
-      },
-      csvHeaders: ['ID', 'Region', 'City', 'Property', 'Address', 'Type', 'Task', 'Priority', 'Status', 'Cleaner', 'Opened Date', 'Days Open', 'Completed At', 'Completed By', 'Supplies', 'Notes']
-    },
-
     maintenance: {
       name: 'Facility Maintenance',
       labels: {
@@ -1139,242 +408,6 @@ window.TenantEngine = (function () {
         modalSub: 'High-res PNG card with your logo & before/after photos ready to share'
       },
       csvHeaders: ['ID', 'Region', 'City', 'Site/Building', 'Address', 'Category', 'Work Order', 'Priority', 'Status', 'Technician', 'Opened Date', 'Days Open', 'Closed At', 'Closed By', 'Materials', 'Notes']
-    },
-
-    gardening: {
-      name: 'Landscaping & Lawn Care',
-      labels: {
-        site: 'Property / Lawn',
-        sites: 'Properties',
-        allSites: 'All Properties',
-        siteShort: 'Property',
-        siteIcon: '🌿',
-        itemsIcon: '🌱',
-        task: 'Landscaping Job',
-        tasks: 'Landscaping Jobs',
-        taskShort: 'Job',
-        taskNew: 'New Landscaping Job',
-        worker: 'Crew Member',
-        workers: 'Landscaping Crew',
-        requester: 'Client / HOA',
-        manager: 'Crew Lead',
-        managers: 'Crew Leads',
-        items: 'Tools & Supplies',
-        issueField: 'Landscaping Scope',
-        issuePlaceholder: 'e.g. Lawn mowing & hedge trimming / Drip irrigation line fix',
-        domainAction: 'Landscaping',
-        vehicle: 'Crew Truck',
-        routeTitle: "Today's Crew Route",
-        routeShort: "Today's Route",
-        shoppingTitle: 'Plants, Mulch & Gear',
-        shoppingShort: 'Supplies',
-        contactFileTitle: 'Property / Client Card',
-        contactNameLabel: 'Client / HOA Contact:',
-        gateCodeLabel: '🔑 Gate Code / Main Valve:',
-        siteNotesLabel: '📝 Property Notes (irrigation timer, turf type, debris bin):',
-        summaryNotesLabel: 'Work Completed:',
-        summaryNotesPlaceholder: 'Summarize mowing, trimming, or irrigation work...',
-        regionDefault: 'Service Area'
-      },
-      statuses: {
-        'פתוחה': { label: 'Scheduled', icon: '⏳', doneBtn: '' },
-        'בטיפול': { label: 'On Site', icon: '🌿', doneBtn: '' },
-        'ממתין לחלק': { label: 'Needs Materials', icon: '🪴', doneBtn: '' },
-        'טופלה': { label: 'Completed', icon: '✅', doneBtn: '✅ Mark Complete' }
-      },
-      photos: {
-        before: 'Before Work',
-        after: 'After Landscaping',
-        beforeShort: 'Before',
-        afterShort: 'After ✓',
-        beforeOnly: 'Before Work Photo',
-        afterOnly: 'Completed Landscaping ✓',
-        newTaskPhoto: 'Property / Yard Photo'
-      },
-      categories: ['Mowing & Trimming', 'Irrigation', 'Planting & Fertilizing', 'Leaf Blowing & Cleanup', 'Trees & Hedges', 'General'],
-      categoryIcons: {
-        'Mowing & Trimming': '✂️', 'Irrigation': '💧', 'Planting & Fertilizing': '🌱',
-        'Leaf Blowing & Cleanup': '💨', 'Trees & Hedges': '🌳', 'General': '🌿'
-      },
-      categoryHeToEn: {
-        'כיסוח וגיזום': 'Mowing & Trimming', 'מערכת השקיה': 'Irrigation',
-        'שתילה ודישון': 'Planting & Fertilizing', 'ניקוי שטח ומפוח': 'Leaf Blowing & Cleanup',
-        'עצים וגדר חיה': 'Trees & Hedges', 'כללי': 'General'
-      },
-      categoryRules: [
-        { cat: 'Irrigation', words: ['irrigation', 'sprinkler', 'drip', 'valve', 'timer', 'השקיה'] },
-        { cat: 'Planting & Fertilizing', words: ['plant', 'mulch', 'fertilizer', 'flower', 'soil', 'שתילה'] },
-        { cat: 'Leaf Blowing & Cleanup', words: ['leaf', 'leaves', 'blower', 'cleanup', 'weed', 'מפוח'] },
-        { cat: 'Trees & Hedges', words: ['tree', 'hedge', 'branch', 'prune', 'עץ', 'גדר חיה'] },
-        { cat: 'Mowing & Trimming', words: ['mow', 'lawn', 'trim', 'edge', 'grass', 'כיסוח', 'דשא'] }
-      ],
-      quickTags: [
-        { cat: 'Mowing & Trimming', prefix: 'Lawn Mowing & Edging - ', prio: null, icon: '✂️', label: 'Mowing & Edging', cls: 'bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border-emerald-200' },
-        { cat: 'Irrigation', prefix: 'Irrigation / Sprinkler Repair - ', prio: 'גבוהה', icon: '💧', label: 'Irrigation', cls: 'bg-sky-50 hover:bg-sky-100 text-sky-900 border-sky-200' },
-        { cat: 'Planting & Fertilizing', prefix: 'Planting & Mulch - ', prio: null, icon: '🌱', label: 'Planting & Mulch', cls: 'bg-lime-50 hover:bg-lime-100 text-lime-900 border-lime-200' },
-        { cat: 'Leaf Blowing & Cleanup', prefix: 'Leaf Cleanup & Blowing - ', prio: null, icon: '💨', label: 'Leaf Cleanup', cls: 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200' },
-        { cat: 'Trees & Hedges', prefix: 'Tree / Hedge Pruning - ', prio: null, icon: '🌳', label: 'Trees & Hedges', cls: 'bg-teal-50 hover:bg-teal-100 text-teal-900 border-teal-200' }
-      ],
-      presetMaterials: [
-        'Fuel / 2-Cycle Oil', 'Trimmer Line', 'Yard Waste Bags', 'Pruners & Saw', 'Drip Connectors',
-        '1/2" Irrigation Tubing', 'Slow-Release Fertilizer', 'Mulch / Compost', 'Work Gloves', 'Leaf Blower', 'Sprinkler Heads'
-      ],
-      materialsDict: [
-        { id: 'gd-en-irr', category: 'Irrigation', label: 'Irrigation & Sprinklers', keywords: ['irrigation', 'sprinkler', 'drip', 'leak'], materials: ['1/2" Irrigation Tubing', 'Drip Connectors', 'Sprinkler Heads'] },
-        { id: 'gd-en-mow', category: 'Mowing & Trimming', label: 'Mowing & Hedge Trimming', keywords: ['mow', 'lawn', 'trim', 'hedge'], materials: ['Fuel / 2-Cycle Oil', 'Trimmer Line', 'Pruners & Saw', 'Yard Waste Bags'] }
-      ],
-      scanner: {
-        mode: 'checklist',
-        enableSanitationFilter: false,
-        title: 'Import Landscaping Schedule',
-        subtitle: 'Convert a property list or walkthrough sheet into crew jobs',
-        menuLabel: 'Import Landscaping List',
-        placeholder: 'Paste landscaping jobs (one per line)...',
-        typeOptions: [
-          { value: 'auto', label: '🌿 Landscaping Job List' },
-          { value: 'checklist', label: '📋 Monthly Maintenance Plan' }
-        ],
-        maintTabTitle: '🌿 Jobs to Schedule',
-        ignoredTabTitle: '🚫 Skipped Lines',
-        sourceDefault: 'Landscaping List'
-      },
-      requesterPresets: [
-        { icon: '🚪', label: 'Side gate unlocked', text: 'Side gate is unlocked — crew can enter anytime' },
-        { icon: '💧', label: 'Water valve open', text: 'Main irrigation valve is turned on for testing' },
-        { icon: '📞', label: 'Call before arrival', text: 'Please text or call before arriving' },
-        { icon: '🌿', label: 'Add-on request', text: 'Please add front bed weeding / debris removal' }
-      ],
-      card: {
-        doneTitle: 'Landscaping Completion Card',
-        activeTitle: 'Landscaping Job Update',
-        multiDoneTitle: 'Landscaping Summary Report',
-        multiActiveTitle: 'Landscaping Status Report',
-        siteHeader: 'Property Serviced',
-        summaryLabel: 'Work Completed:',
-        itemsLabel: 'Materials Used:',
-        defaultDoneNote: 'Landscaping completed and property left clean and tidy.',
-        modalTitle: 'Branded Landscaping Card',
-        modalSub: 'High-res before/after card with your company logo for clients'
-      },
-      csvHeaders: ['ID', 'Region', 'City', 'Property', 'Address', 'Type', 'Scope', 'Priority', 'Status', 'Crew Member', 'Created Date', 'Days Open', 'Completed At', 'Completed By', 'Supplies', 'Notes']
-    },
-
-    pest: {
-      name: 'Pest Control',
-      labels: {
-        site: 'Property / Account',
-        sites: 'Properties',
-        allSites: 'All Properties',
-        siteShort: 'Property',
-        siteIcon: '🏠',
-        itemsIcon: '🪲',
-        task: 'Service Call',
-        tasks: 'Service Calls',
-        taskShort: 'Service Call',
-        taskNew: 'New Service Call',
-        worker: 'Exterminator',
-        workers: 'Technicians',
-        requester: 'Client',
-        manager: 'Ops Manager',
-        managers: 'Ops Managers',
-        items: 'Treatments & Gear',
-        issueField: 'Pest Issue / Treatment',
-        issuePlaceholder: 'e.g. Kitchen ant & roach gel bait / Rodent bait stations',
-        domainAction: 'Pest Control',
-        vehicle: 'Service Truck',
-        routeTitle: "Today's Service Route",
-        routeShort: "Today's Route",
-        shoppingTitle: 'Treatments & Gear',
-        shoppingShort: 'Supplies',
-        contactFileTitle: 'Client / Account Card',
-        contactNameLabel: 'Client Name:',
-        gateCodeLabel: '🔑 Gate / Access Code:',
-        siteNotesLabel: '📝 Safety Notes (pets, allergies, food prep areas):',
-        summaryNotesLabel: 'Treatment & Re-Entry Notes:',
-        summaryNotesPlaceholder: 'Product applied, re-entry time & client precautions...',
-        regionDefault: 'Service Area'
-      },
-      statuses: {
-        'פתוחה': { label: 'Open', icon: '⏳', doneBtn: '' },
-        'בטיפול': { label: 'Treating', icon: '🪲', doneBtn: '' },
-        'ממתין לחלק': { label: 'Follow-Up Needed', icon: '🔍', doneBtn: '' },
-        'טופלה': { label: 'Treated', icon: '✅', doneBtn: '✅ Mark Treated' }
-      },
-      photos: {
-        before: 'Before Treatment',
-        after: 'Treatment Proof',
-        beforeShort: 'Before',
-        afterShort: 'Treated ✓',
-        beforeOnly: 'Inspection Photo',
-        afterOnly: 'Treatment Confirmation ✓',
-        newTaskPhoto: 'Pest Activity Photo'
-      },
-      categories: ['Roaches & Ants', 'Rodents', 'Mosquitoes & Wasps', 'Bird Control', 'Routine Inspection', 'General'],
-      categoryIcons: {
-        'Roaches & Ants': '🪳', 'Rodents': '🐀', 'Mosquitoes & Wasps': '🦟',
-        'Bird Control': '🕊️', 'Routine Inspection': '📋', 'General': '🪲'
-      },
-      categoryHeToEn: {
-        'תיקנים ונמלים': 'Roaches & Ants', 'מכרסמים': 'Rodents',
-        'יתושים ומעופפים': 'Mosquitoes & Wasps', 'יונים והרחקה': 'Bird Control',
-        'ביקורת תקופתית': 'Routine Inspection', 'כללי': 'General'
-      },
-      categoryRules: [
-        { cat: 'Roaches & Ants', words: ['roach', 'ant', 'gel', 'bug', 'תיקן', 'נמלים'] },
-        { cat: 'Rodents', words: ['mouse', 'mice', 'rat', 'rodent', 'bait', 'trap', 'עכבר', 'חולדה'] },
-        { cat: 'Mosquitoes & Wasps', words: ['mosquito', 'wasp', 'hornet', 'bee', 'fly', 'יתוש'] },
-        { cat: 'Bird Control', words: ['bird', 'pigeon', 'spike', 'net', 'יונים'] },
-        { cat: 'Routine Inspection', words: ['inspection', 'monitor', 'monthly', 'routine', 'ביקורת'] }
-      ],
-      quickTags: [
-        { cat: 'Roaches & Ants', prefix: 'Roach / Ant Treatment - ', prio: null, icon: '🪳', label: 'Roaches & Ants', cls: 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200' },
-        { cat: 'Rodents', prefix: 'Rodent Bait & Exclusion - ', prio: 'גבוהה', icon: '🐀', label: 'Rodents', cls: 'bg-rose-50 hover:bg-rose-100 text-rose-900 border-rose-200' },
-        { cat: 'Mosquitoes & Wasps', prefix: 'Wasp / Mosquito Treatment - ', prio: null, icon: '🦟', label: 'Mosquitoes / Wasps', cls: 'bg-sky-50 hover:bg-sky-100 text-sky-900 border-sky-200' },
-        { cat: 'Bird Control', prefix: 'Bird Spikes / Netting - ', prio: null, icon: '🕊️', label: 'Bird Control', cls: 'bg-teal-50 hover:bg-teal-100 text-teal-900 border-teal-200' },
-        { cat: 'Routine Inspection', prefix: 'Routine Monitoring - ', prio: null, icon: '📋', label: 'Inspection', cls: 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300' }
-      ],
-      presetMaterials: [
-        'Roach Gel Bait', 'Ant Gel Bait', 'Rodent Bait Stations', 'Glue Traps',
-        'Residual Spray', 'Backpack Sprayer', 'Bird Spikes', 'Bird Netting', 'PPE & Respirator', 'Service Certificate'
-      ],
-      materialsDict: [
-        { id: 'ps-en-rc', category: 'Roaches & Ants', label: 'Roaches & Ants', keywords: ['roach', 'ant', 'spray', 'gel'], materials: ['Roach Gel Bait', 'Ant Gel Bait', 'Residual Spray', 'Service Certificate'] },
-        { id: 'ps-en-rd', category: 'Rodents', label: 'Rodents & Bait Stations', keywords: ['mouse', 'rat', 'rodent', 'bait'], materials: ['Rodent Bait Stations', 'Glue Traps', 'Service Certificate'] }
-      ],
-      scanner: {
-        mode: 'checklist',
-        enableSanitationFilter: false,
-        title: 'Import Pest Service Route',
-        subtitle: 'Convert commercial accounts or recurring treatments into service calls',
-        menuLabel: 'Import Service Route',
-        placeholder: 'Paste accounts or service calls (one per line)...',
-        typeOptions: [
-          { value: 'auto', label: '🪲 Service Calls List' },
-          { value: 'checklist', label: '📋 Recurring Inspection Route' }
-        ],
-        maintTabTitle: '🪲 Calls to Schedule',
-        ignoredTabTitle: '🚫 Skipped Lines',
-        sourceDefault: 'Service Sheet'
-      },
-      requesterPresets: [
-        { icon: '🏠', label: 'Premises clear', text: 'Area is vacated and ready for treatment' },
-        { icon: '📞', label: 'Call before arrival', text: 'Please call ahead before arriving' },
-        { icon: '🐾', label: 'Pets on site', text: 'Note: pets on premises — pet-safe treatment requested' },
-        { icon: '⚠️', label: 'New activity spotted', text: 'Update: new activity noticed near kitchen storage' }
-      ],
-      card: {
-        doneTitle: 'Pest Treatment Service Report',
-        activeTitle: 'Service Call Update',
-        multiDoneTitle: 'Completed Treatments Summary',
-        multiActiveTitle: 'Service Status Report',
-        siteHeader: 'Property / Account',
-        summaryLabel: 'Treatment Notes:',
-        itemsLabel: 'Products Applied:',
-        defaultDoneNote: 'Treatment completed and safety guidelines reviewed with client.',
-        modalTitle: 'Branded Treatment Report Card',
-        modalSub: 'Professional branded service report PNG ready to share with your client'
-      },
-      csvHeaders: ['ID', 'Region', 'City', 'Property', 'Address', 'Pest Type', 'Details', 'Priority', 'Status', 'Technician', 'Opened Date', 'Days Open', 'Treated At', 'Treated By', 'Treatments', 'Notes']
     },
 
     custom: {
@@ -1687,9 +720,10 @@ window.TenantEngine = (function () {
       localStorage.removeItem(ACTIVE_ORG_KEY);
       localStorage.removeItem(SAVED_ORGS_KEY);
       const leftover = [];
+      purgeOrgLocalData(GUEST_ORG_ID);
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (k && k.startsWith('mo_org-')) leftover.push(k);
+        if (k && (k.startsWith('mo_org-') || k.startsWith(`mo_${GUEST_ORG_ID}_`))) leftover.push(k);
       }
       leftover.forEach(k => localStorage.removeItem(k));
     } catch (e) {}
@@ -2107,9 +1141,25 @@ window.TenantEngine = (function () {
   }
 
   async function pullActiveOrgFromCloud(sbClient) {
-    if (!sbClient || !activeOrg || !activeOrg.id) return false;
+    if (!sbClient || !activeOrg || !activeOrg.id || activeOrg.is_guest) return false;
     try {
-      const { data, error } = await sbClient.from('organizations').select('*').eq('id', activeOrg.id).maybeSingle();
+      const authUser = (window.BillingEngine && window.BillingEngine.getCurrentAuthUser)
+        ? window.BillingEngine.getCurrentAuthUser()
+        : null;
+      let data = null;
+      let error = null;
+      if (authUser && !activeOrg.is_team_invite) {
+        const res = await sbClient.from('organizations').select('*').eq('id', activeOrg.id).maybeSingle();
+        data = res.data;
+        error = res.error;
+      }
+      if (!data || !data.id) {
+        const rpcRes = await sbClient.rpc('get_public_organization', { p_org_id: activeOrg.id });
+        if (!rpcRes.error && rpcRes.data) {
+          data = Array.isArray(rpcRes.data) ? rpcRes.data[0] : rpcRes.data;
+          error = null;
+        }
+      }
       if (!error && data && data.id) {
         const templateChanged = data.template_id && data.template_id !== activeOrg.template_id;
         activeOrg = {
@@ -2211,7 +1261,7 @@ window.TenantEngine = (function () {
     }
     const { data, error } = await client.rpc('find_organization_by_invite', { p_code: code });
     let found = (!error && data) ? (Array.isArray(data) ? data[0] : data) : null;
-    if (!found || !found.id) {
+    if ((!found || !found.id) && authUser) {
       const direct = await client.from('organizations').select('*').ilike('invite_code', code).maybeSingle();
       if (!direct.error && direct.data && direct.data.id) {
         found = direct.data;
@@ -2327,8 +1377,7 @@ window.TenantEngine = (function () {
       const prev = sel.value;
       sel.innerHTML = cats.map(c => {
         const ic = getCategoryIcon(c);
-        const safeVal = c.replace(/"/g, '&quot;');
-        return `<option value="${safeVal}">${ic} ${c}</option>`;
+        return `<option value="${escAttr(c)}">${escHtml(ic)} ${escHtml(c)}</option>`;
       }).join('');
       if (prev && cats.includes(prev)) sel.value = prev;
       else if (cats.includes('כללי')) sel.value = 'כללי';
@@ -2341,10 +1390,8 @@ window.TenantEngine = (function () {
     if (!box) return;
     const tags = getQuickTags();
     box.innerHTML = tags.map(t => {
-      const prioArg = t.prio ? `'${t.prio}'` : 'null';
-      const safeCat = String(t.cat || 'כללי').replace(/'/g, "\\'");
-      const safePre = String(t.prefix || '').replace(/'/g, "\\'");
-      return `<button type="button" onclick="applyQuickTag('${safeCat}', '${safePre}', ${prioArg})" class="${t.cls} border text-xs font-bold px-2.5 py-1.5 rounded-lg transition">${t.icon} ${t.label}</button>`;
+      const prioArg = t.prio ? `'${escJsStr(t.prio)}'` : 'null';
+      return `<button type="button" onclick="applyQuickTag('${escJsStr(t.cat || 'כללי')}', '${escJsStr(t.prefix || '')}', ${prioArg})" class="${escAttr(t.cls || '')} border text-xs font-bold px-2.5 py-1.5 rounded-lg transition">${escHtml(t.icon || '')} ${escHtml(t.label || '')}</button>`;
     }).join('');
   }
 
@@ -2353,8 +1400,7 @@ window.TenantEngine = (function () {
     if (!box) return;
     const presets = getRequesterPresets();
     box.innerHTML = presets.map(p => {
-      const safeTxt = String(p.text || '').replace(/'/g, "\\'");
-      return `<button type="button" onclick="appendTeacherUpdatePreset('${safeTxt}')" class="bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-xs font-bold px-2.5 py-1.5 rounded-lg transition">${p.icon} ${p.label}</button>`;
+      return `<button type="button" onclick="appendTeacherUpdatePreset('${escJsStr(p.text || '')}')" class="bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-xs font-bold px-2.5 py-1.5 rounded-lg transition">${escHtml(p.icon || '')} ${escHtml(p.label || '')}</button>`;
     }).join('');
   }
 
@@ -2607,8 +1653,9 @@ window.TenantEngine = (function () {
       mapHdr.style.background = `linear-gradient(270deg, ${darkenHex(color, 34)}, ${color})`;
     }
 
-    // Prevent browser cross-app autofill suggestions (e.g. from other apps on the same domain)
-    document.querySelectorAll('input:not([type="file"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]), textarea').forEach(inp => {
+    // Prevent cross-app autofill on operational fields while preserving password managers on real Auth forms
+    document.querySelectorAll('input:not([type="file"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="email"]):not([type="password"]), textarea').forEach(inp => {
+      if (inp.closest && (inp.closest('#accountAuthGateScreen') || inp.closest('#ownerAuthModal'))) return;
       inp.setAttribute('autocomplete', 'off');
       inp.setAttribute('data-lpignore', 'true');
       inp.setAttribute('aria-autocomplete', 'none');
@@ -2677,7 +1724,7 @@ window.TenantEngine = (function () {
     if (waRaw.startsWith('05') && waRaw.length === 10) {
       waRaw = '972' + waRaw.slice(1);
     }
-    const email = String(billing.SUPPORT_EMAIL || 'mmmiki10@gmail.com').trim();
+    const email = String(billing.SUPPORT_EMAIL || '').trim();
     return { waPhone: waRaw, email };
   }
 
@@ -2971,18 +2018,19 @@ window.TenantEngine = (function () {
         savedList.innerHTML = saved.map(o => {
           const tpl = templatesMap[o.template_id] || BUILTIN_TEMPLATES.custom;
           const tplName = en ? tpl.name_en : tpl.name_he;
+          const safeId = escJsStr(o.id);
           return `
             <div class="w-full bg-white border border-slate-200 hover:border-teal-400 rounded-xl p-2 flex items-center justify-between gap-2 transition">
-              <button type="button" onclick="TenantEngine.switchToSavedOrg('${o.id}')" class="flex-1 min-w-0 ${en ? 'text-left' : 'text-right'} flex items-center gap-2">
-                <img src="${o.logo_url || './icon.svg'}" class="w-8 h-8 rounded-lg object-contain bg-slate-50 border border-slate-200 p-0.5 shrink-0" />
+              <button type="button" onclick="TenantEngine.switchToSavedOrg('${safeId}')" class="flex-1 min-w-0 ${en ? 'text-left' : 'text-right'} flex items-center gap-2">
+                <img src="${escAttr(o.logo_url || './icon.svg')}" class="w-8 h-8 rounded-lg object-contain bg-slate-50 border border-slate-200 p-0.5 shrink-0" />
                 <div class="min-w-0">
-                  <div class="text-xs font-extrabold text-slate-900 truncate">${o.company_name}</div>
-                  <div class="text-[10px] font-bold text-slate-500">${LOCKED_INDUSTRY ? '🛠️' : (tpl.icon + ' ' + tplName + ' •')} ${en ? 'Code' : 'קוד'}: ${o.invite_code || '—'}</div>
+                  <div class="text-xs font-extrabold text-slate-900 truncate">${escHtml(o.company_name)}</div>
+                  <div class="text-[10px] font-bold text-slate-500">${LOCKED_INDUSTRY ? '🛠️' : (escHtml(tpl.icon) + ' ' + escHtml(tplName) + ' •')} ${en ? 'Code' : 'קוד'}: ${escHtml(o.invite_code || '—')}</div>
                 </div>
               </button>
               <div class="flex items-center gap-1 shrink-0">
-                <button type="button" onclick="TenantEngine.switchToSavedOrg('${o.id}')" class="bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg transition">${en ? 'Open' : 'כניסה'}</button>
-                <button type="button" onclick="TenantEngine.removeOrgFromDevice('${o.id}')" title="${en ? 'Remove from device' : 'מחק עסק מהמכשיר'}" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-extrabold px-2 py-1.5 rounded-lg transition">🗑️</button>
+                <button type="button" onclick="TenantEngine.switchToSavedOrg('${safeId}')" class="bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg transition">${en ? 'Open' : 'כניסה'}</button>
+                <button type="button" onclick="TenantEngine.removeOrgFromDevice('${safeId}')" title="${en ? 'Remove from device' : 'מחק עסק מהמכשיר'}" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-extrabold px-2 py-1.5 rounded-lg transition">🗑️</button>
               </div>
             </div>
           `;
@@ -3004,13 +2052,14 @@ window.TenantEngine = (function () {
         cloudList.innerHTML = ownedCloud.map(o => {
           const tpl = templatesMap[o.template_id] || BUILTIN_TEMPLATES.custom;
           const tplName = en ? tpl.name_en : tpl.name_he;
+          const safeId = escJsStr(o.id);
           return `
-            <button type="button" onclick="BillingEngine.switchToOwnerOrg('${o.id}')" class="w-full ${en ? 'text-left' : 'text-right'} bg-white hover:bg-indigo-50 border border-indigo-200 rounded-xl p-2.5 flex items-center justify-between gap-2 transition">
+            <button type="button" onclick="BillingEngine.switchToOwnerOrg('${safeId}')" class="w-full ${en ? 'text-left' : 'text-right'} bg-white hover:bg-indigo-50 border border-indigo-200 rounded-xl p-2.5 flex items-center justify-between gap-2 transition">
               <div class="flex items-center gap-2 min-w-0">
-                <img src="${o.logo_url || './icon.svg'}" class="w-8 h-8 rounded-lg object-contain bg-slate-50 border border-slate-200 p-0.5 shrink-0" />
+                <img src="${escAttr(o.logo_url || './icon.svg')}" class="w-8 h-8 rounded-lg object-contain bg-slate-50 border border-slate-200 p-0.5 shrink-0" />
                 <div class="min-w-0">
-                  <div class="text-xs font-extrabold text-slate-900 truncate">${o.company_name}</div>
-                  <div class="text-[10px] font-bold text-indigo-700">${LOCKED_INDUSTRY ? '🛠️' : (tpl.icon + ' ' + tplName + ' •')} ${en ? 'Cloud Account' : 'שמור בחשבון הענן'}</div>
+                  <div class="text-xs font-extrabold text-slate-900 truncate">${escHtml(o.company_name)}</div>
+                  <div class="text-[10px] font-bold text-indigo-700">${LOCKED_INDUSTRY ? '🛠️' : (escHtml(tpl.icon) + ' ' + escHtml(tplName) + ' •')} ${en ? 'Cloud Account' : 'שמור בחשבון הענן'}</div>
                 </div>
               </div>
               <span class="text-[11px] font-extrabold bg-indigo-700 text-white px-2.5 py-1 rounded-lg shrink-0">${en ? 'Open' : 'פתח במכשיר'}</span>
@@ -3048,7 +2097,7 @@ window.TenantEngine = (function () {
         limitDesc.textContent = createCheck.message + (existingNames ? (en ? ` Active business: ${existingNames}.` : ` העסק הקיים בחשבונך: ${existingNames}.`) : '');
       }
       if (upgradeBtn) {
-        upgradeBtn.classList.toggle('hidden', createCheck.reason === 'ENTERPRISE_LIMIT');
+        upgradeBtn.classList.add('hidden');
       }
     } else {
       if (formFields) formFields.classList.remove('hidden');
@@ -3115,9 +2164,6 @@ window.TenantEngine = (function () {
     const validPin = mgrPin.length >= 4 ? mgrPin : '1234';
 
     const nowIso = new Date().toISOString();
-    const trialDays = (getConfig().BILLING && getConfig().BILLING.TRIAL_DAYS) || 30;
-    const trialEndIso = new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000).toISOString();
-    const entRoot = check.enterpriseRootOrg;
     const newOrg = {
       id: generateOrgId(),
       invite_code: generateInviteCode(),
@@ -3133,9 +2179,9 @@ window.TenantEngine = (function () {
       plan: 'free',
       billing_cycle: 'monthly',
       subscription_status: 'active',
-      trial_ends_at: entRoot ? (entRoot.trial_ends_at || trialEndIso) : trialEndIso,
-      current_period_end: entRoot ? (entRoot.current_period_end || null) : null,
-      parent_org_id: entRoot ? (entRoot.parent_org_id || entRoot.id) : '',
+      trial_ends_at: null,
+      current_period_end: null,
+      parent_org_id: '',
       created_at: nowIso
     };
 
@@ -3375,14 +2421,31 @@ window.TenantEngine = (function () {
     if (!code) return;
     const base = (window.location.origin + window.location.pathname).replace(/\/index\.html$/i, '/');
     const url = `${base}?join=${encodeURIComponent(code)}`;
+    const en = getLang() === 'en';
+    const markCopied = () => {
+      const btn = document.getElementById('brandCopyInviteBtn');
+      if (btn) {
+        btn.textContent = en ? '✅ Invite Link Copied!' : '✅ קישור צוות הועתק!';
+        setTimeout(() => { btn.textContent = en ? '📋 Copy Team Invite Link' : '📋 העתק קישור הצטרפות לצוות'; }, 2400);
+      }
+    };
+    const fallbackCopy = () => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        markCopied();
+      } catch (e) {}
+    };
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(url).then(() => {
-        const btn = document.getElementById('brandCopyInviteBtn');
-        if (btn) {
-          btn.textContent = '✅ קישור צוות הועתק!';
-          setTimeout(() => { btn.textContent = '📋 העתק קישור הצטרפות לצוות'; }, 2400);
-        }
-      }).catch(() => {});
+      navigator.clipboard.writeText(url).then(markCopied).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
     }
   }
 
@@ -3593,23 +2656,62 @@ window.TenantEngine = (function () {
           await sbClient.from('app_config').upsert(configUpserts, { onConflict: 'organization_id,key' });
         }
         if (Array.isArray(ticketsArr) && ticketsArr.length) {
-          const rows = ticketsArr.map(t => ({
-            organization_id: newOrg.id,
-            id: t.id,
-            town: t.town || 'כללי',
-            kindergarten: t.kindergarten || 'כללי',
-            category: t.category || 'כללי',
-            title: t.title || 'קריאת תחזוקה',
-            description: t.description || '',
-            priority: t.priority || 'רגילה',
-            status: t.status || 'פתוחה',
-            assigned_to: t.assigned_to || 'לא משויך',
-            materials: Array.isArray(t.materials) ? t.materials : [],
-            photo_before: t.photo_before || '',
-            photo_after: t.photo_after || '',
-            notes: t.notes || '',
-            created_at: t.created_at || nowIso
-          }));
+          const uploadDataUrlField = async (rawField, ticketId, slot) => {
+            if (!rawField) return '';
+            let arr = [];
+            const str = String(rawField).trim();
+            if (str.startsWith('[')) {
+              try { const p = JSON.parse(str); if (Array.isArray(p)) arr = p; } catch (e) {}
+            } else if (str) {
+              arr = [str];
+            }
+            const out = [];
+            for (let idx = 0; idx < arr.length; idx++) {
+              const item = String(arr[idx] || '').trim();
+              if (item.startsWith('data:image/')) {
+                try {
+                  const parts = item.split(',');
+                  const mimeMatch = parts[0].match(/:(.*?);/);
+                  const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+                  const bin = atob(parts[1] || '');
+                  const bytes = new Uint8Array(bin.length);
+                  for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+                  const safeTid = String(ticketId || 'tk').replace(/[^A-Za-z0-9_-]/g, '');
+                  const path = `${newOrg.id}/tickets/${safeTid}/${slot}-${idx + 1}-${Date.now()}.jpg`;
+                  const up = await sbClient.storage.from('org-assets').upload(path, new Blob([bytes], { type: mime }), { contentType: mime, upsert: true });
+                  if (!up.error) {
+                    const pub = sbClient.storage.from('org-assets').getPublicUrl(path);
+                    if (pub && pub.data && pub.data.publicUrl) { out.push(pub.data.publicUrl); continue; }
+                  }
+                } catch (e) {}
+              }
+              if (item) out.push(item);
+            }
+            return out.length === 0 ? '' : (out.length === 1 ? out[0] : JSON.stringify(out));
+          };
+
+          const rows = [];
+          for (const tk of ticketsArr) {
+            const pb = await uploadDataUrlField(tk.photo_before, tk.id, 'before');
+            const pa = await uploadDataUrlField(tk.photo_after, tk.id, 'after');
+            rows.push({
+              organization_id: newOrg.id,
+              id: tk.id,
+              town: tk.town || 'כללי',
+              kindergarten: tk.kindergarten || 'כללי',
+              category: tk.category || 'כללי',
+              title: tk.title || 'קריאת תחזוקה',
+              description: tk.description || '',
+              priority: tk.priority || 'רגילה',
+              status: tk.status || 'פתוחה',
+              assigned_to: tk.assigned_to || 'לא משויך',
+              materials: Array.isArray(tk.materials) ? tk.materials : [],
+              photo_before: pb,
+              photo_after: pa,
+              notes: tk.notes || '',
+              created_at: tk.created_at || nowIso
+            });
+          }
           await sbClient.from('tickets').upsert(rows, { onConflict: 'organization_id,id' });
         }
       } catch (e) {}

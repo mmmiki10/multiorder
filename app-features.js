@@ -532,11 +532,17 @@ function sendSelectedGardenLinkToWhatsApp() {
 function copySelectedGardenLink() {
   const box = document.getElementById('waGeneratedLinkBox');
   if (!box || !box.textContent) return;
-  navigator.clipboard.writeText(box.textContent).then(() => {
+  const val = box.textContent;
+  const done = () => {
     const btn = document.getElementById('waCopyLinkBtn');
-    btn.innerHTML = '<span>✅</span><span>הועתק!</span>';
-    setTimeout(() => { btn.innerHTML = '<span>📋</span><span>העתק קישור</span>'; }, 2200);
-  });
+    if (btn) {
+      btn.innerHTML = isEnUi() ? '<span>✅</span><span>Copied!</span>' : '<span>✅</span><span>הועתק!</span>';
+      setTimeout(() => { btn.innerHTML = isEnUi() ? '<span>📋</span><span>Copy Link</span>' : '<span>📋</span><span>העתק קישור</span>'; }, 2200);
+    }
+  };
+  const fb = () => { try { const ta = document.createElement('textarea'); ta.value = val; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); done(); } catch (e) {} };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(val).then(done).catch(fb);
+  else fb();
 }
 
 function sendSecretaryPortalWhatsApp() {
@@ -558,20 +564,37 @@ function sendSecretaryPortalWhatsApp() {
 function copyAutomationTemplate() {
   const box = document.getElementById('waAutomationTemplateBox');
   if (!box || !box.textContent) return;
-  navigator.clipboard.writeText(box.textContent).then(() => {
+  const val = box.textContent;
+  const done = () => {
     const btn = document.getElementById('waCopyAutoBtn');
-    btn.textContent = '✅ הועתק!';
-    setTimeout(() => { btn.textContent = '📋 העתק תבנית'; }, 2200);
-  });
+    if (btn) {
+      btn.textContent = isEnUi() ? '✅ Copied!' : '✅ הועתק!';
+      setTimeout(() => { btn.textContent = isEnUi() ? '📋 Copy Template' : '📋 העתק תבנית'; }, 2200);
+    }
+  };
+  const fb = () => { try { const ta = document.createElement('textarea'); ta.value = val; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); done(); } catch (e) {} };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(val).then(done).catch(fb);
+  else fb();
 }
 
-async function handleIncomingUrlParams() {
-  const params = new URLSearchParams(window.location.search);
+let _pendingIncomingUrlSearch = '';
+
+async function flushPendingIncomingUrlParams() {
+  if (!isAuthenticatedSession || !_pendingIncomingUrlSearch) return;
+  const savedSearch = _pendingIncomingUrlSearch;
+  _pendingIncomingUrlSearch = '';
+  await handleIncomingUrlParams(savedSearch);
+}
+
+async function handleIncomingUrlParams(overrideSearch = '') {
+  const rawSearch = overrideSearch || window.location.search;
+  const params = new URLSearchParams(rawSearch);
   if (!params || Array.from(params.keys()).length === 0) return;
 
   const ticketParam = params.get('ticket');
   const waTextParam = params.get('wa_text') || params.get('text');
   const isNewParam = params.get('new');
+  const openParam = params.get('open');
   const gardenParam = params.get('garden');
   const townParam = params.get('town');
   const regionParam = params.get('region');
@@ -579,17 +602,29 @@ async function handleIncomingUrlParams() {
   const priorityParam = params.get('priority');
   const autoSaveParam = params.get('autosave');
 
-  // Clean URL immediately so reloads don't re-trigger
-  try {
-    window.history.replaceState({}, document.title, safeGetAppBaseUrl());
-  } catch (e) {}
+  if (!overrideSearch) {
+    try {
+      window.history.replaceState({}, document.title, safeGetAppBaseUrl());
+    } catch (e) {}
+  }
+
+  // SECURITY: Never open work orders or auto-create tickets before PIN authentication!
+  if (!isAuthenticatedSession) {
+    _pendingIncomingUrlSearch = params.toString();
+    return;
+  }
+
+  if (openParam === 'route') {
+    if (editMode !== 'teacher' && typeof openDailyRouteModal === 'function') {
+      openDailyRouteModal('route');
+    }
+    return;
+  }
 
   if (ticketParam) {
     const found = tickets.find(t => String(t.id).toLowerCase() === String(ticketParam).trim().toLowerCase());
-    if (found) {
-      if (editMode !== 'teacher') {
-        openWorkModal(found.id);
-      }
+    if (found && editMode !== 'teacher') {
+      openWorkModal(found.id);
     }
     return;
   }
@@ -597,7 +632,7 @@ async function handleIncomingUrlParams() {
   if (waTextParam) {
     const parsed = parseWhatsAppFaultMessage(waTextParam);
     if (parsed) {
-      if (autoSaveParam === '1' && (parsed.garden || parsed.customGardenName)) {
+      if (autoSaveParam === '1' && canOpenTickets() && (parsed.garden || parsed.customGardenName)) {
         await createTicketDirectlyFromParsed(parsed, true);
       } else {
         openPreFilledNewTicketFromParsed(parsed);
@@ -627,1884 +662,37 @@ async function handleIncomingUrlParams() {
   }
 }
 
-// ==================== SAFETY, HEALTH & ROUTINE REPORT SCANNER V2 (VISUAL FRAMING + AUTO-TYPE + WHITELIST) ====================
-let scannedReportItems = [];
-let currentReportResultTab = 'maint';
-let rsReviewConfirmed = false;
-let rsLastDetectedDocInfo = null;
-let rsHeaderContextText = '';
-let rsExplicitFramedLines = new Set();
-let rsInputSource = 'manual'; // 'manual' | 'ocr' | 'pdf'
-
-// Visual Framing / Cropping Studio State
-let rsCropSourceCanvas = null;      // High-res unrotated source image or rendered PDF page
-let rsCropRotationDeg = 0;          // 0, 90, 180, 270
-let rsCropBoxes = [];               // Array of normalized { x, y, w, h } in [0..1] on rotated display canvas
-let rsCropDragStart = null;         // { x, y } in [0..1]
-let rsCropDragCurrent = null;       // { x, y } in [0..1]
-let rsCropPdfDoc = null;            // Active pdf.js document (for multi-page visual framing)
-let rsCropPdfPageNum = 1;
-let rsCropPdfNumPages = 0;
-let rsCropPointerBound = false;
-
-function resetRsReviewConfirmation() {
-  rsReviewConfirmed = false;
-  const cb = document.getElementById('rsReviewConfirmCheckbox');
-  if (cb) cb.checked = false;
-  updateRsReviewConfirmBoxStyle();
-}
-
-function updateRsReviewConfirmBoxStyle() {
-  const box = document.getElementById('rsReviewConfirmBox');
-  if (!box) return;
-  if (rsReviewConfirmed) {
-    box.className = 'flex items-start gap-2.5 bg-emerald-50 border-2 border-emerald-500 rounded-xl p-3 cursor-pointer select-none transition';
-  } else {
-    box.className = 'flex items-start gap-2.5 bg-amber-50 border-2 border-amber-400 rounded-xl p-3 cursor-pointer select-none transition';
-  }
-}
-
-function onRsReviewConfirmChange() {
-  const cb = document.getElementById('rsReviewConfirmCheckbox');
-  rsReviewConfirmed = Boolean(cb && cb.checked);
-  updateRsReviewConfirmBoxStyle();
-  renderReportScannerResults();
-}
-const loadedExternalScripts = {};
-
+// ==================== LAZY LOADER SHIM: REPORT SCANNER (mod-scanner.js) ====================
 function loadExternalScriptOnce(url) {
-  if (loadedExternalScripts[url]) return loadedExternalScripts[url];
-  loadedExternalScripts[url] = new Promise((resolve, reject) => {
+  if (typeof window.loadScriptSafeOnce === 'function') return window.loadScriptSafeOnce(url);
+  return new Promise((resolve, reject) => {
     const s = document.createElement('script');
     s.src = url;
     s.async = true;
     s.onload = () => resolve(true);
-    s.onerror = () => reject(new Error('שגיאה בטעינת רכיב סריקה מהרשת'));
+    s.onerror = () => { if (s.parentNode) s.parentNode.removeChild(s); reject(new Error('שגיאה בטעינת רכיב מהרשת')); };
     document.head.appendChild(s);
   });
-  return loadedExternalScripts[url];
+}
+
+let _modScannerLoaded = false;
+async function ensureScannerModuleLoaded() {
+  if (_modScannerLoaded) return true;
+  await loadExternalScriptOnce('./mod-scanner.js?v=multiorder-v36');
+  _modScannerLoaded = true;
+  return true;
 }
 
 function openReportScannerModal() {
   if (window.BillingEngine && !window.BillingEngine.canUseFeature('report_scanner', true)) return;
-  const regions = getAllRegions();
-  const regSel = document.getElementById('rsDefaultRegion');
-  if (regSel) {
-    regSel.innerHTML = `<option value="AUTO">זיהוי אוטומטי מהדוח</option>` +
-      regions.map(r => `<option value="${escapeAttr(r)}">${escapeHtml(r)}</option>`).join('');
-    if (homeRegion && homeRegionOnly && regions.includes(homeRegion)) {
-      regSel.value = homeRegion;
-    }
-  }
-  const rsDet = document.getElementById('rsGuidelinesDetails');
-  if (rsDet) rsDet.open = false;
-  if (!(document.getElementById('rsRawTextarea')?.value || '').trim()) {
-    rsInputSource = 'manual';
-  }
-  bindReportCropCanvasEvents();
-  onRsDefaultRegionChange(false);
-  reanalyzeReportText();
-  document.getElementById('reportScannerModal').classList.remove('hidden');
+  ensureScannerModuleLoaded()
+    .then(() => { if (_modScannerLoaded && typeof openReportScannerModal === 'function') openReportScannerModal(); })
+    .catch((err) => alert((err && err.message) || 'לא ניתן לטעון את סורק הדוחות — בדוק חיבור לרשת'));
 }
 
 function closeReportScannerModal() {
-  document.getElementById('reportScannerModal').classList.add('hidden');
+  document.getElementById('reportScannerModal')?.classList.add('hidden');
   flushPendingSyncIfIdle();
-}
-
-function onRsDefaultRegionChange(shouldReanalyze = true) {
-  const regVal = document.getElementById('rsDefaultRegion')?.value || 'AUTO';
-  const gSel = document.getElementById('rsDefaultGarden');
-  if (!gSel) return;
-  const prevGarden = gSel.value || 'AUTO';
-  const list = (regVal === 'AUTO' ? gardensList : gardensList.filter(g => g.region === regVal))
-    .slice()
-    .sort((a, b) => {
-      if (regVal === 'AUTO' && homeRegion) {
-        const ah = a.region === homeRegion ? 1 : 0;
-        const bh = b.region === homeRegion ? 1 : 0;
-        if (ah !== bh) return bh - ah;
-      }
-      return gardenDisplayTitle(a).localeCompare(gardenDisplayTitle(b), 'he');
-    });
-  gSel.innerHTML = `<option value="AUTO">זיהוי אוטומטי מהדוח</option>` +
-    list.map(g => `<option value="${escapeAttr(g.id)}">${escapeHtml(gardenNameWithAddressText(g))}${regVal === 'AUTO' && g.region ? ` (${escapeHtml(g.region)})` : ''}</option>`).join('');
-  if (prevGarden !== 'AUTO' && list.some(g => g.id === prevGarden)) {
-    gSel.value = prevGarden;
-  }
-  if (shouldReanalyze) reanalyzeReportText();
-}
-
-function onRsRawTextInput() {
-  rsInputSource = 'manual';
-  reanalyzeReportText();
-}
-
-function clearReportScannerText() {
-  const ta = document.getElementById('rsRawTextarea');
-  if (ta) ta.value = '';
-  scannedReportItems = [];
-  rsLastDetectedDocInfo = null;
-  rsHeaderContextText = '';
-  rsExplicitFramedLines = new Set();
-  rsInputSource = 'manual';
-  resetRsReviewConfirmation();
-  document.getElementById('rsResultsWrapper')?.classList.add('hidden');
-  document.getElementById('rsDetectedTypeBanner')?.classList.add('hidden');
-}
-
-async function pasteReportFromClipboard() {
-  const ta = document.getElementById('rsRawTextarea');
-  try {
-    if (navigator.clipboard && navigator.clipboard.readText) {
-      const txt = await navigator.clipboard.readText();
-      if (txt && txt.trim()) {
-        ta.value = txt.trim();
-        rsExplicitFramedLines = new Set();
-        rsInputSource = 'manual';
-        reanalyzeReportText();
-        return;
-      }
-    }
-  } catch (e) {}
-  if (ta) {
-    ta.focus();
-    ta.placeholder = 'הדבק כאן (לחיצה ארוכה -> הדבק) את טקסט הדוח...';
-  }
-}
-
-function setReportScanProgress(visible, label = '', pct = 0) {
-  const box = document.getElementById('rsProgressBox');
-  const lbl = document.getElementById('rsProgressLabel');
-  const pctEl = document.getElementById('rsProgressPct');
-  const bar = document.getElementById('rsProgressBar');
-  if (!box) return;
-  if (!visible) {
-    box.classList.add('hidden');
-    return;
-  }
-  box.classList.remove('hidden');
-  if (lbl) lbl.textContent = label;
-  if (pctEl) pctEl.textContent = `${Math.round(pct)}%`;
-  if (bar) bar.style.width = `${Math.min(100, Math.max(5, Math.round(pct)))}%`;
-}
-
-// ==================== VISUAL FRAMING / CROPPING STUDIO ENGINE ====================
-function getRotatedReportSourceCanvas() {
-  if (!rsCropSourceCanvas) return null;
-  const rot = ((rsCropRotationDeg % 360) + 360) % 360;
-  if (rot === 0) return rsCropSourceCanvas;
-  const srcW = rsCropSourceCanvas.width;
-  const srcH = rsCropSourceCanvas.height;
-  const out = document.createElement('canvas');
-  if (rot === 90 || rot === 270) {
-    out.width = srcH;
-    out.height = srcW;
-  } else {
-    out.width = srcW;
-    out.height = srcH;
-  }
-  const c = out.getContext('2d');
-  c.translate(out.width / 2, out.height / 2);
-  c.rotate((rot * Math.PI) / 180);
-  c.drawImage(rsCropSourceCanvas, -srcW / 2, -srcH / 2);
-  return out;
-}
-
-function renderReportCropCanvas() {
-  const dispCanvas = document.getElementById('rsCropCanvas');
-  if (!dispCanvas) return;
-  const rotCanvas = getRotatedReportSourceCanvas();
-  if (!rotCanvas) return;
-
-  // Keep interactive display canvas crisp yet fast (~1100px max side)
-  const MAX_DISP = 1100;
-  let dw = rotCanvas.width;
-  let dh = rotCanvas.height;
-  if (dw > MAX_DISP || dh > MAX_DISP) {
-    const scale = Math.min(MAX_DISP / dw, MAX_DISP / dh);
-    dw = Math.max(100, Math.round(dw * scale));
-    dh = Math.max(100, Math.round(dh * scale));
-  }
-
-  if (dispCanvas.width !== dw || dispCanvas.height !== dh) {
-    dispCanvas.width = dw;
-    dispCanvas.height = dh;
-  }
-  const ctx = dispCanvas.getContext('2d');
-  ctx.clearRect(0, 0, dw, dh);
-  ctx.drawImage(rotCanvas, 0, 0, dw, dh);
-
-  const activeRect = (rsCropDragStart && rsCropDragCurrent) ? {
-    x: Math.min(rsCropDragStart.x, rsCropDragCurrent.x),
-    y: Math.min(rsCropDragStart.y, rsCropDragCurrent.y),
-    w: Math.abs(rsCropDragCurrent.x - rsCropDragStart.x),
-    h: Math.abs(rsCropDragCurrent.y - rsCropDragStart.y)
-  } : null;
-
-  const hasBoxes = rsCropBoxes.length > 0 || (activeRect && activeRect.w > 0.01 && activeRect.h > 0.01);
-  if (hasBoxes) {
-    // Dim outside area subtly so framed callouts pop clearly
-    ctx.save();
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
-    ctx.fillRect(0, 0, dw, dh);
-
-    // Reveal original bright image inside every drawn box
-    const revealList = [...rsCropBoxes];
-    if (activeRect && activeRect.w > 0.01 && activeRect.h > 0.01) revealList.push(activeRect);
-    revealList.forEach(b => {
-      const rx = Math.round(b.x * dw);
-      const ry = Math.round(b.y * dh);
-      const rw = Math.round(b.w * dw);
-      const rh = Math.round(b.h * dh);
-      if (rw > 2 && rh > 2) {
-        ctx.drawImage(rotCanvas,
-          b.x * rotCanvas.width, b.y * rotCanvas.height, b.w * rotCanvas.width, b.h * rotCanvas.height,
-          rx, ry, rw, rh
-        );
-      }
-    });
-    ctx.restore();
-  }
-
-  // Draw saved numbered frames
-  rsCropBoxes.forEach((b, idx) => {
-    const rx = Math.round(b.x * dw);
-    const ry = Math.round(b.y * dh);
-    const rw = Math.round(b.w * dw);
-    const rh = Math.round(b.h * dh);
-
-    ctx.save();
-    ctx.strokeStyle = '#14b8a6';
-    ctx.lineWidth = Math.max(3, Math.round(dw / 240));
-    ctx.strokeRect(rx, ry, rw, rh);
-
-    // Number pill at top-right of each frame
-    const badgeH = Math.max(24, Math.round(dw / 34));
-    const badgeW = Math.max(34, Math.round(badgeH * 1.45));
-    const bx = Math.min(dw - badgeW - 2, Math.max(2, rx + rw - badgeW));
-    const by = Math.max(2, ry - badgeH - 2 > 2 ? ry - badgeH - 2 : ry + 3);
-    ctx.fillStyle = '#0f766e';
-    ctx.fillRect(bx, by, badgeW, badgeH);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = `800 ${Math.round(badgeH * 0.64)}px Heebo, Arial, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(`#${idx + 1}`, bx + badgeW / 2, by + badgeH / 2 + 1);
-    ctx.restore();
-  });
-
-  // Draw live dragging rectangle
-  if (activeRect && activeRect.w > 0.008 && activeRect.h > 0.008) {
-    const rx = Math.round(activeRect.x * dw);
-    const ry = Math.round(activeRect.y * dh);
-    const rw = Math.round(activeRect.w * dw);
-    const rh = Math.round(activeRect.h * dh);
-    ctx.save();
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = Math.max(3, Math.round(dw / 240));
-    ctx.setLineDash([10, 6]);
-    ctx.strokeRect(rx, ry, rw, rh);
-    ctx.restore();
-  }
-
-  updateReportCropStudioControlsUi();
-}
-
-function updateReportCropStudioControlsUi() {
-  const bar = document.getElementById('rsCropBoxesBar');
-  const undoBtn = document.getElementById('rsCropUndoBtn');
-  const clearBtn = document.getElementById('rsCropClearBtn');
-  const runBtn = document.getElementById('rsRunCropOcrBtn');
-  const n = rsCropBoxes.length;
-
-  if (undoBtn) undoBtn.classList.toggle('hidden', n === 0);
-  if (clearBtn) clearBtn.classList.toggle('hidden', n === 0);
-
-  if (bar) {
-    if (n === 0) {
-      bar.innerHTML = `<span class="text-slate-400 font-semibold">עדיין לא סומנו מסגרות — גרור באצבע/עכבר סביב הקריאות, או לחץ לסריקת כל העמוד</span>`;
-    } else {
-      bar.innerHTML = rsCropBoxes.map((_, i) => `
-        <span class="inline-flex items-center gap-1 bg-teal-600/90 text-white font-extrabold px-2 py-0.5 rounded-lg border border-teal-400">
-          <span>מסגרת #${i + 1}</span>
-          <button type="button" onclick="removeReportCropBox(${i})" class="hover:text-amber-300 font-extrabold px-0.5">✕</button>
-        </span>
-      `).join('');
-    }
-  }
-
-  if (runBtn) {
-    runBtn.textContent = n > 0
-      ? (n === 1 ? '🔍 סרוק את המסגרת שסימנתי (1)' : `🔍 סרוק את ${n} המסגרות שסימנתי`)
-      : '🔍 סרוק את כל העמוד';
-  }
-
-  const pageCtrl = document.getElementById('rsCropPageControls');
-  const pageLbl = document.getElementById('rsCropPageLabel');
-  const prevBtn = document.getElementById('rsCropPrevPageBtn');
-  const nextBtn = document.getElementById('rsCropNextPageBtn');
-  if (pageCtrl) {
-    pageCtrl.classList.toggle('hidden', !(rsCropPdfDoc && rsCropPdfNumPages > 1));
-    if (pageLbl) pageLbl.textContent = `עמוד ${rsCropPdfPageNum}/${rsCropPdfNumPages}`;
-    if (prevBtn) prevBtn.disabled = rsCropPdfPageNum <= 1;
-    if (nextBtn) nextBtn.disabled = rsCropPdfPageNum >= rsCropPdfNumPages;
-  }
-}
-
-function getNormalizedCanvasPoint(evt) {
-  const canvas = document.getElementById('rsCropCanvas');
-  if (!canvas) return { x: 0, y: 0 };
-  const rect = canvas.getBoundingClientRect();
-  if (!rect.width || !rect.height) return { x: 0, y: 0 };
-  const x = Math.max(0, Math.min(1, (evt.clientX - rect.left) / rect.width));
-  const y = Math.max(0, Math.min(1, (evt.clientY - rect.top) / rect.height));
-  return { x, y };
-}
-
-function bindReportCropCanvasEvents() {
-  if (rsCropPointerBound) return;
-  const canvas = document.getElementById('rsCropCanvas');
-  if (!canvas) return;
-  rsCropPointerBound = true;
-
-  canvas.addEventListener('pointerdown', (e) => {
-    if (!rsCropSourceCanvas) return;
-    e.preventDefault();
-    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
-    rsCropDragStart = getNormalizedCanvasPoint(e);
-    rsCropDragCurrent = rsCropDragStart;
-    renderReportCropCanvas();
-  });
-
-  canvas.addEventListener('pointermove', (e) => {
-    if (!rsCropDragStart) return;
-    e.preventDefault();
-    rsCropDragCurrent = getNormalizedCanvasPoint(e);
-    renderReportCropCanvas();
-  });
-
-  const finishDrag = (e) => {
-    if (!rsCropDragStart) return;
-    if (e && typeof e.clientX === 'number') {
-      rsCropDragCurrent = getNormalizedCanvasPoint(e);
-    }
-    const start = rsCropDragStart;
-    const end = rsCropDragCurrent || start;
-    rsCropDragStart = null;
-    rsCropDragCurrent = null;
-
-    const w = Math.abs(end.x - start.x);
-    const h = Math.abs(end.y - start.y);
-    if (w >= 0.025 && h >= 0.018) {
-      rsCropBoxes.push({
-        x: Math.min(start.x, end.x),
-        y: Math.min(start.y, end.y),
-        w,
-        h
-      });
-    }
-    renderReportCropCanvas();
-  };
-
-  canvas.addEventListener('pointerup', finishDrag);
-  canvas.addEventListener('pointercancel', finishDrag);
-}
-
-function openReportCropStudioWithCanvas(sourceCanvas, options = {}) {
-  rsCropSourceCanvas = sourceCanvas;
-  rsCropRotationDeg = 0;
-  rsCropBoxes = [];
-  rsCropDragStart = null;
-  rsCropDragCurrent = null;
-  if (!options.keepPdfDoc) {
-    rsCropPdfDoc = null;
-    rsCropPdfPageNum = 1;
-    rsCropPdfNumPages = 0;
-  }
-  const box = document.getElementById('rsCropStudioBox');
-  if (box) box.classList.remove('hidden');
-  document.getElementById('rsPdfVisualCropNotice')?.classList.add('hidden');
-  bindReportCropCanvasEvents();
-  renderReportCropCanvas();
-}
-
-function closeReportCropStudio() {
-  document.getElementById('rsCropStudioBox')?.classList.add('hidden');
-}
-
-function rotateReportCropImage() {
-  if (!rsCropSourceCanvas) return;
-  rsCropRotationDeg = (rsCropRotationDeg + 90) % 360;
-  rsCropBoxes = [];
-  renderReportCropCanvas();
-}
-
-function removeReportCropBox(idx) {
-  if (idx < 0 || idx >= rsCropBoxes.length) return;
-  rsCropBoxes.splice(idx, 1);
-  renderReportCropCanvas();
-}
-
-function undoLastReportCropBox() {
-  if (!rsCropBoxes.length) return;
-  rsCropBoxes.pop();
-  renderReportCropCanvas();
-}
-
-function clearReportCropBoxes() {
-  rsCropBoxes = [];
-  renderReportCropCanvas();
-}
-
-function selectFullPageCropBox() {
-  if (!rsCropSourceCanvas) return;
-  rsCropBoxes = [{ x: 0.01, y: 0.01, w: 0.98, h: 0.98 }];
-  renderReportCropCanvas();
-}
-
-async function renderPdfPageToCropStudio(pageNum) {
-  if (!rsCropPdfDoc) return;
-  const safeNum = Math.max(1, Math.min(rsCropPdfNumPages, pageNum));
-  setReportScanProgress(true, `📄 מעבד תצוגת עמוד ${safeNum} מתוך ${rsCropPdfNumPages}...`, 35);
-  const page = await rsCropPdfDoc.getPage(safeNum);
-  const viewport = page.getViewport({ scale: 2.2 });
-  const offCanvas = document.createElement('canvas');
-  offCanvas.width = Math.round(viewport.width);
-  offCanvas.height = Math.round(viewport.height);
-  const ctx = offCanvas.getContext('2d');
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, offCanvas.width, offCanvas.height);
-  await page.render({ canvasContext: ctx, viewport }).promise;
-  rsCropPdfPageNum = safeNum;
-  setReportScanProgress(false);
-  openReportCropStudioWithCanvas(offCanvas, { keepPdfDoc: true });
-}
-
-async function changeReportCropPdfPage(delta) {
-  if (!rsCropPdfDoc) return;
-  const next = rsCropPdfPageNum + delta;
-  if (next < 1 || next > rsCropPdfNumPages) return;
-  await renderPdfPageToCropStudio(next);
-}
-
-async function openLoadedPdfInVisualCropStudio() {
-  if (!rsCropPdfDoc) return;
-  await renderPdfPageToCropStudio(1);
-}
-
-// High-Contrast OCR Preprocessor (Upscale + White Margin + Grayscale + Percentile Stretch + Adaptive Otsu Threshold)
-function buildPreprocessedOcrCanvas(rotCanvas, box, enhanceContrast = true) {
-  const sx = Math.max(0, Math.floor(box.x * rotCanvas.width));
-  const sy = Math.max(0, Math.floor(box.y * rotCanvas.height));
-  const sw = Math.max(8, Math.min(rotCanvas.width - sx, Math.ceil(box.w * rotCanvas.width)));
-  const sh = Math.max(8, Math.min(rotCanvas.height - sy, Math.ceil(box.h * rotCanvas.height)));
-
-  // Upscale small crops so Hebrew letters are crisp for Tesseract (~1400px target width, capped at 2400px)
-  let scale = 1;
-  if (sw < 1100) scale = Math.min(2.6, 1400 / sw);
-  if (sw * scale > 2400) scale = 2400 / sw;
-  if (sh * scale > 2400) scale = Math.min(scale, 2400 / sh);
-
-  const dw = Math.max(20, Math.round(sw * scale));
-  const dh = Math.max(20, Math.round(sh * scale));
-  const pad = 28; // White margin drastically improves Tesseract accuracy on edge characters
-
-  const out = document.createElement('canvas');
-  out.width = dw + pad * 2;
-  out.height = dh + pad * 2;
-  const ctx = out.getContext('2d');
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, out.width, out.height);
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(rotCanvas, sx, sy, sw, sh, pad, pad, dw, dh);
-
-  if (enhanceContrast) {
-    const imgData = ctx.getImageData(pad, pad, dw, dh);
-    const data = imgData.data;
-    const len = data.length;
-    const hist = new Uint32Array(256);
-    const gray = new Uint8Array(dw * dh);
-
-    for (let i = 0, p = 0; i < len; i += 4, p++) {
-      const g = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
-      gray[p] = g;
-      hist[g]++;
-    }
-
-    // Percentile contrast stretch (2%..98%) to neutralize shadows and yellow lighting
-    const totalPx = dw * dh;
-    let lo = 0, hi = 255, acc = 0;
-    const loTarget = totalPx * 0.02;
-    const hiTarget = totalPx * 0.98;
-    for (let v = 0; v < 256; v++) {
-      acc += hist[v];
-      if (acc >= loTarget) { lo = v; break; }
-    }
-    acc = 0;
-    for (let v = 0; v < 256; v++) {
-      acc += hist[v];
-      if (acc >= hiTarget) { hi = v; break; }
-    }
-    const span = Math.max(25, hi - lo);
-
-    // Otsu threshold on stretched histogram for crisp B&W text
-    const sHist = new Uint32Array(256);
-    for (let p = 0; p < totalPx; p++) {
-      const st = Math.max(0, Math.min(255, Math.round(((gray[p] - lo) * 255) / span)));
-      gray[p] = st;
-      sHist[st]++;
-    }
-
-    let sumAll = 0;
-    for (let t = 0; t < 256; t++) sumAll += t * sHist[t];
-    let sumB = 0, wB = 0, maxVar = -1, threshold = 155;
-    for (let t = 0; t < 256; t++) {
-      wB += sHist[t];
-      if (wB === 0) continue;
-      const wF = totalPx - wB;
-      if (wF === 0) break;
-      sumB += t * sHist[t];
-      const mB = sumB / wB;
-      const mF = (sumAll - sumB) / wF;
-      const between = wB * wF * (mB - mF) * (mB - mF);
-      if (between > maxVar) {
-        maxVar = between;
-        threshold = t;
-      }
-    }
-    // Keep slightly conservative threshold so thin Hebrew letters don't break
-    const finalThr = Math.max(95, Math.min(205, Math.round(threshold * 0.95)));
-
-    for (let i = 0, p = 0; i < len; i += 4, p++) {
-      const g = gray[p];
-      // Softened binarization: crisp black ink, pure white paper, slight anti-alias edge
-      const val = g < finalThr - 18 ? 0 : (g > finalThr + 18 ? 255 : Math.round(((g - (finalThr - 18)) / 36) * 255));
-      data[i] = val;
-      data[i + 1] = val;
-      data[i + 2] = val;
-      data[i + 3] = 255;
-    }
-    ctx.putImageData(imgData, pad, pad);
-  }
-
-  return out;
-}
-
-async function runOcrOnReportCropBoxes() {
-  const rotCanvas = getRotatedReportSourceCanvas();
-  if (!rotCanvas) return;
-
-  const enhance = Boolean(document.getElementById('rsEnhanceContrastCheckbox')?.checked);
-  const appendMode = Boolean(document.getElementById('rsAppendScanCheckbox')?.checked);
-  const ta = document.getElementById('rsRawTextarea');
-  const boxesToScan = rsCropBoxes.length > 0
-    ? rsCropBoxes.slice()
-    : [{ x: 0, y: 0, w: 1, h: 1 }];
-  const userExplicitlyFramed = rsCropBoxes.length > 0;
-  const isMultiFrame = rsCropBoxes.length >= 2;
-
-  const runBtn = document.getElementById('rsRunCropOcrBtn');
-  if (runBtn) runBtn.disabled = true;
-
-  let worker = null;
-  try {
-    setReportScanProgress(true, '🔍 טוען מנוע זיהוי טקסט בעברית (OCR)...', 10);
-    await loadExternalScriptOnce('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
-
-    let currentStepLabel = '🔍 מפענח טקסט...';
-    let stepBasePct = 15;
-    let stepSpanPct = 75;
-
-    worker = await window.Tesseract.createWorker('heb+eng', 1, {
-      logger: m => {
-        if (m.status === 'recognizing text') {
-          setReportScanProgress(true, currentStepLabel, stepBasePct + (m.progress || 0) * stepSpanPct);
-        }
-      }
-    });
-
-    // Silent header peek (top 24% of page) when user cropped specific boxes so report type & site name are STILL auto-detected!
-    const needHeaderPeek = userExplicitlyFramed && boxesToScan.every(b => b.y > 0.14);
-    const totalSteps = boxesToScan.length + (needHeaderPeek ? 1 : 0);
-    const perStepSpan = 80 / Math.max(1, totalSteps);
-    let stepIdx = 0;
-
-    if (needHeaderPeek) {
-      currentStepLabel = '🔍 מזהה סוג דוח ומוסד מכותרת המסמך...';
-      stepBasePct = 15 + stepIdx * perStepSpan;
-      stepSpanPct = perStepSpan;
-      const hdrCanvas = buildPreprocessedOcrCanvas(rotCanvas, { x: 0, y: 0, w: 1, h: 0.25 }, enhance);
-      const hdrRet = await worker.recognize(hdrCanvas);
-      const hdrTxt = (hdrRet && hdrRet.data && hdrRet.data.text) ? hdrRet.data.text.trim() : '';
-      if (hdrTxt) {
-        rsHeaderContextText = appendMode && rsHeaderContextText ? `${rsHeaderContextText}\n${hdrTxt}` : hdrTxt;
-      }
-      stepIdx++;
-    } else if (!appendMode) {
-      rsHeaderContextText = '';
-    }
-
-    const extractedChunks = [];
-    if (!appendMode) {
-      rsExplicitFramedLines = new Set();
-    }
-    rsInputSource = 'ocr';
-
-    for (let i = 0; i < boxesToScan.length; i++) {
-      currentStepLabel = boxesToScan.length > 1
-        ? `🔍 סורק מסגרת ${i + 1} מתוך ${boxesToScan.length}...`
-        : (userExplicitlyFramed ? '🔍 סורק את האזור שמוסגר...' : '🔍 סורק את הדוח...');
-      stepBasePct = 15 + stepIdx * perStepSpan;
-      stepSpanPct = perStepSpan;
-
-      const cropCanvas = buildPreprocessedOcrCanvas(rotCanvas, boxesToScan[i], enhance);
-      const ret = await worker.recognize(cropCanvas);
-      const rawChunk = (ret && ret.data && ret.data.text) ? ret.data.text.trim() : '';
-      if (rawChunk) {
-        if (isMultiFrame) {
-          // Each user-drawn box represents an intentional framed issue (unless it contains multiple numbered items)
-          const subLines = rawChunk.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-          const hasMultipleNumbered = subLines.filter(l => /^(?:\d{1,2}[.)\-:]|[•●▪\-*])\s+/.test(l)).length >= 2;
-          if (hasMultipleNumbered) {
-            subLines.forEach(sl => {
-              extractedChunks.push(sl);
-              rsExplicitFramedLines.add(normalizeSearchText(sl.replace(/^(?:\d{1,2}[.)\-:]|[•●▪\-*])\s+/, '')));
-            });
-          } else {
-            const joined = subLines.join(' ').replace(/\s{2,}/g, ' ').trim();
-            if (joined) {
-              extractedChunks.push(`${extractedChunks.length + 1}. ${joined}`);
-              rsExplicitFramedLines.add(normalizeSearchText(joined));
-            }
-          }
-        } else {
-          extractedChunks.push(rawChunk);
-        }
-      }
-      stepIdx++;
-    }
-
-    await worker.terminate();
-    worker = null;
-    setReportScanProgress(false);
-
-    const finalExtracted = extractedChunks.join('\n').trim();
-    if (!finalExtracted) {
-      alert('לא זוהה טקסט ברור באזור שסומן. נסה למסגר אזור רחב יותר או לכבות/להדליק את "חידוד ניגודיות".');
-      return;
-    }
-
-    if (ta) {
-      ta.value = (appendMode && ta.value.trim())
-        ? `${ta.value.trim()}\n${finalExtracted}`
-        : finalExtracted;
-    }
-    // Keep studio open if multi-page PDF so user can flip to next page easily; collapse for single photo
-    if (!rsCropPdfDoc || rsCropPdfNumPages <= 1) {
-      closeReportCropStudio();
-    }
-    reanalyzeReportText();
-  } catch (err) {
-    if (worker) { try { await worker.terminate(); } catch (e) {} }
-    setReportScanProgress(false);
-    alert('שגיאה בסריקה: ' + (err.message || 'נסה שוב או הדבק טקסט ישירות'));
-  } finally {
-    if (runBtn) runBtn.disabled = false;
-  }
-}
-
-function loadImageFileToCanvas(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('לא ניתן לקרוא את קובץ התמונה'));
-    reader.onload = (ev) => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('קובץ התמונה אינו תקין'));
-      img.onload = () => {
-        const MAX_SRC = 2400;
-        let w = img.naturalWidth || img.width;
-        let h = img.naturalHeight || img.height;
-        if (w > MAX_SRC || h > MAX_SRC) {
-          const s = Math.min(MAX_SRC / w, MAX_SRC / h);
-          w = Math.round(w * s);
-          h = Math.round(h * s);
-        }
-        const c = document.createElement('canvas');
-        c.width = w;
-        c.height = h;
-        const ctx = c.getContext('2d');
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, w, h);
-        ctx.drawImage(img, 0, 0, w, h);
-        resolve(c);
-      };
-      img.src = ev.target.result;
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
-async function handleReportFileUpload(event) {
-  const file = event.target.files && event.target.files[0];
-  if (!file) return;
-  event.target.value = '';
-
-  const ta = document.getElementById('rsRawTextarea');
-  const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-
-  try {
-    if (isPdf) {
-      setReportScanProgress(true, '📄 טוען קורא PDF...', 15);
-      await loadExternalScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
-      if (window.pdfjsLib) {
-        window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-      }
-      const arrayBuffer = await file.arrayBuffer();
-      const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-      rsCropPdfDoc = pdf;
-      rsCropPdfNumPages = pdf.numPages;
-      rsCropPdfPageNum = 1;
-
-      let fullText = '';
-      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-        setReportScanProgress(true, `📄 קורא עמוד ${pageNum} מתוך ${pdf.numPages}...`, (pageNum / pdf.numPages) * 85);
-        const page = await pdf.getPage(pageNum);
-        const textContent = await page.getTextContent();
-        // Reconstruct lines by Y coordinate and sort RTL by X descending so Hebrew table columns stay in proper order
-        const linesMap = new Map();
-        textContent.items.forEach(item => {
-          const str = String(item.str || '').trim();
-          if (!str) return;
-          const x = (item.transform && item.transform[4]) || 0;
-          const y = Math.round((item.transform && item.transform[5]) || 0);
-          const bucket = Math.round(y / 5) * 5;
-          if (!linesMap.has(bucket)) linesMap.set(bucket, []);
-          linesMap.get(bucket).push({ str, x });
-        });
-        const sortedYs = Array.from(linesMap.keys()).sort((a, b) => b - a);
-        const pageLines = sortedYs.map(y => {
-          const rowItems = linesMap.get(y);
-          const combinedCheck = rowItems.map(r => r.str).join(' ');
-          const hasHe = /[\u0590-\u05FF]/.test(combinedCheck);
-          // For Hebrew RTL lines, sort right-to-left (x descending)
-          rowItems.sort((a, b) => hasHe ? (b.x - a.x) : (a.x - b.x));
-          return rowItems.map(r => r.str).join(' ').replace(/\s{2,}/g, ' ').trim();
-        }).filter(Boolean);
-        fullText += pageLines.join('\n') + '\n\n';
-      }
-
-      setReportScanProgress(false);
-      const meaningfulChars = (fullText.match(/[א-תA-Za-z]/g) || []).length;
-      if (meaningfulChars < 20) {
-        // Scanned image-only PDF: automatically render page 1 into Visual Framing Studio!
-        await renderPdfPageToCropStudio(1);
-        return;
-      }
-
-      // Text PDF extracted cleanly; also offer 1-click button to open Visual Framing Studio if user prefers framing
-      rsHeaderContextText = '';
-      rsExplicitFramedLines = new Set();
-      rsInputSource = 'pdf';
-      closeReportCropStudio();
-      document.getElementById('rsPdfVisualCropNotice')?.classList.remove('hidden');
-      if (ta) ta.value = fullText.trim();
-      reanalyzeReportText();
-    } else {
-      // Image uploaded (Camera or Gallery): open directly in Interactive Visual Framing Studio!
-      setReportScanProgress(true, '🖼️ טוען תמונה למסגור הקריאות...', 30);
-      const imgCanvas = await loadImageFileToCanvas(file);
-      setReportScanProgress(false);
-      openReportCropStudioWithCanvas(imgCanvas, { keepPdfDoc: false });
-    }
-  } catch (err) {
-    setReportScanProgress(false);
-    alert('שגיאה בטעינת הקובץ: ' + (err.message || 'נסה להדביק את הטקסט ישירות'));
-  }
-}
-
-// ==================== AUTO REPORT DOCUMENT TYPE DETECTOR (HEALTH / SAFETY / ROUTINE) ====================
-function detectReportDocumentType(rawText, headerExtraText = '') {
-  const combined = `${headerExtraText || ''}\n${rawText || ''}`;
-  const headerSlice = `${headerExtraText || ''}\n${String(rawText || '').split(/\r?\n/).slice(0, 12).join('\n')}`.toLowerCase();
-  const fullLower = combined.toLowerCase();
-
-  const scoreRules = {
-    health: [
-      { w: 'משרד הבריאות', pts: 12 }, { w: 'לשכת הבריאות', pts: 12 }, { w: 'דוח תברואה', pts: 12 },
-      { w: 'ביקורת תברואה', pts: 12 }, { w: 'דוח בריאות', pts: 12 }, { w: 'תברואן', pts: 10 },
-      { w: 'מפקח בריאות', pts: 10 }, { w: 'תברואה', pts: 7 }, { w: 'היגיינה', pts: 6 },
-      { w: 'קרטוני ביצים', pts: 8 }, { w: 'תבניות ביצים', pts: 8 }, { w: 'דגימות מזון', pts: 8 },
-      { w: 'טמפרטורת מקרר', pts: 7 }, { w: 'טמפרטורת המקרר', pts: 7 }, { w: 'פג תוקף', pts: 6 },
-      { w: 'תאריך תפוגה', pts: 6 }, { w: 'הפרדת בשר', pts: 7 }, { w: 'הזנת ילדים', pts: 6 },
-      { w: 'משטח החתלה', pts: 5 }, { w: 'שטיפת ידיים', pts: 5 }, { w: 'חיטוי צעצועים', pts: 5 },
-      { w: 'אחסון מזון', pts: 6 }, { w: 'רשת יתושים', pts: 4 }, { w: 'רשתות יתושים', pts: 4 },
-      { w: 'אישור הדברה', pts: 5 }, { w: 'sanitation', pts: 8 }, { w: 'health department', pts: 10 }
-    ],
-    safety: [
-      { w: 'דוח בטיחות', pts: 12 }, { w: 'מבדק בטיחות', pts: 12 }, { w: 'יועץ בטיחות', pts: 12 },
-      { w: 'ממונה בטיחות', pts: 10 }, { w: 'מהנדס בטיחות', pts: 10 }, { w: 'חוזר מנכ"ל', pts: 10 },
-      { w: 'חוזר מנכל', pts: 10 }, { w: 'ליקויי בטיחות', pts: 10 }, { w: 'מפגע בטיחות', pts: 8 },
-      { w: 'בטיחות מוסדות חינוך', pts: 10 }, { w: 'מבדק שנתי', pts: 8 }, { w: 'אישור בטיחות', pts: 8 },
-      { w: 'תקן 1498', pts: 8 }, { w: 'מגן אצבעות', pts: 7 }, { w: 'צביטת אצבעות', pts: 7 },
-      { w: 'מגביל פתיחה', pts: 6 }, { w: 'משטח בטיחות', pts: 7 }, { w: 'משטח גומי', pts: 6 },
-      { w: 'מתקן משחק', pts: 6 }, { w: 'מתקני משחק', pts: 6 }, { w: 'כיבוי אש', pts: 6 },
-      { w: 'מטף', pts: 5 }, { w: 'גלאי עשן', pts: 6 }, { w: 'תאורת חירום', pts: 5 },
-      { w: 'יציאת חירום', pts: 6 }, { w: 'קיבוע', pts: 5 }, { w: 'עיגון', pts: 5 },
-      { w: 'בורג בולט', pts: 6 }, { w: 'פינה חדה', pts: 6 }, { w: 'בטיחות', pts: 4 },
-      { w: 'safety inspection', pts: 10 }, { w: 'safety hazard', pts: 8 }
-    ],
-    routine: [
-      { w: 'דוח ליקויים שוטף', pts: 12 }, { w: 'ליקויים שוטף', pts: 10 }, { w: 'סיור תחזוקה', pts: 10 },
-      { w: 'רשימת תקלות', pts: 10 }, { w: 'תקלות שוטפות', pts: 10 }, { w: 'אחזקה שוטפת', pts: 10 },
-      { w: 'דוח תחזוקה', pts: 9 }, { w: 'ליקויי תחזוקה', pts: 9 }, { w: 'בקשת תחזוקה', pts: 8 },
-      { w: 'רשימת עבודה', pts: 7 }, { w: 'דוח ליקויים', pts: 7 }, { w: 'סיור שטח', pts: 7 }
-    ]
-  };
-
-  const scores = { health: 0, safety: 0, routine: 0 };
-  const matchedSignals = { health: [], safety: [], routine: [] };
-
-  ['health', 'safety', 'routine'].forEach(type => {
-    scoreRules[type].forEach(rule => {
-      const inFull = fullLower.includes(rule.w);
-      if (!inFull) return;
-      const inHeader = headerSlice.includes(rule.w);
-      scores[type] += rule.pts * (inHeader ? 1.5 : 1);
-      matchedSignals[type].push(rule.w);
-    });
-  });
-
-  const defaultGardenSelected = (document.getElementById('rsDefaultGarden')?.value || 'AUTO') !== 'AUTO';
-  const isManualPaste = rsInputSource === 'manual';
-
-  let detected = 'routine';
-  if (scores.health >= 12 && scores.health >= scores.safety && scores.health >= scores.routine) {
-    detected = 'health';
-  } else if (scores.safety >= 12 && scores.safety > scores.health && scores.safety >= scores.routine) {
-    detected = 'safety';
-  } else if (isManualPaste && (defaultGardenSelected || (scores.health < 12 && scores.safety < 12))) {
-    detected = 'bulk_list';
-  } else if (scores.health >= 7 && scores.health >= scores.safety && scores.health >= scores.routine) {
-    detected = 'health';
-  } else if (scores.safety >= 7 && scores.safety > scores.health && scores.safety >= scores.routine) {
-    detected = 'safety';
-  } else {
-    detected = 'routine';
-  }
-
-  const metaMap = {
-    bulk_list: {
-      type: 'bulk_list',
-      icon: '📋',
-      label: 'רשימת קריאות בהעתק-הדבק',
-      sourceLabel: 'קליטת רשימת קריאות',
-      badgeCls: 'bg-teal-50 border-teal-400 text-teal-950',
-      pillCls: 'bg-teal-700 text-white',
-      desc: 'כל שורה נקלטת כקריאה נפרדת בלי לאחד שורות ובלי סינון יתר (מושלם להעתק-הדבק לגן)'
-    },
-    health: {
-      type: 'health',
-      icon: '🏥',
-      label: 'דוח בריאות / תברואה',
-      sourceLabel: 'דוח בריאות / תברואה',
-      badgeCls: 'bg-emerald-50 border-emerald-400 text-emerald-950',
-      pillCls: 'bg-emerald-700 text-white',
-      desc: 'מסנן אוטומטית פריטי תפעול/מזון/ניקיון ומשאיר רק ליקויי תחזוקה ומבנה'
-    },
-    safety: {
-      type: 'safety',
-      icon: '🛡️',
-      label: 'דוח בטיחות',
-      sourceLabel: 'דוח בטיחות',
-      badgeCls: 'bg-rose-50 border-rose-400 text-rose-950',
-      pillCls: 'bg-rose-700 text-white',
-      desc: 'מסנן נהלים ומסמכי צוות, ומדרג ליקויי בטיחות פיזיים בעדיפות גבוהה/דחופה'
-    },
-    routine: {
-      type: 'routine',
-      icon: '🛠️',
-      label: 'דוח ליקויים שוטף',
-      sourceLabel: 'דוח ליקויים שוטף',
-      badgeCls: 'bg-sky-50 border-sky-400 text-sky-950',
-      pillCls: 'bg-sky-700 text-white',
-      desc: 'מסנן כותרות, סעיפים תקינים ורעש סריקה ומכין רשימת קריאות שוטפות'
-    }
-  };
-
-  return {
-    ...metaMap[detected],
-    scores,
-    signals: (matchedSignals[detected] || []).slice(0, 3)
-  };
-}
-
-function setRsReportTypeQuick(typeVal) {
-  const sel = document.getElementById('rsReportType');
-  if (sel) sel.value = typeVal;
-  reanalyzeReportText();
-}
-
-function renderDetectedReportTypeBanner(effectiveInfo, userPref) {
-  const box = document.getElementById('rsDetectedTypeBanner');
-  if (!box) return;
-  if (!effectiveInfo) {
-    box.classList.add('hidden');
-    return;
-  }
-  const isAuto = userPref === 'auto';
-  const sigTxt = (isAuto && effectiveInfo.signals && effectiveInfo.signals.length)
-    ? ` (מילות זיהוי: ${effectiveInfo.signals.join(', ')})`
-    : '';
-  box.className = `rounded-2xl p-3 border-2 flex flex-wrap items-center justify-between gap-2 ${effectiveInfo.badgeCls}`;
-  box.innerHTML = `
-    <div class="min-w-0 space-y-0.5">
-      <div class="flex items-center gap-1.5 flex-wrap">
-        <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full ${effectiveInfo.pillCls}">${effectiveInfo.icon} ${isAuto ? 'זוהה אוטומטית:' : 'נבחר:'} ${escapeHtml(effectiveInfo.label)}</span>
-        <span class="text-[10.5px] font-bold opacity-80">${escapeHtml(sigTxt)}</span>
-      </div>
-      <div class="text-[11px] font-semibold opacity-90">${escapeHtml(effectiveInfo.desc)}</div>
-    </div>
-    <div class="flex items-center gap-1 shrink-0 flex-wrap">
-      <button type="button" onclick="setRsReportTypeQuick('bulk_list')" class="px-2 py-1 rounded-lg text-[10.5px] font-extrabold border transition ${effectiveInfo.type === 'bulk_list' ? 'bg-teal-700 text-white border-teal-700' : 'bg-white/80 hover:bg-white text-slate-700 border-slate-300'}">📋 כל שורה קריאה</button>
-      <button type="button" onclick="setRsReportTypeQuick('health')" class="px-2 py-1 rounded-lg text-[10.5px] font-extrabold border transition ${effectiveInfo.type === 'health' ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-white/80 hover:bg-white text-slate-700 border-slate-300'}">🏥 בריאות</button>
-      <button type="button" onclick="setRsReportTypeQuick('safety')" class="px-2 py-1 rounded-lg text-[10.5px] font-extrabold border transition ${effectiveInfo.type === 'safety' ? 'bg-rose-700 text-white border-rose-700' : 'bg-white/80 hover:bg-white text-slate-700 border-slate-300'}">🛡️ בטיחות</button>
-      <button type="button" onclick="setRsReportTypeQuick('routine')" class="px-2 py-1 rounded-lg text-[10.5px] font-extrabold border transition ${effectiveInfo.type === 'routine' ? 'bg-sky-700 text-white border-sky-700' : 'bg-white/80 hover:bg-white text-slate-700 border-slate-300'}">🛠️ שוטף</button>
-    </div>
-  `;
-  box.classList.remove('hidden');
-}
-
-function detectKindergartenContextInLine(lineText) {
-  const clean = String(lineText || '').trim();
-  if (!clean) return null;
-
-  const allTowns = getTownsForRegion('ALL').filter(t => t && t !== 'כללי' && t !== 'ללא יישוב');
-  const sortedTowns = [...allTowns].sort((a, b) => b.length - a.length);
-  let matchedTown = '';
-  for (const town of sortedTowns) {
-    if (clean.includes(town)) {
-      matchedTown = town;
-      break;
-    }
-  }
-
-  let bestGarden = null;
-  let bestScore = 0;
-
-  for (const g of gardensList) {
-    let score = 0;
-    const fullDisplay = gardenDisplayTitle(g);
-    const baseName = stripTownSuffix(g.name, g.town);
-    const bareName = baseName.replace(/^(גן|מעון)\s+/g, '').trim();
-
-    if (fullDisplay && clean.includes(fullDisplay)) {
-      score += 100;
-    } else if (baseName && baseName.length >= 3 && clean.includes(baseName)) {
-      score += 75;
-    } else if (bareName && bareName.length >= 2) {
-      const patterns = [`גן ${bareName}`, `בגן ${bareName}`, `לגן ${bareName}`, `מגן ${bareName}`, `מעון ${bareName}`, `במעון ${bareName}`];
-      if (patterns.some(p => clean.includes(p))) {
-        score += 65;
-      } else if (matchedTown && g.town === matchedTown && clean.includes(bareName)) {
-        score += 55;
-      }
-    }
-    if (score > 0 && matchedTown && g.town === matchedTown) score += 30;
-    if (score > bestScore) {
-      bestScore = score;
-      bestGarden = g;
-    }
-  }
-
-  if (bestGarden) {
-    return {
-      gardenId: bestGarden.id,
-      gardenLabel: gardenDisplayTitle(bestGarden),
-      town: bestGarden.town,
-      region: bestGarden.region
-    };
-  }
-  if (matchedTown) {
-    return {
-      gardenId: '',
-      gardenLabel: '',
-      town: matchedTown,
-      region: inferRegionFromTown(matchedTown)
-    };
-  }
-  return null;
-}
-
-// ==================== ANTI-NOISE, HEADER & COMPLIANCE FILTERS ====================
-function isOcrNoiseLine(line, isManualList = false) {
-  const s = String(line || '').trim();
-  if (s.length < (isManualList ? 2 : 4)) return true;
-  // Pure dates, phones, emails, URLs, page numbers, numeric codes, WhatsApp day dividers
-  if (/^[\d\s\/\-.:,|#()]+$/.test(s)) return true;
-  if (/^(?:עמוד|דף|page)\s*\d+(?:\s*(?:מתוך|\/)\s*\d+)?$/i.test(s)) return true;
-  if (/^(?:היום|אתמול|שלשום|today|yesterday)$/i.test(s)) return true;
-  if (/^https?:\/\/|www\.|@/.test(s) && s.split(/\s+/).length <= 3) return true;
-  if (/^(?:0\d{1,2}[-\s]?\d{7}|(?:\+972|972)[-\s]?\d{8,9})$/.test(s.replace(/[^\d+\-\s]/g, '').trim()) && s.length < 22) return true;
-
-  const nonSpace = s.replace(/\s+/g, '');
-  const letters = (s.match(/[א-תA-Za-z]/g) || []).length;
-  const badSymbols = (s.match(/[|~^\\{}<>@#$%*_+=`\[\]]/g) || []).length;
-  if (isManualList) {
-    if (letters < 2) return true;
-    const realWordsManual = (s.match(/[א-ת]{2,}|[A-Za-z]{2,}/g) || []);
-    if (realWordsManual.length < 1) return true;
-    return false;
-  }
-  if (letters < 4) return true;
-  if (nonSpace.length > 0 && (letters / nonSpace.length) < 0.5) return true;
-  if (nonSpace.length > 0 && (badSymbols / nonSpace.length) > 0.16) return true;
-
-  // Real words of length >= 2 (rejects isolated OCR border fragments like "א ב ג ד")
-  const realWords = (s.match(/[א-ת]{2,}|[A-Za-z]{2,}/g) || []);
-  if (realWords.length < 2) return true;
-
-  // Reject lines where >65% of tokens are 1-char OCR artifacts
-  const tokens = s.split(/\s+/).filter(Boolean);
-  const singleCharTokens = tokens.filter(t => t.length === 1 && !/^\d$/.test(t)).length;
-  if (tokens.length >= 3 && (singleCharTokens / tokens.length) > 0.55) return true;
-
-  return false;
-}
-
-function isMetadataOrHeaderLine(line) {
-  const s = String(line || '').trim();
-  if (!s) return true;
-
-  const metaPrefixes = [
-    /^(?:תאריך|תאריך ביקורת|תאריך בדיקה|שעת ביקורת|שעה|שם המפקח|שם הבודק|שם המבקר|יועץ בטיחות|ממונה בטיחות|תברואן|חתימה|חתימת|חותמת|הנדון|העתקים|לכבוד|מאת|בברכה|בכבוד רב|סה"כ|סה״כ|סימוכין|מס['"׳]?\s*דוח|סמל מוסד|מספר מוסד|טלפון|נייד|פקס|דוא"ל|מייל|כתובת|יישוב|עיר|בעלות|עמותת|עיריית|מועצה|מנהלת הגן|מנהל\/ת|גננת|מספר ילדים|גילאי|נבדק ע["״']י)\s*[:\-–]/i,
-    /^(?:דוח ביקורת|מבדק בטיחות|ביקורת תברואה|משרד הבריאות|לשכת הבריאות|משרד החינוך|דוח ליקויים|סיכום ביקורת|סיור תחזוקה|רשימת תקלות|רשימת ליקויים)(?:\s|$|[:\-–])/i,
-    /^(?:מס['"׳]?\s*סידורי|סעיף|נושא הבדיקה|תיאור הליקוי|תיאור|ממצאים|הערות|סטטוס|רמת סיכון|דחיפות|אחראי ביצוע|מועד ביצוע|טופל|תקין\/לא תקין)(?:\s*[|,:\-–]\s*|$)/i
-  ];
-  if (metaPrefixes.some(rx => rx.test(s))) {
-    // Only skip if it does NOT contain a real defect description after a colon
-    const hasDefectSignal = /(?:שבור|נוזל|נזילה|תקול|מקולקל|חסר|רופף|קרוע|סתום|חלודה|עובש|רטיבות|קילוף|לתקן|להחליף|להתקין|לקבע|לעגן|מגן אצבעות|בורג בולט|פינה חדה)/.test(s);
-    if (!hasDefectSignal || s.length <= 55) return true;
-  }
-
-  // Table header row packed with multiple column labels
-  const tableHeaderHits = ['סעיף', 'תיאור', 'ליקוי', 'ממצא', 'סטטוס', 'הערות', 'דחיפות', 'אחראי', 'תאריך', 'ביצוע', 'סיכון', 'מיקום']
-    .filter(w => s.includes(w)).length;
-  if (tableHeaderHits >= 3 && s.length < 75) return true;
-
-  // Pure greeting / chat filler lines (e.g. "שלום מיכאל תודה רבה")
-  if (/^(?:שלום|היי|בוקר טוב|צהריים טובים|ערב טוב|תודה|תודה רבה|בבקשה|אשמח לטיפול|לידיעתך|מצורף|מצ"ב|מצ״ב)/.test(s) &&
-      !/(?:ברז|דלת|חלון|שקע|מזגן|שער|נזילה|שבור|תקול|לתקן|להחליף|להתקין|חשמל|תאורה|מנעול|עובש|רטיבות)/.test(s)) {
-    return true;
-  }
-
-  return false;
-}
-
-function isCompliantOkLine(line) {
-  const s = String(line || '').trim();
-  const lower = s.toLowerCase();
-  // Explicitly NOT compliant if negated!
-  if (/(?:לא תקין|אינו תקין|אינה תקינה|אינם תקינים|בלתי תקין|לא בוצע|טרם בוצע|טרם טופל|לא טופל|חסר|נדרש לתקן|יש לתקן|שבור|נוזל|תקול|מקולקל)/.test(lower)) {
-    return false;
-  }
-  const okPatterns = [
-    /(?:^|[\s\-–:|,])(?:תקין|תקינה|תקינים|נמצא תקין|נמצאה תקינה|נמצאו תקינים|עומד בתקן|עומדת בתקן|אין ליקויים|ללא ליקויים|לא נמצאו ליקויים|לא אותרו ליקויים|בוצע|בוצעה|טופל|טופלה|לא רלוונטי|אינו רלוונטי|ל\.ר\.|קיים ותקין|נמצא במקום|תקין ובמקום)(?:$|[\s.,\-–:|✓✔vV])/,
-    /\b(?:ok|pass|passed|n\/a|compliant|no defects?)\b/i
-  ];
-  return okPatterns.some(rx => rx.test(lower));
-}
-
-function splitReportIntoCandidateItems(rawText, effectiveDocType = 'routine') {
-  const isManualList = effectiveDocType === 'bulk_list' || rsInputSource === 'manual';
-
-  // Clean invisible BiDi/RTL markers and split inline bullets (• / ● / ▪) into separate lines
-  const normalizedRaw = String(rawText || '')
-    .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '')
-    .replace(/\u00A0/g, ' ')
-    .replace(/\s+[•●▪🔹🔸]\s+/g, '\n• ');
-
-  const rawLines = normalizedRaw
-    .split(/\r?\n/)
-    .map(l => l.trim())
-    .filter(Boolean);
-
-  // Determine document-level context from default garden or header peek first
-  let activeCtx = null;
-  const defGardenId = document.getElementById('rsDefaultGarden')?.value || 'AUTO';
-  const defRegion = document.getElementById('rsDefaultRegion')?.value || 'AUTO';
-
-  if (defGardenId !== 'AUTO') {
-    const g = gardensList.find(x => x.id === defGardenId);
-    if (g) {
-      activeCtx = { gardenId: g.id, gardenLabel: gardenDisplayTitle(g), town: g.town, region: g.region };
-    }
-  } else {
-    if (rsHeaderContextText) {
-      const hdrCtx = detectKindergartenContextInLine(rsHeaderContextText);
-      if (hdrCtx) activeCtx = hdrCtx;
-    }
-    if (!activeCtx && defRegion !== 'AUTO') {
-      activeCtx = { gardenId: '', gardenLabel: '', town: '', region: defRegion };
-    }
-  }
-
-  const items = [];
-  let currentBuffer = '';
-  let currentBufferCtx = activeCtx;
-  let currentBufferWasFramed = false;
-
-  const numberedStartRegex = /^(?:\(?\d{1,2}\)?[.)\-:\s]+|[א-ת][.)\-]\s+|[•●▪◦⁃\-*–—+🔹🔸▪️▫️✅❌❗⚠️📌👉🔴🟠🟢🛠️]+\s*)/u;
-  const waDesktopPrefixRx = /^\[?\d{1,2}[:.]\d{2}(?:[:.]\d{2})?(?:,\s*\d{1,2}[./-]\d{1,2}[./-]\d{2,4})?\]?\s*[-–]?\s*([^:]{1,40}):\s*(.*)$/;
-  const waDateFirstPrefixRx = /^\[?\d{1,2}[./-]\d{1,2}[./-]\d{2,4},?\s+\d{1,2}[:.]\d{2}(?:[:.]\d{2})?\]?\s*[-–]?\s*([^:]{1,40}):\s*(.*)$/;
-  const defectGuardWords = ['נזילה', 'ברז', 'שבור', 'מנעול', 'דלת', 'חלון', 'חשמל', 'שקע', 'מזגן', 'שער', 'קילוף', 'עובש', 'ביצים', 'מזון', 'תקול', 'חסר', 'רופף', 'לתקן', 'להחליף', 'להתקין', 'מגן אצבעות', 'מפוח', 'גיזום', 'נורה', 'מנורה', 'כיור', 'אסלה', 'ניאגרה', 'שירותים', 'תלייה', 'לתלות', 'לצבוע', 'צבע', 'סתימה'];
-
-  const minLen = isManualList ? 2 : 4;
-
-  const flushBuffer = () => {
-    const txt = currentBuffer.trim();
-    if (txt.length >= minLen) {
-      items.push({ text: txt, ctx: currentBufferCtx, fromCropBox: currentBufferWasFramed });
-    }
-    currentBuffer = '';
-    currentBufferWasFramed = false;
-  };
-
-  for (let rawLine of rawLines) {
-    // Strip WhatsApp Web/Desktop copy-paste timestamp + sender prefix, while harvesting any site name in sender!
-    const waMatch = rawLine.match(waDesktopPrefixRx) || rawLine.match(waDateFirstPrefixRx);
-    if (waMatch) {
-      const senderHint = (waMatch[1] || '').trim();
-      const bodyPart = (waMatch[2] || '').trim();
-      if (senderHint && defGardenId === 'AUTO') {
-        const senderCtx = detectKindergartenContextInLine(senderHint);
-        if (senderCtx) activeCtx = senderCtx;
-      }
-      rawLine = bodyPart;
-      if (!rawLine) continue;
-    }
-
-    if (rawLine.length < minLen) continue;
-
-    // Detect site/kindergarten headers anywhere in the document (unless user explicitly locked a default garden)
-    const detectedCtx = detectKindergartenContextInLine(rawLine);
-    const hasNumOrBullet = numberedStartRegex.test(rawLine);
-    const strippedLine = rawLine.replace(numberedStartRegex, '').trim();
-    const isPureHeader = detectedCtx && rawLine.length <= 54 && !hasNumOrBullet &&
-      !defectGuardWords.some(w => rawLine.includes(w)) &&
-      strippedLine.split(/\s+/).length <= 6;
-
-    if (isPureHeader) {
-      flushBuffer();
-      if (defGardenId === 'AUTO' || detectedCtx.gardenId) {
-        activeCtx = detectedCtx;
-        currentBufferCtx = activeCtx;
-      }
-      continue;
-    }
-
-    if (detectedCtx && defGardenId === 'AUTO') {
-      activeCtx = detectedCtx;
-    }
-
-    const lineCtxToUse = (detectedCtx && detectedCtx.gardenId) ? detectedCtx : activeCtx;
-    const isFramedLine = rsExplicitFramedLines.has(normalizeSearchText(strippedLine)) || rsExplicitFramedLines.has(normalizeSearchText(rawLine));
-
-    // In pasted list / manual mode: EVERY non-empty line is its own separate ticket (NEVER glue two lines together!)
-    if (isManualList) {
-      flushBuffer();
-      const candidateTxt = strippedLine || rawLine;
-      if (candidateTxt.length >= minLen) {
-        items.push({ text: candidateTxt, ctx: lineCtxToUse, fromCropBox: isFramedLine });
-      }
-      continue;
-    }
-
-    // OCR / PDF report mode: don't merge noise/metadata lines into a previous defect
-    if (isOcrNoiseLine(strippedLine, false) || isMetadataOrHeaderLine(strippedLine)) {
-      flushBuffer();
-      items.push({ text: strippedLine || rawLine, ctx: lineCtxToUse, fromCropBox: isFramedLine });
-      continue;
-    }
-
-    if (hasNumOrBullet || isFramedLine) {
-      flushBuffer();
-      currentBuffer = strippedLine || rawLine;
-      currentBufferCtx = lineCtxToUse;
-      currentBufferWasFramed = isFramedLine;
-    } else if (currentBuffer && currentBuffer.length < 120 && !/[.!?]$/.test(currentBuffer) && !isCompliantOkLine(rawLine)) {
-      // Continuation of wrapped OCR/PDF sentence
-      currentBuffer += ' ' + rawLine;
-    } else {
-      flushBuffer();
-      currentBuffer = rawLine;
-      currentBufferCtx = lineCtxToUse;
-      currentBufferWasFramed = isFramedLine;
-    }
-  }
-
-  flushBuffer();
-  return items.filter(it => it.text.length >= minLen);
-}
-
-function classifyReportFinding(itemText, inheritedCtx, effectiveDocType = 'routine', fromCropBox = false) {
-  const clean = String(itemText || '').trim();
-  const lower = clean.toLowerCase();
-  const scCfg = (window.TenantEngine && window.TenantEngine.getScannerConfig)
-    ? window.TenantEngine.getScannerConfig()
-    : { enableSanitationFilter: true, sourceDefault: 'דוח בדיקה' };
-
-  const isBulkPasteList = effectiveDocType === 'bulk_list';
-
-  // 0. Universal Anti-Noise / Metadata / Compliant-OK Rejections
-  if (isOcrNoiseLine(clean, isBulkPasteList)) {
-    return { isMaintenance: false, excludeReason: isBulkPasteList ? 'שורה ריקה / תאריך / מספר טלפון' : 'רעש סריקה / ג׳יבריש OCR', rawText: clean };
-  }
-  if (isMetadataOrHeaderLine(clean) && !fromCropBox) {
-    return { isMaintenance: false, excludeReason: 'כותרת מסמך / פתיח / הודעת ברכה', rawText: clean };
-  }
-  if (!isBulkPasteList && isCompliantOkLine(clean)) {
-    return { isMaintenance: false, excludeReason: 'סעיף תקין / בוצע / ללא ליקוי', rawText: clean };
-  }
-
-  if (!scCfg.enableSanitationFilter || isBulkPasteList) {
-    // Non-maintenance industries
-    const lineCtx = detectKindergartenContextInLine(clean) || inheritedCtx || {};
-    const defaultGardenId = document.getElementById('rsDefaultGarden')?.value || 'AUTO';
-    const defaultRegion = document.getElementById('rsDefaultRegion')?.value || 'AUTO';
-    let finalGarden = lineCtx.gardenId ? gardensList.find(g => g.id === lineCtx.gardenId) : null;
-    if (!finalGarden && defaultGardenId !== 'AUTO') {
-      finalGarden = gardensList.find(g => g.id === defaultGardenId) || null;
-    }
-    const finalTown = (finalGarden && finalGarden.town) || lineCtx.town || '';
-    const finalRegion = (finalGarden && finalGarden.region)
-      || lineCtx.region
-      || (defaultRegion !== 'AUTO' ? defaultRegion : (finalTown ? inferRegionFromTown(finalTown) : (regionsList[0] || getDefaultRegionName())));
-
-    const category = (window.TenantEngine && window.TenantEngine.guessCategory)
-      ? window.TenantEngine.guessCategory(clean)
-      : (getActiveTemplateCategories()[0] || 'כללי');
-
-    let priority = 'רגילה';
-    if (['דחוף', 'דחופה', 'בהול', 'מיידי', 'אקספרס', 'סכנה', 'קצר', 'הצפה', 'אין מים', 'אין חשמל', 'לא ננעל', 'מגן אצבעות', 'כבל חשוף'].some(w => lower.includes(w))) {
-      priority = 'דחופה';
-    } else if (['גבוהה', 'חשוב', 'שביר', 'בהקדם', 'תיאום', 'נזילה', 'סתימה', 'שער', 'מנעול'].some(w => lower.includes(w))) {
-      priority = 'גבוהה';
-    }
-
-    let cleanTitle = clean;
-    if (finalGarden && defaultGardenId === 'AUTO') {
-      const disp = gardenDisplayTitle(finalGarden);
-      const base = stripTownSuffix(finalGarden.name, finalGarden.town);
-      [disp, base, finalGarden.town].forEach(tok => {
-        if (tok && tok.length >= 2) cleanTitle = cleanTitle.split(tok).join(' ');
-      });
-    }
-    cleanTitle = cleanTitle.replace(/^[,\-–:|•\s]+|[,\-–:|•\s]+$/g, '').replace(/\s{2,}/g, ' ').trim();
-    if (!cleanTitle || cleanTitle.length < 2) cleanTitle = clean;
-    if (cleanTitle.length > 95) cleanTitle = cleanTitle.slice(0, 92) + '...';
-
-    return {
-      id: makeId('rsi'),
-      selected: true,
-      isMaintenance: true,
-      rawText: clean,
-      title: cleanTitle,
-      category,
-      priority,
-      region: finalRegion,
-      town: finalTown || 'כללי',
-      gardenId: finalGarden ? finalGarden.id : '',
-      gardenLabel: finalGarden ? gardenDisplayTitle(finalGarden) : '',
-      assignedTo: getRegionalAssignee(finalRegion),
-      sourceLabel: isBulkPasteList ? 'קליטת רשימת קריאות' : (scCfg.sourceDefault || moLbl('tasks', 'רשימת משימות')),
-      docType: effectiveDocType
-    };
-  }
-
-  // ==================== MAINTENANCE MODE: STRICT WHITELIST + DOMAIN FILTERS ====================
-  const nonMaintenanceRules = [
-    {
-      reason: 'תפעול בריאות / תברואה (ביצים ואחסון)',
-      words: ['קרטוני ביצים', 'קרטון ביצים', 'תבניות ביצים', 'תבנית ביצים', 'ביצים לא חתומות', 'ביצים במקרר', 'קליפות ביצים', 'אחסון ביצים']
-    },
-    {
-      reason: 'ניהול מטבח ומזון (תוקף / סימון / הפרדה)',
-      words: ['תאריך תפוגה', 'פג תוקף', 'פגי תוקף', 'סימון תאריך פתיחה', 'תאריך פתיחה', 'הפרדת בשר', 'בשר וחלב', 'דגימות מזון', 'שמירת דגימות', 'שטיפת פירות', 'שטיפת ירקות', 'מזון על הרצפה', 'אחסון מזון', 'הגשת מזון', 'הזנת ילדים', 'קייטרינג', 'מדחום במקרר', 'רישום טמפרטורה', 'טמפרטורת המקרר', 'טמפרטורת מקרר', 'אריזות פתוחות', 'מזון פתוח', 'כלים חד פעמיים', 'שטיפת ידיים']
-    },
-    {
-      reason: 'ניקיון שוטף וציוד מתכלה של הצוות',
-      words: ['סמרטוט', 'מטליות', 'סקוץ', 'ספוג כלים', 'מגבות נייר', 'נייר ניגוב', 'סבון נוזלי', 'אלכוג\'ל', 'נוזל חיטוי', 'ריקון פחים', 'פח אשפה פתוח', 'שקיות אשפה', 'ניקיון שוטף', 'ניקוי מקרר', 'ניקוי מיקרוגל', 'ניקוי תנור', 'חיטוי צעצועים', 'צעצועים בלויים', 'מצעים', 'מגבות אישיות', 'סדינים', 'מוצצים', 'בקבוקי תינוקות', 'נייר טואלט', 'אבק על']
-    },
-    {
-      reason: 'נהלי בטיחות / מסמכים / הדרכת צוות',
-      words: ['חומרי ניקוי בהישג יד', 'חומרי ניקוי מתחת לכיור', 'השארת חומרי ניקוי', 'תיק עזרה ראשונה', 'תרופות', 'מזרק אפיפן', 'אישורי הורים', 'פנקסי חיסונים', 'תעודת נאמן בטיחות', 'נאמן בטיחות', 'הדרכת צוות', 'קורס עזרה ראשונה', 'נוהל השגחה', 'סדר וניקיון', 'חסימת מעבר ע"י ציוד', 'עגלות במעבר', 'תרגיל חירום', 'תיק שטח', 'תיק חירום', 'רשימת טלפונים']
-    },
-    {
-      reason: 'הדברה תברואתית תקופתית',
-      words: ['אישור הדברה', 'מדביר מוסמך', 'ריסוס נגד']
-    }
-  ];
-
-  // Physical building / facility elements
-  const buildingElementWords = [
-    'ברז', 'ברזייה', 'סיפון', 'ניאגרה', 'מיכל הדחה', 'מצוף', 'אסלה', 'מושב אסלה', 'כיור', 'ביוב', 'צינור', 'מערבל', 'תרמוסטט', 'דוד', 'ניקוז', 'שירותים', 'מקלחת', 'מים חמים', 'מים',
-    'חשמל', 'שקע', 'שקעים', 'מכסה לשקע', 'מכסי שקעים', 'פחת', 'לוח חשמל', 'נורה', 'נורות', 'מנורה', 'גוף תאורה', 'תאורה', 'לד', 'מפסק', 'מתג', 'כבל', 'חוט חשמל', 'תאורת חירום', 'פרוז׳קטור', 'פרוזקטור', 'מאורר', 'מאוורר',
-    'מזגן', 'מזגנים', 'מיזוג', 'שלט מזגן', 'פילטר מזגן', 'תריס מזגן',
-    'דלת', 'דלתות', 'מגן אצבעות', 'צביטת אצבעות', 'מנעול', 'צילינדר', 'מפתח', 'ידית', 'ידיות', 'חלון', 'חלונות', 'מגביל פתיחה', 'תריס', 'תריסים', 'רשת יתושים', 'רשתות', 'משקוף', 'ארון', 'מדף', 'מגירה', 'שולחן', 'כיסא', 'ספסל', 'מתלה', 'משטח החתלה',
-    'שער', 'גדר', 'סורג', 'סורגים', 'ציר', 'צירים', 'בריח', 'קפיץ', 'קיר', 'קירות', 'תקרה', 'אריח', 'אריחים', 'קרמיקה', 'ריצוף', 'מרצפת', 'פנל', 'רובה', 'טיח', 'גג', 'איטום', 'מרזב', 'רמפה', 'מדרגה', 'מדרגות', 'מעקה', 'מאחז יד', 'גבס',
-    'חצר', 'מתקן', 'מתקני משחק', 'נדנדה', 'מגלשה', 'משטח בטיחות', 'משטח גומי', 'דשא', 'דשא סינטטי', 'ארגז חול', 'הצללה', 'רשת צל', 'פרגולה', 'מטף', 'כיבוי אש', 'גלאי עשן', 'שילוט', 'שלט יציאת חירום', 'אינטרקום', 'קודן', 'פעמון', 'מפוח', 'מקרר', 'תנור', 'קולר',
-    'לוח', 'לוח מודעות', 'שלט', 'וילון', 'מראה', 'מתקן סבון', 'מתקן נייר', 'דיספנסר', 'תמי 4', 'בר מים', 'גגון', 'סנטף', 'השקיה', 'טפטפות', 'עלים', 'עשבים', 'עשבייה', 'גזם', 'שיח', 'עץ', 'שעון שבת', 'מצלמה', 'עמוד', 'סטופר', 'מעצור'
-  ];
-
-  // Fault / defect / repair action signals
-  const defectOrActionWords = [
-    'נזילה', 'נזילת', 'נוזל', 'נוזלת', 'דליפה', 'טפטוף', 'מטפטף', 'מטפטפת', 'סתימה', 'סתום', 'סתומה', 'הצפה', 'אין מים',
-    'קצר', 'אין חשמל', 'מהבהב', 'מהבהבת', 'שרוף', 'שרופה', 'לא דולק', 'לא נדלק', 'כבל חשוף', 'חשוף', 'חשופה',
-    'שבור', 'שבורה', 'שבורים', 'תקול', 'תקולה', 'מקולקל', 'מקולקלת', 'פגום', 'פגומה', 'רופף', 'רופפת', 'קרוע', 'קרועה', 'עקום', 'עקומה', 'נופל', 'נופלת', 'מתנדנד', 'מנותק', 'מפורק', 'שחוק', 'חלודה', 'חלוד', 'בלוי',
-    'סדק', 'סדוק', 'קילוף', 'קילופי', 'מתקלף', 'רטיבות', 'עובש', 'כתם רטיבות', 'חור ב', 'שקע בריצוף', 'שקוע',
-    'חסר', 'חסרה', 'חסרים', 'אין ', 'לא עובד', 'לא עובדת', 'לא פועל', 'לא ננעל', 'לא ננעלת', 'לא נסגר', 'לא נסגרת', 'לא נפתח', 'לא נפתחת', 'תקוע', 'תקועה', 'לא מקרר', 'לא מחמם', 'לא תקין', 'אינו תקין', 'אינה תקינה', 'לא מקובע', 'אינו מקובע',
-    'בורג בולט', 'ברגים בולטים', 'פינה חדה', 'מפגע', 'מסוכן', 'סכנה', 'צביטת אצבעות',
-    'לתקן', 'תיקון', 'להחליף', 'החלפת', 'להתקין', 'התקנת', 'לחזק', 'חיזוק', 'לקבע', 'קיבוע', 'לעגן', 'עיגון', 'לצבוע', 'צביעה', 'לאטום', 'איטום', 'לרתך', 'ריתוך', 'לסדר', 'לפתוח סתימה', 'לכסות', 'להשלים', 'נדרש', 'יש ל',
-    'לתלות', 'תלייה', 'לגזום', 'גיזום', 'לפנות', 'פינוי', 'לשמן', 'שימון', 'לכוון', 'כיוון', 'להדביק', 'הדבקה', 'להוריד', 'להרכיב', 'לפרק', 'לקדוח', 'חורק', 'מרעיש', 'שפכטל', 'סיליקון', 'לנקות', 'שטיפת חצר', 'לעשות מפוח'
-  ];
-
-  // Unmistakable standalone defects (valid even if building element word is abbreviated/OCR-blurred)
-  const standaloneDefectWords = [
-    'נזילה', 'נזילת', 'סתימה', 'הצפה', 'קצר', 'רטיבות', 'עובש', 'קילופי צבע', 'מגן אצבעות',
-    'צביטת אצבעות', 'מגביל פתיחה', 'בורג בולט', 'פינה חדה', 'כבל חשוף', 'תאורת חירום', 'משטח גומי', 'רשת יתושים', 'ברז ניל', 'מערבל'
-  ];
-
-  const hasBuildingElement = buildingElementWords.some(w => lower.includes(w));
-  const hasDefectOrAction = defectOrActionWords.some(w => lower.includes(w));
-  const hasStandaloneDefect = standaloneDefectWords.some(w => lower.includes(w));
-  const hasPhysicalRepair = hasStandaloneDefect || (hasBuildingElement && hasDefectOrAction);
-
-  let matchedExclusionReason = '';
-  for (const rule of nonMaintenanceRules) {
-    if (rule.words.some(w => lower.includes(w))) {
-      matchedExclusionReason = rule.reason;
-      break;
-    }
-  }
-
-  // Operational/health/paperwork exclusion takes precedence unless physical hardware repair is explicitly required
-  if (matchedExclusionReason && !hasPhysicalRepair) {
-    return {
-      isMaintenance: false,
-      excludeReason: matchedExclusionReason,
-      rawText: clean
-    };
-  }
-
-  // General staff/pedagogical instruction without hardware repair
-  if (!hasPhysicalRepair && ['להקפיד על', 'יש לדאוג ש', 'לרענן נוהל', 'להנחות את הצוות', 'ליידע את ההורים'].some(w => lower.includes(w))) {
-    return {
-      isMaintenance: false,
-      excludeReason: 'הנחיית תפעול / צוות (לא תחזוקה)',
-      rawText: clean
-    };
-  }
-
-  // WHITELIST GATE: Reject unrelated stray captions / prose that lack maintenance evidence!
-  // (If user explicitly drew a dedicated crop frame around a specific defect, allow it if it has either a building element OR a defect/action word)
-  const passesWhitelist = hasPhysicalRepair || (fromCropBox && (hasBuildingElement || hasDefectOrAction));
-  if (!passesWhitelist) {
-    return {
-      isMaintenance: false,
-      excludeReason: 'כיתוב כללי / לא זוהה ליקוי תחזוקה',
-      rawText: clean
-    };
-  }
-
-  // 2. Categorize Maintenance Item
-  let category = 'כללי';
-  const categoryRules = [
-    { cat: 'אינסטלציה', words: ['ברז', 'נזילה', 'נזילת', 'דליפה', 'טפטוף', 'סיפון', 'ניאגרה', 'מיכל הדחה', 'אסלה', 'כיור', 'ביוב', 'סתימה', 'הצפה', 'צינור', 'מים חמים', 'מערבל', 'תרמוסטט', 'דוד', 'ניקוז', 'ברזייה', 'קולר'] },
-    { cat: 'חשמל', words: ['חשמל', 'שקע', 'מכסה לשקע', 'מכסי שקעים', 'פחת', 'לוח חשמל', 'נורה', 'מנורה', 'תאורה', 'מפסק', 'כבל חשוף', 'חוט חשמל', 'תאורת חירום', 'קצר', 'מהבהב', 'אינטרקום', 'קודן'] },
-    { cat: 'מיזוג', words: ['מזגן', 'מיזוג', 'מזגנים', 'פילטר מזגן', 'שלט מזגן', 'תריס מזגן', 'לא מקרר', 'לא מחמם'] },
-    { cat: 'נגרות ואלומיניום', words: ['דלת', 'מגן אצבעות', 'צביטת אצבעות', 'מנעול', 'צילינדר', 'ידית', 'חלון', 'מגביל פתיחה', 'תריס', 'רשת יתושים', 'ארון', 'מדף', 'קיבוע', 'עיגון', 'לקבע', 'לעגן', 'משקוף', 'מגירה'] },
-    { cat: 'מסגרות ובנייה', words: ['שער', 'גדר', 'סורג', 'ריתוך', 'ציר', 'קילוף', 'קילופי צבע', 'טיח', 'רטיבות', 'עובש', 'סדק', 'אריח', 'קרמיקה', 'ריצוף', 'מרצפת', 'תקרה', 'גג', 'איטום', 'מרזב', 'צביעה', 'לצבוע'] },
-    { cat: 'בטיחות וחצר', words: ['חצר', 'מתקן', 'משטח בטיחות', 'משטח גומי', 'דשא סינטטי', 'ארגז חול', 'הצללה', 'רשת צל', 'בורג בולט', 'פינה חדה', 'חלודה', 'מטף', 'כיבוי אש', 'מעקה', 'מאחז יד', 'מדרגה', 'רמפה', 'שילוט', 'יציאת חירום', 'גלאי עשן'] }
-  ];
-  for (const rule of categoryRules) {
-    if (rule.words.some(w => lower.includes(w))) {
-      category = rule.cat;
-      break;
-    }
-  }
-
-  // 3. Determine Priority (tailored per detected report type!)
-  let priority = 'רגילה';
-  if (['דחוף', 'דחופה', 'חמור', 'מיידי', 'סכנה', 'חשמל חשוף', 'כבל חשוף', 'מגן אצבעות', 'צביטת אצבעות', 'שער', 'אין מים', 'הצפה', 'מערבל', 'מים חמים', 'בורג בולט', 'פינה חדה', 'עובש', 'קצר', 'לא ננעל'].some(w => lower.includes(w))) {
-    priority = 'דחופה';
-  } else if (effectiveDocType === 'safety' || ['בטיחות', 'גבוהה', 'קיבוע', 'עיגון', 'לקבע', 'לעגן', 'מטף', 'חלודה', 'סורג', 'מגביל פתיחה', 'אסלה', 'ניאגרה', 'נזילה', 'סתימה'].some(w => lower.includes(w))) {
-    priority = 'גבוהה';
-  }
-
-  // 4. Resolve Garden / Town / Region
-  const lineCtx = detectKindergartenContextInLine(clean) || inheritedCtx || {};
-  const defaultGardenId = document.getElementById('rsDefaultGarden')?.value || 'AUTO';
-  const defaultRegion = document.getElementById('rsDefaultRegion')?.value || 'AUTO';
-
-  let finalGarden = lineCtx.gardenId ? gardensList.find(g => g.id === lineCtx.gardenId) : null;
-  if (!finalGarden && defaultGardenId !== 'AUTO') {
-    finalGarden = gardensList.find(g => g.id === defaultGardenId) || null;
-  }
-
-  const finalTown = (finalGarden && finalGarden.town) || lineCtx.town || '';
-  const finalRegion = (finalGarden && finalGarden.region)
-    || lineCtx.region
-    || (defaultRegion !== 'AUTO' ? defaultRegion : (finalTown ? inferRegionFromTown(finalTown) : (regionsList[0] || getDefaultRegionName())));
-
-  let cleanTitle = clean;
-  if (finalGarden) {
-    const disp = gardenDisplayTitle(finalGarden);
-    const base = stripTownSuffix(finalGarden.name, finalGarden.town);
-    [disp, base, finalGarden.town].forEach(tok => {
-      if (tok && tok.length >= 2) cleanTitle = cleanTitle.split(tok).join(' ');
-    });
-  }
-  cleanTitle = cleanTitle.replace(/^[,\-–:|•\s]+|[,\-–:|•\s]+$/g, '').replace(/\s{2,}/g, ' ').trim();
-  if (!cleanTitle || cleanTitle.length < 3) cleanTitle = clean;
-  if (cleanTitle.length > 95) cleanTitle = cleanTitle.slice(0, 92) + '...';
-
-  const sourceLabelMap = {
-    health: 'דוח בריאות / תברואה',
-    safety: 'דוח בטיחות',
-    routine: 'דוח ליקויים שוטף'
-  };
-  const sourceLabel = sourceLabelMap[effectiveDocType] || 'דוח ליקויים שוטף';
-
-  return {
-    id: makeId('rsi'),
-    selected: true,
-    isMaintenance: true,
-    rawText: clean,
-    title: cleanTitle,
-    category,
-    priority,
-    region: finalRegion,
-    town: finalTown || 'כללי',
-    gardenId: finalGarden ? finalGarden.id : '',
-    gardenLabel: finalGarden ? gardenDisplayTitle(finalGarden) : '',
-    assignedTo: getRegionalAssignee(finalRegion),
-    sourceLabel,
-    docType: effectiveDocType
-  };
-}
-
-function reanalyzeReportText() {
-  const raw = document.getElementById('rsRawTextarea')?.value || '';
-  const resultsWrap = document.getElementById('rsResultsWrapper');
-  resetRsReviewConfirmation();
-  if (!raw.trim()) {
-    scannedReportItems = [];
-    rsLastDetectedDocInfo = null;
-    if (resultsWrap) resultsWrap.classList.add('hidden');
-    document.getElementById('rsDetectedTypeBanner')?.classList.add('hidden');
-    return;
-  }
-
-  const userPref = document.getElementById('rsReportType')?.value || 'auto';
-  const autoDocInfo = detectReportDocumentType(raw, rsHeaderContextText);
-
-  let effectiveDocInfo = autoDocInfo;
-  if (userPref !== 'auto' && ['bulk_list', 'health', 'safety', 'routine'].includes(userPref)) {
-    const overrideMeta = {
-      bulk_list: { type: 'bulk_list', icon: '📋', label: 'רשימת קריאות בהעתק-הדבק', sourceLabel: 'קליטת רשימת קריאות', badgeCls: 'bg-teal-50 border-teal-400 text-teal-950', pillCls: 'bg-teal-700 text-white', desc: 'כל שורה נקלטת כקריאה נפרדת בלי לאחד שורות ובלי סינון יתר (מושלם להעתק-הדבק לגן)' },
-      health: { type: 'health', icon: '🏥', label: 'דוח בריאות / תברואה', sourceLabel: 'דוח בריאות / תברואה', badgeCls: 'bg-emerald-50 border-emerald-400 text-emerald-950', pillCls: 'bg-emerald-700 text-white', desc: 'מסנן אוטומטית פריטי תפעול/מזון/ניקיון ומשאיר רק ליקויי תחזוקה ומבנה' },
-      safety: { type: 'safety', icon: '🛡️', label: 'דוח בטיחות', sourceLabel: 'דוח בטיחות', badgeCls: 'bg-rose-50 border-rose-400 text-rose-950', pillCls: 'bg-rose-700 text-white', desc: 'מסנן נהלים ומסמכי צוות, ומדרג ליקויי בטיחות פיזיים בעדיפות גבוהה/דחופה' },
-      routine: { type: 'routine', icon: '🛠️', label: 'דוח ליקויים שוטף', sourceLabel: 'דוח ליקויים שוטף', badgeCls: 'bg-sky-50 border-sky-400 text-sky-950', pillCls: 'bg-sky-700 text-white', desc: 'מסנן כותרות, סעיפים תקינים ורעש סריקה ומכין רשימת קריאות שוטפות' }
-    };
-    effectiveDocInfo = { ...overrideMeta[userPref], scores: autoDocInfo.scores, signals: [] };
-  }
-  rsLastDetectedDocInfo = effectiveDocInfo;
-  renderDetectedReportTypeBanner(effectiveDocInfo, userPref);
-
-  const candidates = splitReportIntoCandidateItems(raw, effectiveDocInfo.type);
-  const seenKeys = new Set();
-  scannedReportItems = [];
-  candidates.forEach(c => {
-    const dedupKey = normalizeSearchText(c.text);
-    if (!dedupKey || seenKeys.has(dedupKey)) return;
-    seenKeys.add(dedupKey);
-    scannedReportItems.push(classifyReportFinding(c.text, c.ctx, effectiveDocInfo.type, Boolean(c.fromCropBox)));
-  });
-
-  if (resultsWrap) resultsWrap.classList.remove('hidden');
-  renderReportScannerResults();
-}
-
-function switchReportResultTab(tab) {
-  currentReportResultTab = tab;
-  const maintBtn = document.getElementById('rstab-maint');
-  const ignBtn = document.getElementById('rstab-ignored');
-  const maintPanel = document.getElementById('rspanel-maint');
-  const ignPanel = document.getElementById('rspanel-ignored');
-
-  if (tab === 'maint') {
-    maintBtn.className = 'p-2.5 rounded-xl border-2 border-teal-700 bg-teal-50 text-right transition';
-    ignBtn.className = 'p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-right transition';
-    maintPanel.classList.remove('hidden');
-    ignPanel.classList.add('hidden');
-  } else {
-    ignBtn.className = 'p-2.5 rounded-xl border-2 border-amber-500 bg-amber-50 text-right transition';
-    maintBtn.className = 'p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-right transition';
-    ignPanel.classList.remove('hidden');
-    maintPanel.classList.add('hidden');
-  }
-}
-
-function toggleScannedItemChecked(idx) {
-  if (!scannedReportItems[idx]) return;
-  scannedReportItems[idx].selected = !scannedReportItems[idx].selected;
-  renderReportScannerResults();
-}
-
-function updateScannedItemField(idx, field, value) {
-  const item = scannedReportItems[idx];
-  if (!item) return;
-  if (field === 'gardenId') {
-    if (!value) {
-      item.gardenId = '';
-      item.gardenLabel = '';
-    } else {
-      const g = gardensList.find(x => x.id === value);
-      if (g) {
-        item.gardenId = g.id;
-        item.gardenLabel = gardenDisplayTitle(g);
-        item.town = g.town;
-        item.region = g.region;
-        item.assignedTo = getRegionalAssignee(g.region);
-      }
-    }
-  } else {
-    item[field] = value;
-  }
-  renderReportScannerResults();
-}
-
-function promoteIgnoredItemToMaintenance(idx) {
-  const item = scannedReportItems[idx];
-  if (!item) return;
-  const defaultGardenId = document.getElementById('rsDefaultGarden')?.value || 'AUTO';
-  const defaultRegion = document.getElementById('rsDefaultRegion')?.value || 'AUTO';
-  let g = defaultGardenId !== 'AUTO' ? gardensList.find(x => x.id === defaultGardenId) : null;
-  if (!g) {
-    const ctx = detectKindergartenContextInLine(item.rawText) || (rsHeaderContextText ? detectKindergartenContextInLine(rsHeaderContextText) : null);
-    if (ctx && ctx.gardenId) g = gardensList.find(x => x.id === ctx.gardenId);
-  }
-
-  const reg = (g && g.region) || (defaultRegion !== 'AUTO' ? defaultRegion : (regionsList[0] || getDefaultRegionName()));
-  const guessedCat = (window.TenantEngine && window.TenantEngine.guessCategory)
-    ? window.TenantEngine.guessCategory(item.rawText)
-    : 'כללי';
-  const activeSourceLabel = (rsLastDetectedDocInfo && rsLastDetectedDocInfo.sourceLabel)
-    || ((window.TenantEngine && window.TenantEngine.getScannerConfig) ? window.TenantEngine.getScannerConfig().sourceDefault : 'דוח ליקויים שוטף');
-
-  scannedReportItems[idx] = {
-    id: makeId('rsi'),
-    selected: true,
-    isMaintenance: true,
-    rawText: item.rawText,
-    title: item.rawText.slice(0, 95),
-    category: guessedCat || 'כללי',
-    priority: (rsLastDetectedDocInfo && rsLastDetectedDocInfo.type === 'safety') ? 'גבוהה' : 'רגילה',
-    region: reg,
-    town: (g && g.town) || 'כללי',
-    gardenId: g ? g.id : '',
-    gardenLabel: g ? gardenDisplayTitle(g) : '',
-    assignedTo: getRegionalAssignee(reg),
-    sourceLabel: activeSourceLabel,
-    docType: (rsLastDetectedDocInfo && rsLastDetectedDocInfo.type) || 'routine'
-  };
-  resetRsReviewConfirmation();
-  renderReportScannerResults();
-}
-
-function promoteAllIgnoredToMaintenance() {
-  const defaultGardenId = document.getElementById('rsDefaultGarden')?.value || 'AUTO';
-  const defaultRegion = document.getElementById('rsDefaultRegion')?.value || 'AUTO';
-  const activeSourceLabel = (rsLastDetectedDocInfo && rsLastDetectedDocInfo.sourceLabel) || 'קליטת רשימת קריאות';
-  let changed = false;
-  for (let idx = 0; idx < scannedReportItems.length; idx++) {
-    const item = scannedReportItems[idx];
-    if (!item || item.isMaintenance) continue;
-    let g = defaultGardenId !== 'AUTO' ? gardensList.find(x => x.id === defaultGardenId) : null;
-    if (!g) {
-      const ctx = detectKindergartenContextInLine(item.rawText) || (rsHeaderContextText ? detectKindergartenContextInLine(rsHeaderContextText) : null);
-      if (ctx && ctx.gardenId) g = gardensList.find(x => x.id === ctx.gardenId);
-    }
-    const reg = (g && g.region) || (defaultRegion !== 'AUTO' ? defaultRegion : (regionsList[0] || getDefaultRegionName()));
-    const guessedCat = (window.TenantEngine && window.TenantEngine.guessCategory)
-      ? window.TenantEngine.guessCategory(item.rawText)
-      : 'כללי';
-    scannedReportItems[idx] = {
-      id: makeId('rsi'),
-      selected: true,
-      isMaintenance: true,
-      rawText: item.rawText,
-      title: String(item.rawText || '').slice(0, 95),
-      category: guessedCat || 'כללי',
-      priority: (rsLastDetectedDocInfo && rsLastDetectedDocInfo.type === 'safety') ? 'גבוהה' : 'רגילה',
-      region: reg,
-      town: (g && g.town) || 'כללי',
-      gardenId: g ? g.id : '',
-      gardenLabel: g ? gardenDisplayTitle(g) : '',
-      assignedTo: getRegionalAssignee(reg),
-      sourceLabel: activeSourceLabel,
-      docType: (rsLastDetectedDocInfo && rsLastDetectedDocInfo.type) || 'bulk_list'
-    };
-    changed = true;
-  }
-  if (changed) {
-    resetRsReviewConfirmation();
-    switchReportResultTab('maint');
-    renderReportScannerResults();
-  }
-}
-
-function renderReportScannerResults() {
-  const maintItems = scannedReportItems.map((it, idx) => ({ ...it, _idx: idx })).filter(it => it.isMaintenance);
-  const ignoredItems = scannedReportItems.map((it, idx) => ({ ...it, _idx: idx })).filter(it => !it.isMaintenance);
-
-  document.getElementById('rsMaintCount').textContent = String(maintItems.length);
-  document.getElementById('rsIgnoredCount').textContent = String(ignoredItems.length);
-
-  const selectedItems = maintItems.filter(it => it.selected);
-  const selectedCount = selectedItems.length;
-  const missingGardenCount = selectedItems.filter(it => !it.gardenId).length;
-
-  const missingAlert = document.getElementById('rsMissingGardenAlert');
-  if (missingAlert) {
-    if (missingGardenCount > 0) {
-      missingAlert.textContent = `🚨 שים לב: ל-${missingGardenCount} פריטים מסומנים לא זוהה ${moLbl('siteShort', 'יעד')} — חובה לבחור ${moLbl('siteShort', 'יעד')} לפני האישור!`;
-      missingAlert.classList.remove('hidden');
-    } else {
-      missingAlert.classList.add('hidden');
-    }
-  }
-
-  const confirmBox = document.getElementById('rsReviewConfirmBox');
-  if (confirmBox) {
-    confirmBox.classList.toggle('hidden', selectedCount === 0);
-  }
-  updateRsReviewConfirmBoxStyle();
-
-  const canSubmit = selectedCount > 0 && missingGardenCount === 0 && rsReviewConfirmed;
-  const importBtn = document.getElementById('rsImportAllBtn');
-  if (importBtn) {
-    if (selectedCount === 0) {
-      importBtn.textContent = 'לא נבחרו סעיפים להכנסה';
-    } else if (missingGardenCount > 0) {
-      importBtn.textContent = `⚠️ חובה לבחור ${moLbl('siteShort', 'יעד')} ל-${missingGardenCount} פריטים לפני אישור`;
-    } else if (!rsReviewConfirmed) {
-      importBtn.textContent = `☑️ סמן אישור בדיקת פרטים למעלה (${selectedCount} ${moLbl('tasks', 'משימות')})`;
-    } else {
-      importBtn.textContent = `✅ אשר והכנס ${selectedCount} ${moLbl('tasks', 'משימות')} לאפליקציה`;
-    }
-    importBtn.disabled = !canSubmit;
-    importBtn.className = canSubmit
-      ? 'flex-1 bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm py-3 px-4 rounded-xl shadow-md transition'
-      : 'flex-1 bg-slate-300 text-slate-600 font-extrabold text-xs sm:text-sm py-3 px-4 rounded-xl cursor-not-allowed transition';
-  }
-
-  const categories = getActiveTemplateCategories();
-
-  const maintPanel = document.getElementById('rspanel-maint');
-  if (!maintItems.length) {
-    maintPanel.innerHTML = `
-      <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center text-xs text-slate-600 font-bold">
-        לא זוהו ליקויי תחזוקה בדוח זה (בדוק בלשונית "סוננו" אם ברצונך להעביר סעיף ידנית).
-      </div>
-    `;
-  } else {
-    maintPanel.innerHTML = maintItems.map((it, numIdx) => {
-      const missingGarden = it.selected && !it.gardenId;
-      const cardCls = !it.selected
-        ? 'bg-slate-50 border-slate-200 opacity-60'
-        : (missingGarden ? 'bg-rose-50/50 border-2 border-rose-400 shadow-xs' : 'bg-white border-teal-300 shadow-xs');
-      const selectCls = missingGarden
-        ? 'bg-rose-50 border-2 border-rose-400 rounded-lg px-2 py-1 text-[11px] font-extrabold text-rose-900'
-        : 'bg-teal-50/70 border border-teal-200 rounded-lg px-2 py-1 text-[11px] font-extrabold text-teal-950';
-
-      return `
-      <div class="p-3 rounded-xl border ${cardCls} space-y-2">
-        <div class="flex items-start gap-2">
-          <div class="flex flex-col items-center gap-1 shrink-0 pt-0.5">
-            <input type="checkbox" ${it.selected ? 'checked' : ''} onchange="toggleScannedItemChecked(${it._idx})" class="w-4 h-4 accent-teal-700 cursor-pointer" />
-            <span class="text-[10px] font-extrabold text-slate-400">#${numIdx + 1}</span>
-          </div>
-          <div class="flex-1 min-w-0 space-y-1.5">
-            <input value="${escapeAttr(it.title)}" onchange="updateScannedItemField(${it._idx}, 'title', this.value)" class="w-full bg-slate-50 border border-slate-200 focus:border-teal-600 rounded-lg px-2.5 py-1.5 text-xs font-extrabold text-slate-900 outline-none" />
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
-              <select onchange="updateScannedItemField(${it._idx}, 'gardenId', this.value)" class="${selectCls}">
-                <option value="" ${!it.gardenId ? 'selected' : ''}>⚠️ חובה לבחור ${moLbl('site', 'יעד')}...</option>
-                ${gardensList.map(g => `<option value="${escapeAttr(g.id)}" ${it.gardenId === g.id ? 'selected' : ''}>${moSiteIcon()} ${escapeHtml(gardenNameWithAddressText(g))} (${escapeHtml(g.region)})</option>`).join('')}
-              </select>
-              <select onchange="updateScannedItemField(${it._idx}, 'category', this.value)" class="bg-slate-100 border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-800">
-                ${categories.map(c => `<option value="${escapeAttr(c)}" ${it.category === c ? 'selected' : ''}>🔧 ${escapeHtml(c)}</option>`).join('')}
-              </select>
-              <select onchange="updateScannedItemField(${it._idx}, 'priority', this.value)" class="bg-slate-100 border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-extrabold text-slate-800">
-                <option value="דחופה" ${it.priority === 'דחופה' ? 'selected' : ''}>🔴 דחופה</option>
-                <option value="גבוהה" ${it.priority === 'גבוהה' ? 'selected' : ''}>🟠 גבוהה</option>
-                <option value="רגילה" ${it.priority === 'רגילה' ? 'selected' : ''}>🟢 רגילה</option>
-              </select>
-            </div>
-            <div class="text-[10px] flex items-center justify-between gap-2 flex-wrap">
-              <span class="text-slate-400">🗺️ אזור ${escapeHtml(it.region)} • 👷 שיוך אוטומטי: ${escapeHtml(it.assignedTo)} • 📄 ${escapeHtml(it.sourceLabel || '')}</span>
-              ${missingGarden ? `<span class="font-extrabold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full">⚠️ לא זוהה ${escapeHtml(moLbl('siteShort', 'יעד'))} — יש לבחור ידנית</span>` : ''}
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
-    }).join('');
-  }
-
-  const ignPanel = document.getElementById('rspanel-ignored');
-  if (!ignoredItems.length) {
-    ignPanel.innerHTML = `
-      <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center text-xs text-slate-500 font-bold">
-        כל הסעיפים בדוח זה סווגו כליקויי תחזוקה.
-      </div>
-    `;
-  } else {
-    ignPanel.innerHTML = `
-      <div class="flex justify-end pb-1">
-        <button type="button" onclick="promoteAllIgnoredToMaintenance()" class="bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-extrabold px-3 py-1.5 rounded-lg shadow-2xs transition">
-          + העבר את כל ${ignoredItems.length} השורות לקריאות תחזוקה
-        </button>
-      </div>
-    ` + ignoredItems.map(it => `
-      <div class="bg-amber-50/60 border border-amber-200/80 rounded-xl p-2.5 flex items-center justify-between gap-2">
-        <div class="min-w-0">
-          <span class="inline-block text-[10px] font-extrabold bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full mb-1">🚫 ${escapeHtml(it.excludeReason)}</span>
-          <p class="text-xs font-semibold text-slate-700 leading-snug">${escapeHtml(it.rawText)}</p>
-        </div>
-        <button type="button" onclick="promoteIgnoredItemToMaintenance(${it._idx})" class="shrink-0 bg-white hover:bg-teal-50 text-teal-800 border border-teal-300 text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg transition">
-          + העבר לתחזוקה
-        </button>
-      </div>
-    `).join('');
-  }
-}
-
-async function importScannedMaintenanceItems() {
-  const toImport = scannedReportItems.filter(it => it.isMaintenance && it.selected);
-  if (!toImport.length) return;
-  if (toImport.some(it => !it.gardenId)) {
-    alert(`יש פריטים מסומנים שלא נבחר להם ${moLbl('siteShort', 'יעד')}. נא לבחור ${moLbl('siteShort', 'יעד')} לכל פריט לפני האישור.`);
-    return;
-  }
-  if (!rsReviewConfirmed) {
-    alert('נא לסמן תחילה את תיבת האישור שעברת על כל הפרטים לפני ההעלאה לאפליקציה.');
-    return;
-  }
-
-  const doImport = async () => {
-    if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
-    closeReportScannerModal();
-    closeReportCropStudio();
-    await flushPreviousUndoIfPending();
-
-    const batchLabel = `נקלטו ${toImport.length} ${moLbl('tasks', 'משימות')} מרשימה/דוח`;
-    const snap = cloneStateSnapshot(batchLabel);
-    const regionsTouched = new Set();
-    const gardensTouched = new Set();
-    const usedIds = new Set(tickets.map(t => t.id));
-    const createdBatch = [];
-    const baseMs = Date.now();
-
-    for (let i = 0; i < toImport.length; i++) {
-      const item = toImport[i];
-      const matchedG = item.gardenId ? gardensList.find(g => g.id === item.gardenId) : null;
-      let tid = generateUniqueTicketId();
-      let guard = 0;
-      while ((usedIds.has(tid) || ticketMetaMap[tid]) && guard < 30) {
-        tid = 'MO-' + String((baseMs + i + guard) % 10000).padStart(4, '0') + String(Math.floor(10 + Math.random() * 90));
-        guard++;
-      }
-      usedIds.add(tid);
-
-      const newObj = {
-        id: tid,
-        town: (matchedG && matchedG.town) || item.town || 'כללי',
-        kindergarten: matchedG ? gardenTicketKey(matchedG) : (item.gardenLabel || 'כללי'),
-        category: item.category || 'כללי',
-        title: String(item.title || '').trim() || String(item.rawText || '').trim(),
-        description: item.docType === 'bulk_list' ? '' : `[${item.sourceLabel}] "${item.rawText}"`,
-        priority: item.priority || 'רגילה',
-        status: 'פתוחה',
-        assigned_to: item.assignedTo || getRegionalAssignee(item.region),
-        materials: [],
-        photo_before: '',
-        photo_after: '',
-        notes: '',
-        created_at: new Date(baseMs + i).toISOString()
-      };
-      regionsTouched.add(item.region);
-      gardensTouched.add(matchedG ? gardenDisplayTitle(matchedG) : (item.gardenLabel || 'כללי'));
-      createdBatch.push(newObj);
-    }
-
-    // Insert in reverse so item #1 sits cleanly at the top, and enqueue all cloud upserts atomically
-    for (let i = createdBatch.length - 1; i >= 0; i--) {
-      const enriched = createdBatch[i];
-      tickets.unshift(enriched);
-      enqueueOfflineOp({
-        type: 'upsert_ticket',
-        key: enriched.id,
-        payload: {
-          id: enriched.id,
-          town: enriched.town || extractTownFromGarden(enriched.kindergarten),
-          kindergarten: enriched.kindergarten,
-          category: enriched.category,
-          title: enriched.title,
-          description: enriched.description || '',
-          priority: enriched.priority,
-          status: enriched.status,
-          assigned_to: enriched.assigned_to,
-          materials: [],
-          photo_before: '',
-          photo_after: '',
-          notes: ''
-        }
-      });
-    }
-
-    invalidatePerfCaches();
-    saveLocalCache();
-    syncDirectoryControls();
-    renderAll();
-    startUndoWindow(snap, batchLabel);
-
-    const firstUrgent = createdBatch.find(t => t.priority === 'דחופה');
-    if (firstUrgent) {
-      dispatchUrgentTicketAlert(firstUrgent, { fromLocalSave: true });
-    }
-
-    const ignoredCount = scannedReportItems.filter(it => !it.isMaintenance).length;
-    const docLabel = (rsLastDetectedDocInfo && rsLastDetectedDocInfo.label) ? ` (${rsLastDetectedDocInfo.label})` : '';
-    clearReportScannerText();
-
-    const banner = document.getElementById('reportScanBanner');
-    const bTitle = document.getElementById('reportScanBannerTitle');
-    const bDesc = document.getElementById('reportScanBannerDesc');
-    if (banner && bTitle && bDesc) {
-      bTitle.textContent = `✅ נקלטו ${toImport.length} ${moLbl('tasks', 'משימות')}${docLabel} ושובצו בהצלחה!`;
-      bDesc.textContent = `אזורים: ${Array.from(regionsTouched).join(', ')} • ${moLbl('sites', 'יעדים')}: ${Array.from(gardensTouched).join(', ')}${ignoredCount > 0 ? ` (סוננו ${ignoredCount} שורות לא קשורות)` : ''}`;
-      banner.classList.remove('hidden');
-    }
-  };
-
-  if (!canOpenTickets()) {
-    openPinUnlockModal(doImport, 'teacher', false);
-  } else {
-    await doImport();
-  }
 }
 
 // ==================== INIT & SAVE TICKETS ====================
@@ -2638,17 +826,20 @@ async function initApp() {
     }
   } catch (e) {}
 
-  setInterval(() => {
-    if (!document.hidden) requestBackgroundSync();
-  }, 20000);
+  if (!window._moBgSyncListenersBound) {
+    window._moBgSyncListenersBound = true;
+    setInterval(() => {
+      if (!document.hidden) requestBackgroundSync();
+    }, 60000);
 
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) requestBackgroundSync();
-  });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) requestBackgroundSync();
+    });
 
-  window.addEventListener('online', () => {
-    requestBackgroundSync();
-  });
+    window.addEventListener('online', () => {
+      requestBackgroundSync();
+    });
+  }
 }
 
 async function manualRefresh() {
@@ -3191,6 +1382,10 @@ async function handleTeacherUpdatePhotoUpload(event) {
   }
   const toProcess = files.slice(0, remaining);
   const compressed = await compressFilesListToDataUrls(toProcess);
+  if (!compressed.length) {
+    alert(isEnUi() ? 'Could not process the selected image. Try a JPG/PNG photo.' : 'לא ניתן היה לעבד את התמונה שנבחרה — נסה צילום אחר.');
+    return;
+  }
   compressed.forEach(url => {
     if (teacherUpdatePhotoDraft.length < MAX_PHOTOS_PER_SLOT) {
       teacherUpdatePhotoDraft.push(url);
@@ -3254,6 +1449,7 @@ function renderTeacherUpdatePhotoPreview() {
 
 async function submitTeacherTicketUpdate(e) {
   e.preventDefault();
+  if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
   if (!activeTeacherUpdateTicketId) return;
   const t = tickets.find(x => x.id === activeTeacherUpdateTicketId);
   if (!t) return;
@@ -3811,1366 +2007,40 @@ function renderTeacherView() {
   container.innerHTML = html;
 }
 
-// ==================== BRANDED SERVICE COMPLETION CARD (SINGLE & MULTI-TICKET PNG FOR WHATSAPP) ====================
-let activeCompletionCardTickets = [];
-let ccInstitutionPoolTickets = [];
+// ==================== LAZY LOADER SHIM: BRANDED COMPLETION CARDS (mod-cards.js) ====================
 let ccDraftOverridesById = new Map();
-let ccPrimaryTicketId = '';
 let ccPickerExpanded = false;
-let completionCardBlobCache = null;
-let completionCardDataUrlCache = '';
-let _ccRenderSeq = 0;
+let _modCardsLoaded = false;
 
-function getTicketsOfSameInstitutionForCard(refTicket) {
-  if (!refTicket) return [];
-  const refCtx = resolveTicketContext(refTicket);
-  const refGardenId = refCtx.garden ? refCtx.garden.id : '';
-  const refDisp = refCtx.displayName || refTicket.kindergarten || '';
-  const refTown = refCtx.town || refTicket.town || '';
-
-  const matching = tickets.filter(t => {
-    const ctx = resolveTicketContext(t);
-    if (refGardenId && ctx.garden) return ctx.garden.id === refGardenId;
-    return (ctx.displayName === refDisp && (!refTown || ctx.town === refTown)) || (t.kindergarten === refTicket.kindergarten);
-  }).map(t => ccDraftOverridesById.get(String(t.id)) || t);
-
-  if (!matching.some(x => String(x.id) === String(refTicket.id))) {
-    matching.unshift(refTicket);
-  }
-  return sortTicketsByMode(matching, 'priority_desc');
+async function ensureCardsModuleLoaded() {
+  if (_modCardsLoaded) return true;
+  await loadExternalScriptOnce('./mod-cards.js?v=multiorder-v36');
+  _modCardsLoaded = true;
+  return true;
 }
 
 function openCompletionCardForActiveWorkTicket() {
-  const t = tickets.find(x => String(x.id) === String(activeWorkTicketId));
-  if (!t) return;
-  const editedTitle = isManagerMode()
-    ? ((document.getElementById('wmTitleInput')?.value || '').trim() || t.title)
-    : t.title;
-  const assignedEl = document.getElementById('wmAssignedSelect');
-  const notesEl = document.getElementById('wmNotes');
-  const draftTicket = {
-    ...t,
-    title: editedTitle,
-    status: workDraftStatus,
-    assigned_to: (assignedEl && assignedEl.value) ? assignedEl.value : t.assigned_to,
-    materials: workDraftMaterials,
-    photo_before: serializePhotoList(workDraftBefore),
-    photo_after: serializePhotoList(workDraftAfter),
-    notes: notesEl ? notesEl.value.trim() : (t.notes || '')
-  };
-  openCompletionCardModal(t.id, draftTicket);
+  ensureCardsModuleLoaded()
+    .then(() => { if (_modCardsLoaded) openCompletionCardForActiveWorkTicket(); })
+    .catch((err) => alert((err && err.message) || 'לא ניתן לטעון את מחולל כרטיסי העבודה — בדוק חיבור לרשת'));
 }
 
 function openCompletionCardModal(ticketId, draftOverride = null) {
-  const baseTicket = draftOverride || tickets.find(x => String(x.id) === String(ticketId));
-  if (!baseTicket) return;
-  ccDraftOverridesById = new Map();
-  if (draftOverride) {
-    ccDraftOverridesById.set(String(draftOverride.id), { ...draftOverride });
-  }
-  openCompletionCardModalMultiple([{ ...baseTicket }], {
-    primaryId: String(baseTicket.id),
-    autoExpandPicker: false
-  });
+  ensureCardsModuleLoaded()
+    .then(() => { if (_modCardsLoaded) openCompletionCardModal(ticketId, draftOverride); })
+    .catch((err) => alert((err && err.message) || 'לא ניתן לטעון את מחולל כרטיסי העבודה — בדוק חיבור לרשת'));
 }
 
 function openCompletionCardModalMultiple(ticketArray, options = {}) {
   if (window.BillingEngine && !window.BillingEngine.canUseFeature('completion_cards', true)) return;
-  const cleanList = (Array.isArray(ticketArray) ? ticketArray : []).filter(Boolean).map(t => ({ ...t }));
-  if (!cleanList.length) return;
-
-  activeCompletionCardTickets = cleanList;
-  ccPrimaryTicketId = String(options.primaryId || cleanList[0].id || '');
-  ccPickerExpanded = Boolean(options.autoExpandPicker);
-  completionCardBlobCache = null;
-  completionCardDataUrlCache = '';
-
-  const refTicket = cleanList[0];
-  ccInstitutionPoolTickets = getTicketsOfSameInstitutionForCard(refTicket);
-
-  // Make sure closed archive tickets are also available in the institution picker
-  if (!archiveLoaded && !archiveLoading) {
-    ensureArchiveLoaded(false).then(() => {
-      const m = document.getElementById('completionCardModal');
-      if (m && !m.classList.contains('hidden') && activeCompletionCardTickets.length > 0) {
-        ccInstitutionPoolTickets = getTicketsOfSameInstitutionForCard(activeCompletionCardTickets[0]);
-        renderCcMultiPicker();
-      }
-    });
-  }
-
-  const pickerSearch = document.getElementById('ccPickerSearchInput');
-  if (pickerSearch) pickerSearch.value = '';
-
-  syncCompletionCardControlsUi(true);
-  renderCcMultiPicker();
-  document.getElementById('completionCardModal')?.classList.remove('hidden');
-  renderCompletionCardPreview();
-}
-
-function syncCompletionCardControlsUi(resetSummaryText = false) {
-  const list = activeCompletionCardTickets;
-  const count = list.length;
-  const isMulti = count > 1;
-
-  const badge = document.getElementById('ccTicketsCountBadge');
-  if (badge) {
-    badge.textContent = count === 1 ? `${moLbl('taskShort', 'משימה')} 1` : `${count} ${moLbl('tasks', 'משימות')} בכרטיס`;
-    badge.classList.toggle('hidden', count === 0);
-  }
-
-  const summaryInp = document.getElementById('ccCustomSummaryInput');
-  const showPhotosCb = document.getElementById('ccShowPhotosToggle');
-  const showMatsCb = document.getElementById('ccShowMaterialsToggle');
-  const contactStrip = document.getElementById('ccContactStrip');
-  const directWaBtn = document.getElementById('ccDirectWaBtn');
-
-  if (summaryInp) {
-    if (isMulti) {
-      summaryInp.placeholder = isEnUi() ? 'Overall summary note (optional)...' : 'הערה כללית לסיכום (אופציונלי)...';
-      if (resetSummaryText) {
-        summaryInp.value = '';
-      }
-    } else if (count === 1) {
-      const cardCfg = (window.TenantEngine && window.TenantEngine.getCardConfig) ? window.TenantEngine.getCardConfig() : {};
-      summaryInp.placeholder = moLbl('summaryNotesPlaceholder', 'הערת סיכום ביצוע...');
-      if (resetSummaryText) {
-        const single = list[0];
-        summaryInp.value = (single.notes || '').trim() || (
-          single.status === 'טופלה'
-            ? (cardCfg.defaultDoneNote || 'המשימה הושלמה בהצלחה.')
-            : ''
-        );
-      }
-    }
-  }
-
-  const hasAnyPhoto = list.some(t => hasTicketAnyPhoto(t));
-  if (showPhotosCb) {
-    if (resetSummaryText) showPhotosCb.checked = hasAnyPhoto;
-    showPhotosCb.disabled = !hasAnyPhoto;
-  }
-  const hasMats = list.some(t => Array.isArray(t.materials) && t.materials.length > 0);
-  if (showMatsCb) {
-    if (resetSummaryText) showMatsCb.checked = false;
-    showMatsCb.disabled = !hasMats;
-  }
-
-  // Contact strip: show Building File contact if all selected tickets share one institution
-  const instInfo = resolveCompletionCardSharedInstitution(list);
-  const g = instInfo.singleGarden;
-  const contactPhone = (g && g.contact_phone) ? String(g.contact_phone).trim() : '';
-  const contactName = (g && g.contact_name) ? String(g.contact_name).trim() : '';
-
-  if (contactStrip) {
-    if (contactPhone || contactName) {
-      contactStrip.classList.remove('hidden');
-      contactStrip.innerHTML = `
-        <div class="font-extrabold text-amber-950">👤 איש קשר (${escapeHtml(moLbl('contactFileTitle', 'כרטיס אתר'))}): ${escapeHtml(contactName || 'איש קשר')}${contactPhone ? ` • <span dir="ltr">${escapeHtml(contactPhone)}</span>` : ''}</div>
-      `;
-    } else {
-      contactStrip.classList.add('hidden');
-    }
-  }
-  if (directWaBtn) {
-    directWaBtn.textContent = contactPhone
-      ? `💬 וואטסאפ ל${contactName || moLbl('requester', 'לקוח')}`
-      : '💬 שלח טקסט לוואטסאפ';
-  }
-}
-
-function resolveCompletionCardSharedInstitution(ticketArray) {
-  if (!ticketArray || !ticketArray.length) {
-    return { isSingleInstitution: false, singleGarden: null, label: '', addrLine: '', region: '', uniqueCount: 0 };
-  }
-  const keySet = new Set();
-  let firstCtx = null;
-  ticketArray.forEach(t => {
-    const ctx = resolveTicketContext(t);
-    if (!firstCtx) firstCtx = ctx;
-    const k = ctx.garden ? ctx.garden.id : `${ctx.displayName || t.kindergarten || ''}::${ctx.town || ''}`;
-    keySet.add(k);
-  });
-  const isSingle = keySet.size === 1 && Boolean(firstCtx);
-  return {
-    isSingleInstitution: isSingle,
-    singleGarden: isSingle ? firstCtx.garden : null,
-    label: isSingle ? (firstCtx.displayName || ticketArray[0].kindergarten || getBrandCompanyName()) : (isEnUi() ? `Summary (${keySet.size} ${moLbl('sites', 'sites')})` : `סיכום מרוכז (${keySet.size} ${moLbl('sites', 'אתרים')})`),
-    addrLine: isSingle ? `${formatGardenAddressInline(firstCtx.garden, firstCtx.town, firstCtx.address)}${firstCtx.region ? (isEnUi() ? '  •  ' + firstCtx.region : '  •  אזור ' + firstCtx.region) : ''}` : `${getBrandCompanyName()} • ${ticketArray.length} ${moLbl('tasks', isEnUi() ? 'tasks' : 'משימות')}`,
-    region: isSingle ? (firstCtx.region || '') : '',
-    uniqueCount: keySet.size
-  };
-}
-
-function toggleCcPickerBox() {
-  ccPickerExpanded = !ccPickerExpanded;
-  renderCcMultiPicker();
-}
-
-function renderCcMultiPicker() {
-  const box = document.getElementById('ccMultiPickerBox');
-  const body = document.getElementById('ccMultiPickerBody');
-  const summaryBadge = document.getElementById('ccPickerSummaryBadge');
-  const arrow = document.getElementById('ccPickerArrow');
-  const listEl = document.getElementById('ccPickerTicketsList');
-  if (!box || !body || !listEl) return;
-
-  // Build union pool of institution tickets + any extra selected tickets
-  const poolMap = new Map();
-  ccInstitutionPoolTickets.forEach(t => poolMap.set(String(t.id), t));
-  activeCompletionCardTickets.forEach(t => {
-    if (!poolMap.has(String(t.id))) poolMap.set(String(t.id), t);
-  });
-  const fullPool = Array.from(poolMap.values());
-
-  if (fullPool.length <= 1) {
-    box.classList.add('hidden');
-    return;
-  }
-
-  box.classList.remove('hidden');
-  body.classList.toggle('hidden', !ccPickerExpanded);
-  if (summaryBadge) {
-    summaryBadge.textContent = `נבחרו ${activeCompletionCardTickets.length} מתוך ${fullPool.length}`;
-  }
-  if (arrow) {
-    arrow.textContent = ccPickerExpanded ? 'סגור רשימה ▼' : 'בחר קריאות ◀';
-  }
-
-  if (!ccPickerExpanded) return;
-
-  const q = (document.getElementById('ccPickerSearchInput')?.value || '').trim();
-  const selectedIds = new Set(activeCompletionCardTickets.map(t => String(t.id)));
-
-  let shown = fullPool;
-  if (q) {
-    shown = fullPool.filter(t => safeMatchesSmartSearch(`${t.id} ${t.title} ${t.status} ${t.category || ''} ${t.notes || ''}`, q));
-  }
-
-  if (!shown.length) {
-    listEl.innerHTML = `<div class="bg-white border border-teal-200 rounded-xl p-3 text-center text-xs font-bold text-slate-500">לא נמצאו קריאות תואמות</div>`;
-    return;
-  }
-
-  listEl.innerHTML = shown.map(t => {
-    const idStr = String(t.id);
-    const checked = selectedIds.has(idStr);
-    const hasPic = hasTicketAnyPhoto(t);
-    return `
-      <div onclick="toggleCcPickerTicket('${escapeAttr(idStr)}')" class="p-2 rounded-xl border-2 cursor-pointer transition flex items-start gap-2 ${checked ? 'bg-white border-teal-600 shadow-2xs' : 'bg-white/70 border-slate-200 hover:border-teal-300'}">
-        <input type="checkbox" ${checked ? 'checked' : ''} onclick="event.stopPropagation()" onchange="toggleCcPickerTicket('${escapeAttr(idStr)}')" class="mt-0.5 w-4 h-4 accent-teal-700 shrink-0 cursor-pointer" />
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center justify-between gap-1.5 flex-wrap">
-            <span class="text-[10px] font-extrabold text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded">${escapeHtml(t.id)}${hasPic ? ' 📷' : ''}</span>
-            ${statusBadge(t.status)}
-          </div>
-          <div class="text-xs font-extrabold text-slate-900 mt-0.5 leading-snug">${escapeHtml(t.title)}</div>
-        </div>
-      </div>
-    `;
-  }).join('');
-}
-
-function toggleCcPickerTicket(ticketId) {
-  const idStr = String(ticketId);
-  const existsIdx = activeCompletionCardTickets.findIndex(t => String(t.id) === idStr);
-  if (existsIdx >= 0) {
-    activeCompletionCardTickets.splice(existsIdx, 1);
-  } else {
-    const found = ccDraftOverridesById.get(idStr)
-      || ccInstitutionPoolTickets.find(t => String(t.id) === idStr)
-      || tickets.find(t => String(t.id) === idStr);
-    if (found) activeCompletionCardTickets.push({ ...found });
-  }
-  syncCompletionCardControlsUi(false);
-  renderCcMultiPicker();
-  renderCompletionCardPreview();
-}
-
-function selectCcPickerPreset(mode) {
-  const pool = ccInstitutionPoolTickets.length ? ccInstitutionPoolTickets : activeCompletionCardTickets;
-  if (mode === 'done') {
-    const doneOnes = pool.filter(t => t.status === 'טופלה');
-    activeCompletionCardTickets = doneOnes.map(t => ({ ...t }));
-  } else if (mode === 'all') {
-    activeCompletionCardTickets = pool.map(t => ({ ...t }));
-  } else if (mode === 'primary') {
-    const primary = pool.find(t => String(t.id) === ccPrimaryTicketId) || pool[0];
-    activeCompletionCardTickets = primary ? [{ ...primary }] : [];
-  } else if (mode === 'none') {
-    activeCompletionCardTickets = [];
-  }
-  syncCompletionCardControlsUi(activeCompletionCardTickets.length <= 1);
-  renderCcMultiPicker();
-  renderCompletionCardPreview();
+  ensureCardsModuleLoaded()
+    .then(() => { if (_modCardsLoaded) openCompletionCardModalMultiple(ticketArray, options); })
+    .catch((err) => alert((err && err.message) || 'לא ניתן לטעון את מחולל כרטיסי העבודה — בדוק חיבור לרשת'));
 }
 
 function closeCompletionCardModal() {
   document.getElementById('completionCardModal')?.classList.add('hidden');
-  activeCompletionCardTickets = [];
-  ccInstitutionPoolTickets = [];
-  ccDraftOverridesById = new Map();
   flushPendingSyncIfIdle();
-}
-
-async function loadImageSafeForCanvas(src) {
-  if (!src) return null;
-  const str = String(src).trim();
-  if (!str) return null;
-
-  const loadFromUrl = (url, useCors = false) => new Promise((resolve) => {
-    const img = new Image();
-    if (useCors) img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = url;
-  });
-
-  if (str.startsWith('data:image/')) {
-    return await loadFromUrl(str, false);
-  }
-
-  // Try fetch -> blob -> ObjectURL first (most reliable for keeping canvas untainted!)
-  try {
-    const resp = await fetch(str, { mode: 'cors', cache: 'force-cache' });
-    if (resp.ok) {
-      const blob = await resp.blob();
-      const objUrl = URL.createObjectURL(blob);
-      const img = await loadFromUrl(objUrl, false);
-      if (img) {
-        img._objectUrlToRevoke = objUrl;
-        return img;
-      }
-      URL.revokeObjectURL(objUrl);
-    }
-  } catch (e) {}
-
-  return await loadFromUrl(str, true);
-}
-
-function drawRoundedRectPath(ctx, x, y, w, h, r) {
-  const rad = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + rad, y);
-  ctx.arcTo(x + w, y, x + w, y + h, rad);
-  ctx.arcTo(x + w, y + h, x, y + h, rad);
-  ctx.arcTo(x, y + h, x, y, rad);
-  ctx.arcTo(x, y, x + w, y, rad);
-  ctx.closePath();
-}
-
-function drawImageCoverRounded(ctx, img, x, y, w, h, radius) {
-  ctx.save();
-  drawRoundedRectPath(ctx, x, y, w, h, radius);
-  ctx.clip();
-  const imgRatio = img.width / img.height;
-  const boxRatio = w / h;
-  let drawW, drawH, offsetX, offsetY;
-  if (imgRatio > boxRatio) {
-    drawH = h;
-    drawW = h * imgRatio;
-    offsetX = x - (drawW - w) / 2;
-    offsetY = y;
-  } else {
-    drawW = w;
-    drawH = w / imgRatio;
-    offsetX = x;
-    offsetY = y - (drawH - h) / 2;
-  }
-  ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
-  ctx.restore();
-}
-
-function wrapCanvasTextLines(ctx, text, maxWidth, maxLines = 4) {
-  const clean = String(text || '').replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim();
-  if (!clean) return [];
-  const words = clean.split(' ');
-  const lines = [];
-  let current = '';
-
-  for (let i = 0; i < words.length; i++) {
-    const candidate = current ? `${current} ${words[i]}` : words[i];
-    if (ctx.measureText(candidate).width <= maxWidth) {
-      current = candidate;
-    } else {
-      if (current) lines.push(current);
-      current = words[i];
-      if (lines.length >= maxLines - 1) {
-        const rest = [current, ...words.slice(i + 1)].join(' ');
-        let trimmed = rest;
-        while (trimmed.length > 4 && ctx.measureText(trimmed + '...').width > maxWidth) {
-          trimmed = trimmed.slice(0, -1);
-        }
-        lines.push(trimmed.length < rest.length ? trimmed + '...' : trimmed);
-        current = '';
-        break;
-      }
-    }
-  }
-  if (current) lines.push(current);
-  return lines;
-}
-
-function getStatusVisualForCanvas(status) {
-  const canon = moCanonStatus(status);
-  const map = {
-    'טופלה': { text: `✓ ${moStatusLbl('טופלה')}`, bg: '#dcfce7', border: '#86efac', fg: '#065f46', accent: '#10b981' },
-    'בטיפול': { text: moStatusLbl('בטיפול'), bg: '#fef3c7', border: '#fcd34d', fg: '#92400e', accent: '#f59e0b' },
-    'ממתין לחלק': { text: moStatusLbl('ממתין לחלק'), bg: '#f3e8ff', border: '#d8b4fe', fg: '#581c87', accent: '#7c3aed' },
-    'פתוחה': { text: moStatusLbl('פתוחה'), bg: '#e2e8f0', border: '#cbd5e1', fg: '#334155', accent: '#64748b' }
-  };
-  return map[canon] || map['פתוחה'];
-}
-
-async function renderCompletionCardPreview() {
-  const seq = ++_ccRenderSeq;
-  const loadingEl = document.getElementById('ccLoadingIndicator');
-  const previewImg = document.getElementById('ccPreviewImg');
-  const canvas = document.getElementById('ccRenderCanvas');
-  if (!canvas) return;
-
-  if (!activeCompletionCardTickets.length) {
-    completionCardBlobCache = null;
-    completionCardDataUrlCache = '';
-    if (previewImg) previewImg.classList.add('hidden');
-    if (loadingEl) {
-      loadingEl.textContent = '☑️ סמן לפחות קריאה אחת למעלה כדי להפיק כרטיס ממותג';
-      loadingEl.classList.remove('hidden');
-    }
-    return;
-  }
-
-  if (loadingEl) {
-    loadingEl.textContent = '⏳ מעצב את הכרטיס...';
-    loadingEl.classList.remove('hidden');
-  }
-  if (previewImg) previewImg.classList.add('hidden');
-
-  if (activeCompletionCardTickets.length === 1) {
-    await renderSingleTicketCompletionCard(activeCompletionCardTickets[0], seq, canvas, loadingEl, previewImg);
-  } else {
-    await renderMultiTicketCompletionCard(activeCompletionCardTickets, seq, canvas, loadingEl, previewImg);
-  }
-}
-
-async function renderSingleTicketCompletionCard(t, seq, canvas, loadingEl, previewImg) {
-  const ctxInfo = resolveTicketContext(t);
-  const meta = getTicketMeta(t.id);
-  const customSummary = (document.getElementById('ccCustomSummaryInput')?.value || '').trim();
-  const includePhotos = Boolean(document.getElementById('ccShowPhotosToggle')?.checked);
-  const includeMats = Boolean(document.getElementById('ccShowMaterialsToggle')?.checked);
-
-  const beforeSrcs = includePhotos ? parsePhotoList(t.photo_before) : [];
-  const afterSrcs = includePhotos ? parsePhotoList(t.photo_after) : [];
-
-  const [logoImg, beforeImgsRaw, afterImgsRaw] = await Promise.all([
-    loadImageSafeForCanvas(getBrandLogoUrl()),
-    Promise.all(beforeSrcs.map(src => loadImageSafeForCanvas(src))),
-    Promise.all(afterSrcs.map(src => loadImageSafeForCanvas(src)))
-  ]);
-  const beforeImgs = beforeImgsRaw.filter(Boolean);
-  const afterImgs = afterImgsRaw.filter(Boolean);
-
-  if (seq !== _ccRenderSeq) {
-    [logoImg, ...beforeImgs, ...afterImgs].forEach(im => { if (im && im._objectUrlToRevoke) URL.revokeObjectURL(im._objectUrlToRevoke); });
-    return;
-  }
-
-  const W = 1080;
-  const PAD = 52;
-  const INNER_W = W - PAD * 2;
-
-  const en = isEnUi();
-  const FONT = en ? 'Inter, Heebo, Arial, sans-serif' : 'Heebo, Arial, sans-serif';
-  const measureCtx = canvas.getContext('2d');
-  measureCtx.direction = en ? 'ltr' : 'rtl';
-
-  measureCtx.font = `800 38px ${FONT}`;
-  const titleLines = wrapCanvasTextLines(measureCtx, t.title || moLbl('task', 'Task'), INNER_W - 64, 3);
-
-  measureCtx.font = `600 28px ${FONT}`;
-  const summaryLines = customSummary ? wrapCanvasTextLines(measureCtx, customSummary, INNER_W - 76, 4) : [];
-
-  const cleanMats = (includeMats && Array.isArray(t.materials))
-    ? t.materials.map(m => String(m || '').replace(/^חסר:\s*/, '').trim()).filter(Boolean)
-    : [];
-  measureCtx.font = `700 24px ${FONT}`;
-  const matsLines = cleanMats.length ? wrapCanvasTextLines(measureCtx, cleanMats.join(' • '), INNER_W - 76, 3) : [];
-
-  const hasBefore = beforeImgs.length > 0;
-  const hasAfter = afterImgs.length > 0;
-  const hasAnyPhoto = hasBefore || hasAfter;
-  const isStackedMultiPhoto = hasBefore && hasAfter && (beforeImgs.length > 1 || afterImgs.length > 1);
-  const calcGroupBoxH = (cnt) => (cnt === 1 ? 390 : (cnt === 2 ? 360 : 310));
-  let photoBlockH = 0;
-  if (hasAnyPhoto) {
-    if (isStackedMultiPhoto) {
-      photoBlockH = calcGroupBoxH(beforeImgs.length) + 20 + calcGroupBoxH(afterImgs.length);
-    } else if (hasBefore && hasAfter) {
-      photoBlockH = 420;
-    } else {
-      const onlyCnt = hasAfter ? afterImgs.length : beforeImgs.length;
-      photoBlockH = onlyCnt === 1 ? 480 : (onlyCnt === 2 ? 400 : 340);
-    }
-  }
-
-  const headerH = 210;
-  const instCardH = 148;
-  const faultCardH = 92 + (titleLines.length * 50);
-  const summaryCardH = summaryLines.length ? (84 + summaryLines.length * 40) : 0;
-  const matsCardH = matsLines.length ? (74 + matsLines.length * 36) : 0;
-  const footerH = 88;
-
-  let totalH = headerH + 34 + instCardH + 24 + faultCardH + 24;
-  if (hasAnyPhoto) totalH += photoBlockH + 26;
-  if (summaryCardH) totalH += summaryCardH + 24;
-  if (matsCardH) totalH += matsCardH + 24;
-  totalH += footerH + 24;
-
-  canvas.width = W;
-  canvas.height = totalH;
-  const c = canvas.getContext('2d');
-  c.direction = en ? 'ltr' : 'rtl';
-  c.textBaseline = 'top';
-  const edgeAlign = en ? 'left' : 'right';
-  const oppAlign = en ? 'right' : 'left';
-  const textX = (inset = 32) => en ? (PAD + inset) : (W - PAD - inset);
-  const accentX = (barW = 12) => en ? PAD : (W - PAD - barW);
-
-  // Background
-  c.fillStyle = '#f1f5f9';
-  c.fillRect(0, 0, W, totalH);
-
-  // Top Gradient Header
-  const grad = c.createLinearGradient(W, 0, 0, headerH);
-  const _bc = getBrandColorHex();
-  grad.addColorStop(0, _bc);
-  grad.addColorStop(1, _bc);
-  c.fillStyle = grad;
-  c.fillRect(0, 0, W, headerH);
-
-  c.fillStyle = '#f59e0b';
-  c.fillRect(0, headerH - 6, W, 6);
-
-  // Logo White Badge (Left in LTR, Right in RTL)
-  const logoBoxSize = 118;
-  const logoX = en ? PAD : (W - PAD - logoBoxSize);
-  const logoY = 44;
-  c.fillStyle = '#ffffff';
-  drawRoundedRectPath(c, logoX, logoY, logoBoxSize, logoBoxSize, 26);
-  c.fill();
-  if (logoImg) {
-    c.save();
-    drawRoundedRectPath(c, logoX + 10, logoY + 10, logoBoxSize - 20, logoBoxSize - 20, 18);
-    c.clip();
-    c.drawImage(logoImg, logoX + 10, logoY + 10, logoBoxSize - 20, logoBoxSize - 20);
-    c.restore();
-  } else {
-    c.fillStyle = '#0f766e';
-    c.font = '800 54px Heebo, Arial, sans-serif';
-    c.textAlign = 'center';
-    c.fillText('🛠️', logoX + logoBoxSize / 2, logoY + 32);
-  }
-
-  // Header Text
-  const textStartX = en ? (logoX + logoBoxSize + 28) : (logoX - 28);
-  c.textAlign = edgeAlign;
-  c.fillStyle = '#fde68a';
-  c.font = `800 24px ${FONT}`;
-  const profDisplayName = moProfile().display_name || (en ? 'Field Operations' : 'תפעול ושטח');
-  c.fillText(`${getBrandCompanyName()} • ${profDisplayName}`, textStartX, 50);
-
-  c.fillStyle = '#ffffff';
-  c.font = `800 42px ${FONT}`;
-  const cardCfg = (window.TenantEngine && window.TenantEngine.getCardConfig) ? window.TenantEngine.getCardConfig() : {};
-  const hdrTitle = t.status === 'טופלה'
-    ? (cardCfg.doneTitle || (en ? 'Service Completion Certificate' : 'אישור ביצוע וסגירת עבודה'))
-    : (cardCfg.activeTitle || (en ? 'Status Update' : 'עדכון סטטוס'));
-  c.fillText(hdrTitle, textStartX, 88);
-
-  const dateRef = (t.status === 'טופלה' && meta && meta.closed_at) ? meta.closed_at : (t.created_at || new Date().toISOString());
-  const dateLabel = formatDateOnlyShortHe(dateRef) || new Date().toLocaleDateString(en ? 'en-US' : 'he-IL');
-  c.fillStyle = 'rgba(255,255,255,0.88)';
-  c.font = `600 23px ${FONT}`;
-  c.fillText(en ? `ID: ${t.id}   •   Date: ${dateLabel}` : `מזהה ${moLbl('taskShort', 'משימה')}: ${t.id}   •   תאריך: ${dateLabel}`, textStartX, 148);
-
-  // Status Pill (Top-Right in LTR, Top-Left in RTL)
-  const stConfig = {
-    'טופלה': { text: `✓ ${moStatusLbl('טופלה')}`, bg: '#10b981', fg: '#ffffff' },
-    'בטיפול': { text: moStatusLbl('בטיפול'), bg: '#f59e0b', fg: '#0f172a' },
-    'ממתין לחלק': { text: moStatusLbl('ממתין לחלק'), bg: '#7c3aed', fg: '#ffffff' },
-    'פתוחה': { text: moStatusLbl('פתוחה'), bg: '#e2e8f0', fg: '#0f172a' }
-  }[moCanonStatus(t.status)] || { text: moStatusLbl(t.status) || 'Update', bg: '#10b981', fg: '#ffffff' };
-
-  c.font = `800 24px ${FONT}`;
-  const pillW = c.measureText(stConfig.text).width + 44;
-  const pillH = 50;
-  const pillBoxX = en ? (W - PAD - pillW) : PAD;
-  c.fillStyle = stConfig.bg;
-  drawRoundedRectPath(c, pillBoxX, 76, pillW, pillH, 25);
-  c.fill();
-  c.fillStyle = stConfig.fg;
-  c.textAlign = 'center';
-  c.fillText(stConfig.text, pillBoxX + pillW / 2, 88);
-
-  let y = headerH + 34;
-
-  // 1. Institution Card
-  c.fillStyle = '#ffffff';
-  drawRoundedRectPath(c, PAD, y, INNER_W, instCardH, 24);
-  c.fill();
-  c.strokeStyle = '#cbd5e1';
-  c.lineWidth = 2;
-  c.stroke();
-
-  c.fillStyle = _bc;
-  drawRoundedRectPath(c, accentX(12), y + 20, 12, instCardH - 40, 6);
-  c.fill();
-
-  c.textAlign = edgeAlign;
-  c.fillStyle = _bc;
-  c.font = `800 22px ${FONT}`;
-  c.fillText(cardCfg.siteHeader || moLbl('site', 'Site'), textX(34), y + 24);
-
-  c.fillStyle = '#0f172a';
-  c.font = `800 36px ${FONT}`;
-  c.fillText(ctxInfo.displayName || t.kindergarten || getBrandCompanyName(), textX(34), y + 58);
-
-  c.fillStyle = '#475569';
-  c.font = `600 24px ${FONT}`;
-  const regSep = ctxInfo.region ? (en ? `  •  ${ctxInfo.region}` : `  •  אזור ${ctxInfo.region}`) : '';
-  const addrLine = `${formatGardenAddressInline(ctxInfo.garden, ctxInfo.town, ctxInfo.address)}${regSep}`;
-  c.fillText(addrLine, textX(34), y + 106);
-
-  y += instCardH + 24;
-
-  // 2. Fault Card
-  c.fillStyle = '#ffffff';
-  drawRoundedRectPath(c, PAD, y, INNER_W, faultCardH, 24);
-  c.fill();
-  c.strokeStyle = '#e2e8f0';
-  c.lineWidth = 2;
-  c.stroke();
-
-  const catText = moCatLbl(t.category || 'כללי');
-  c.font = `800 22px ${FONT}`;
-  const catW = c.measureText(catText).width + 34;
-  const catX = en ? (PAD + 32) : (W - PAD - 32 - catW);
-  c.fillStyle = '#f0fdfa';
-  drawRoundedRectPath(c, catX, y + 22, catW, 38, 12);
-  c.fill();
-  c.strokeStyle = '#99f6e4';
-  c.lineWidth = 1.5;
-  c.stroke();
-  c.fillStyle = _bc;
-  c.textAlign = 'center';
-  c.fillText(catText, catX + catW / 2, y + 29);
-
-  c.textAlign = edgeAlign;
-  c.fillStyle = '#0f172a';
-  c.font = `800 38px ${FONT}`;
-  titleLines.forEach((line, idx) => {
-    c.fillText(line, textX(32), y + 76 + idx * 50);
-  });
-
-  y += faultCardH + 24;
-
-  // 3. Before / After Photos Showcase (Supports 1-3 Before & 1-3 After)
-  const drawPhotoGroupCard = (imgs, boxY, boxH, isAfter, titleText) => {
-    c.fillStyle = isAfter ? '#ecfdf5' : '#ffffff';
-    drawRoundedRectPath(c, PAD, boxY, INNER_W, boxH, 24);
-    c.fill();
-    c.strokeStyle = isAfter ? '#10b981' : '#cbd5e1';
-    c.lineWidth = isAfter ? 3 : 2;
-    drawRoundedRectPath(c, PAD, boxY, INNER_W, boxH, 24);
-    c.stroke();
-
-    c.fillStyle = isAfter ? '#047857' : '#334155';
-    c.font = '800 24px Heebo, Arial, sans-serif';
-    c.textAlign = 'center';
-    c.fillText(titleText, W / 2, boxY + 15);
-
-    const innerPad = 14;
-    const gap = 14;
-    const areaX = PAD + innerPad;
-    const areaY = boxY + 54;
-    const areaW = INNER_W - innerPad * 2;
-    const areaH = boxH - 68;
-    const n = imgs.length;
-    const tileW = (areaW - gap * (n - 1)) / n;
-
-    // Draw right-to-left so photo #1 appears on the right in RTL layout
-    imgs.forEach((im, idx) => {
-      const tileX = areaX + (n - 1 - idx) * (tileW + gap);
-      drawImageCoverRounded(c, im, tileX, areaY, tileW, areaH, 16);
-      if (n > 1) {
-        c.fillStyle = isAfter ? 'rgba(4, 120, 87, 0.88)' : 'rgba(15, 23, 42, 0.76)';
-        drawRoundedRectPath(c, tileX + tileW - 42, areaY + 10, 32, 30, 10);
-        c.fill();
-        c.fillStyle = '#ffffff';
-        c.font = '800 18px Heebo, Arial, sans-serif';
-        c.textAlign = 'center';
-        c.fillText(String(idx + 1), tileX + tileW - 26, areaY + 15);
-      }
-    });
-  };
-
-  if (hasAnyPhoto) {
-    if (isStackedMultiPhoto) {
-      const bBoxH = calcGroupBoxH(beforeImgs.length);
-      const aBoxH = calcGroupBoxH(afterImgs.length);
-      const photoWord = en ? 'photos' : 'תמונות';
-      const bLbl = beforeImgs.length > 1 ? `${moPhotoLbl('before')} (${beforeImgs.length} ${photoWord})` : moPhotoLbl('before');
-      const aLbl = afterImgs.length > 1 ? `${moPhotoLbl('after')} ✓ (${afterImgs.length} ${photoWord})` : `${moPhotoLbl('after')} ✓`;
-      drawPhotoGroupCard(beforeImgs, y, bBoxH, false, bLbl);
-      drawPhotoGroupCard(afterImgs, y + bBoxH + 20, aBoxH, true, aLbl);
-    } else if (hasBefore && hasAfter) {
-      const gap = 24;
-      const boxW = (INNER_W - gap) / 2;
-      const boxH = photoBlockH;
-      const rightX = PAD + boxW + gap;
-      const leftX = PAD;
-
-      c.fillStyle = '#ffffff';
-      drawRoundedRectPath(c, rightX, y, boxW, boxH, 24);
-      c.fill();
-      drawImageCoverRounded(c, beforeImgs[0], rightX + 10, y + 54, boxW - 20, boxH - 64, 18);
-      c.strokeStyle = '#cbd5e1';
-      c.lineWidth = 2;
-      drawRoundedRectPath(c, rightX, y, boxW, boxH, 24);
-      c.stroke();
-
-      c.fillStyle = '#334155';
-      c.font = '800 24px Heebo, Arial, sans-serif';
-      c.textAlign = 'center';
-      c.fillText(moPhotoLbl('before'), rightX + boxW / 2, y + 16);
-
-      c.fillStyle = '#ecfdf5';
-      drawRoundedRectPath(c, leftX, y, boxW, boxH, 24);
-      c.fill();
-      drawImageCoverRounded(c, afterImgs[0], leftX + 10, y + 54, boxW - 20, boxH - 64, 18);
-      c.strokeStyle = '#10b981';
-      c.lineWidth = 3;
-      drawRoundedRectPath(c, leftX, y, boxW, boxH, 24);
-      c.stroke();
-
-      c.fillStyle = '#047857';
-      c.font = '800 24px Heebo, Arial, sans-serif';
-      c.textAlign = 'center';
-      c.fillText(`${moPhotoLbl('after')} ✓`, leftX + boxW / 2, y + 16);
-    } else {
-      const onlyImgs = hasAfter ? afterImgs : beforeImgs;
-      const isAfterOnly = hasAfter;
-      const photoWordOnly = en ? 'photos' : 'תמונות';
-      const titleLbl = isAfterOnly
-        ? (onlyImgs.length > 1 ? `${moPhotoLbl('afterOnly')} (${onlyImgs.length} ${photoWordOnly})` : moPhotoLbl('afterOnly'))
-        : (onlyImgs.length > 1 ? `${moPhotoLbl('beforeOnly')} (${onlyImgs.length} ${photoWordOnly})` : moPhotoLbl('beforeOnly'));
-      drawPhotoGroupCard(onlyImgs, y, photoBlockH, isAfterOnly, titleLbl);
-    }
-    y += photoBlockH + 26;
-  }
-
-  // 4. Execution Summary Card
-  if (summaryCardH) {
-    c.fillStyle = '#ecfdf5';
-    drawRoundedRectPath(c, PAD, y, INNER_W, summaryCardH, 22);
-    c.fill();
-    c.strokeStyle = '#a7f3d0';
-    c.lineWidth = 2;
-    c.stroke();
-
-    c.fillStyle = '#059669';
-    drawRoundedRectPath(c, accentX(10), y + 18, 10, summaryCardH - 36, 5);
-    c.fill();
-
-    c.textAlign = edgeAlign;
-    c.fillStyle = '#065f46';
-    c.font = `800 24px ${FONT}`;
-    c.fillText(cardCfg.summaryLabel || moLbl('summaryNotesLabel', 'Summary:'), textX(32), y + 22);
-
-    c.fillStyle = '#0f172a';
-    c.font = `600 28px ${FONT}`;
-    summaryLines.forEach((line, idx) => {
-      c.fillText(line, textX(32), y + 60 + idx * 40);
-    });
-    y += summaryCardH + 24;
-  }
-
-  // 5. Optional Materials Card
-  if (matsCardH) {
-    c.fillStyle = '#ffffff';
-    drawRoundedRectPath(c, PAD, y, INNER_W, matsCardH, 20);
-    c.fill();
-    c.strokeStyle = '#e2e8f0';
-    c.lineWidth = 2;
-    c.stroke();
-
-    c.textAlign = edgeAlign;
-    c.fillStyle = '#475569';
-    c.font = `800 22px ${FONT}`;
-    c.fillText(cardCfg.itemsLabel || `${moLbl('items', 'Supplies')}:`, textX(30), y + 20);
-
-    c.fillStyle = '#0f172a';
-    c.font = `700 24px ${FONT}`;
-    matsLines.forEach((line, idx) => {
-      c.fillText(line, textX(30), y + 54 + idx * 36);
-    });
-    y += matsCardH + 24;
-  }
-
-  // 6. Branded Footer
-  c.fillStyle = '#0f172a';
-  c.fillRect(0, totalH - footerH, W, footerH);
-  c.fillStyle = '#94a3b8';
-  c.font = `700 22px ${FONT}`;
-  c.textAlign = edgeAlign;
-  c.fillText(`${getBrandCompanyName()} • MultiOrder`, en ? PAD : (W - PAD), totalH - footerH + 30);
-
-  c.fillStyle = '#fde68a';
-  c.font = `800 22px ${FONT}`;
-  c.textAlign = oppAlign;
-  c.fillText(`${t.id}  |  ${dateLabel}`, en ? (W - PAD) : PAD, totalH - footerH + 30);
-
-  [logoImg, ...beforeImgs, ...afterImgs].forEach(im => { if (im && im._objectUrlToRevoke) URL.revokeObjectURL(im._objectUrlToRevoke); });
-  exportCompletionCardCanvas(canvas, seq, loadingEl, previewImg);
-}
-
-async function renderMultiTicketCompletionCard(ticketList, seq, canvas, loadingEl, previewImg) {
-  const en = isEnUi();
-  const FONT = en ? 'Inter, Heebo, Arial, sans-serif' : 'Heebo, Arial, sans-serif';
-  const customSummary = (document.getElementById('ccCustomSummaryInput')?.value || '').trim();
-  const includePhotos = Boolean(document.getElementById('ccShowPhotosToggle')?.checked);
-  const includeMats = Boolean(document.getElementById('ccShowMaterialsToggle')?.checked);
-  const instInfo = resolveCompletionCardSharedInstitution(ticketList);
-
-  const logoPromise = loadImageSafeForCanvas(getBrandLogoUrl());
-  const photoPromises = ticketList.map(t => Promise.all([
-    includePhotos ? Promise.all(parsePhotoList(t.photo_before).map(src => loadImageSafeForCanvas(src))) : Promise.resolve([]),
-    includePhotos ? Promise.all(parsePhotoList(t.photo_after).map(src => loadImageSafeForCanvas(src))) : Promise.resolve([])
-  ]));
-
-  const [logoImg, photosPerTicketRaw] = await Promise.all([logoPromise, Promise.all(photoPromises)]);
-  const photosPerTicket = photosPerTicketRaw.map(([bArr, aArr]) => [bArr.filter(Boolean), aArr.filter(Boolean)]);
-
-  const revokeAll = () => {
-    if (logoImg && logoImg._objectUrlToRevoke) URL.revokeObjectURL(logoImg._objectUrlToRevoke);
-    photosPerTicket.forEach(([bArr, aArr]) => {
-      [...bArr, ...aArr].forEach(im => { if (im && im._objectUrlToRevoke) URL.revokeObjectURL(im._objectUrlToRevoke); });
-    });
-  };
-
-  if (seq !== _ccRenderSeq) {
-    revokeAll();
-    return;
-  }
-
-  const W = 1080;
-  const PAD = 48;
-  const INNER_W = W - PAD * 2;
-
-  const measureCtx = canvas.getContext('2d');
-  measureCtx.direction = en ? 'ltr' : 'rtl';
-
-  const count = ticketList.length;
-  const doneCount = ticketList.filter(t => t.status === 'טופלה').length;
-  const allDone = doneCount === count;
-  const ticketsWithPhotosCount = photosPerTicket.filter(([bArr, aArr]) => bArr.length > 0 || aArr.length > 0).length;
-  const rowPhotoH = ticketsWithPhotosCount > 6 ? 180 : 220;
-
-  // Pre-measure every ticket row cleanly
-  const rowSpecs = ticketList.map((t, idx) => {
-    const ctx = resolveTicketContext(t);
-    const stVis = getStatusVisualForCanvas(t.status);
-    const [bImgs, aImgs] = photosPerTicket[idx];
-    const hasPhoto = bImgs.length > 0 || aImgs.length > 0;
-    const isTwoPhotoRows = bImgs.length > 0 && aImgs.length > 0 && (bImgs.length > 1 || aImgs.length > 1);
-
-    measureCtx.font = `800 20px ${FONT}`;
-    const stPillW = measureCtx.measureText(stVis.text).width + 30;
-
-    // Available width for title between number circle and status pill
-    const titleMaxW = INNER_W - 110 - stPillW - 26;
-    measureCtx.font = `800 28px ${FONT}`;
-    const titleLines = wrapCanvasTextLines(measureCtx, t.title || moLbl('task', en ? 'Task' : 'משימה'), titleMaxW, 2);
-
-    const noteText = (t.notes || '').trim();
-    measureCtx.font = `600 22px ${FONT}`;
-    const noteLines = noteText ? wrapCanvasTextLines(measureCtx, `${en ? 'Summary:' : 'סיכום:'} ${noteText}`, INNER_W - 70, 2) : [];
-
-    const cleanMats = (includeMats && Array.isArray(t.materials))
-      ? t.materials.map(m => String(m || '').replace(/^חסר:\s*/, '').trim()).filter(Boolean)
-      : [];
-    measureCtx.font = `700 20px ${FONT}`;
-    const matLines = cleanMats.length ? wrapCanvasTextLines(measureCtx, `${moLbl('items', en ? 'Supplies' : 'פריטים')}: ${cleanMats.join(' • ')}`, INNER_W - 70, 2) : [];
-
-    let h = 24 + (titleLines.length * 36) + 32;
-    if (!instInfo.isSingleInstitution) h += 28;
-    if (noteLines.length) h += 10 + (noteLines.length * 30);
-    if (matLines.length) h += 8 + (matLines.length * 28);
-    if (hasPhoto) h += 14 + (isTwoPhotoRows ? (rowPhotoH * 2 + 12) : rowPhotoH);
-    h += 18;
-
-    return { t, ctx, stVis, stPillW, titleLines, noteLines, matLines, bImgs, aImgs, hasPhoto, isTwoPhotoRows, h };
-  });
-
-  measureCtx.font = `600 26px ${FONT}`;
-  const summaryLines = customSummary ? wrapCanvasTextLines(measureCtx, customSummary, INNER_W - 72, 4) : [];
-
-  const headerH = 210;
-  const instCardH = 142;
-  const summaryCardH = summaryLines.length ? (78 + summaryLines.length * 36) : 0;
-  const footerH = 88;
-  const rowsGap = 16;
-  const totalRowsH = rowSpecs.reduce((sum, r) => sum + r.h, 0) + Math.max(0, rowSpecs.length - 1) * rowsGap;
-
-  let totalH = headerH + 30 + instCardH + 24 + totalRowsH + 24;
-  if (summaryCardH) totalH += summaryCardH + 24;
-  totalH += footerH + 16;
-
-  canvas.width = W;
-  canvas.height = totalH;
-  const c = canvas.getContext('2d');
-  c.direction = en ? 'ltr' : 'rtl';
-  c.textBaseline = 'top';
-  const edgeAlign = en ? 'left' : 'right';
-  const oppAlign = en ? 'right' : 'left';
-  const textX = (inset = 32) => en ? (PAD + inset) : (W - PAD - inset);
-  const accentX = (barW = 12) => en ? PAD : (W - PAD - barW);
-
-  // Background
-  c.fillStyle = '#f1f5f9';
-  c.fillRect(0, 0, W, totalH);
-
-  // Header Gradient
-  const grad = c.createLinearGradient(W, 0, 0, headerH);
-  const _bc = getBrandColorHex();
-  grad.addColorStop(0, _bc);
-  grad.addColorStop(1, _bc);
-  c.fillStyle = grad;
-  c.fillRect(0, 0, W, headerH);
-
-  c.fillStyle = '#f59e0b';
-  c.fillRect(0, headerH - 6, W, 6);
-
-  // Logo White Badge
-  const logoBoxSize = 118;
-  const logoX = en ? PAD : (W - PAD - logoBoxSize);
-  const logoY = 44;
-  c.fillStyle = '#ffffff';
-  drawRoundedRectPath(c, logoX, logoY, logoBoxSize, logoBoxSize, 26);
-  c.fill();
-  if (logoImg) {
-    c.save();
-    drawRoundedRectPath(c, logoX + 10, logoY + 10, logoBoxSize - 20, logoBoxSize - 20, 18);
-    c.clip();
-    c.drawImage(logoImg, logoX + 10, logoY + 10, logoBoxSize - 20, logoBoxSize - 20);
-    c.restore();
-  }
-
-  const todayLabel = new Date().toLocaleDateString(en ? 'en-US' : 'he-IL');
-  const headerTextX = en ? (logoX + logoBoxSize + 26) : (logoX - 26);
-  const profDisplayName = moProfile().display_name || (en ? 'Field Operations' : 'תפעול ושטח');
-  c.textAlign = edgeAlign;
-  c.fillStyle = '#fde68a';
-  c.font = `800 23px ${FONT}`;
-  c.fillText(`${getBrandCompanyName()} • ${profDisplayName}`, headerTextX, 48);
-
-  c.fillStyle = '#ffffff';
-  c.font = `800 42px ${FONT}`;
-  const multiCardCfg = (window.TenantEngine && window.TenantEngine.getCardConfig) ? window.TenantEngine.getCardConfig() : {};
-  c.fillText(
-    allDone
-      ? (multiCardCfg.multiDoneTitle || (en ? 'Completed Summary' : 'סיכום ביצוע'))
-      : (multiCardCfg.multiActiveTitle || (en ? 'Status Report' : 'דוח סטטוס')),
-    headerTextX,
-    86
-  );
-
-  const breakdownParts = [];
-  if (doneCount > 0) breakdownParts.push(`${doneCount} ${moStatusLbl('טופלה')}`);
-  const activeCount = count - doneCount;
-  if (activeCount > 0) breakdownParts.push(`${activeCount} ${en ? 'active' : 'פעילות'}`);
-  c.fillStyle = 'rgba(255,255,255,0.9)';
-  c.font = `600 22px ${FONT}`;
-  c.fillText(
-    `${en ? 'Total' : 'סה״כ'} ${count} ${moLbl('tasks', en ? 'tasks' : 'משימות')} (${breakdownParts.join(' • ')})   •   ${todayLabel}`,
-    headerTextX,
-    146
-  );
-
-  // Top Count Status Pill
-  const topPillText = allDone ? `✓ ${count} ${moStatusLbl('טופלה')}` : `${count} ${moLbl('tasks', en ? 'tasks' : 'משימות')}`;
-  c.font = `800 23px ${FONT}`;
-  const topPillW = c.measureText(topPillText).width + 42;
-  const topPillX = en ? (W - PAD - topPillW) : PAD;
-  c.fillStyle = allDone ? '#10b981' : '#f59e0b';
-  drawRoundedRectPath(c, topPillX, 76, topPillW, 48, 24);
-  c.fill();
-  c.fillStyle = allDone ? '#ffffff' : '#0f172a';
-  c.textAlign = 'center';
-  c.fillText(topPillText, topPillX + topPillW / 2, 87);
-
-  let y = headerH + 30;
-
-  // Shared Site Card
-  c.fillStyle = '#ffffff';
-  drawRoundedRectPath(c, PAD, y, INNER_W, instCardH, 24);
-  c.fill();
-  c.strokeStyle = '#cbd5e1';
-  c.lineWidth = 2;
-  c.stroke();
-
-  c.fillStyle = _bc;
-  drawRoundedRectPath(c, accentX(12), y + 18, 12, instCardH - 36, 6);
-  c.fill();
-
-  c.textAlign = edgeAlign;
-  c.fillStyle = _bc;
-  c.font = `800 21px ${FONT}`;
-  c.fillText(
-    instInfo.isSingleInstitution ? (multiCardCfg.siteHeader || moLbl('site', en ? 'Location' : 'יעד')) : (en ? 'Multi-Site Summary' : 'סיכום מרוכז'),
-    textX(32),
-    y + 20
-  );
-
-  c.fillStyle = '#0f172a';
-  c.font = `800 35px ${FONT}`;
-  c.fillText(instInfo.label, textX(32), y + 54);
-
-  c.fillStyle = '#475569';
-  c.font = `600 23px ${FONT}`;
-  c.fillText(instInfo.addrLine, textX(32), y + 100);
-
-  y += instCardH + 24;
-
-  // Numbered Ticket Cards
-  rowSpecs.forEach((spec, idx) => {
-    const { t, ctx, stVis, stPillW, titleLines, noteLines, matLines, bImgs, aImgs, hasPhoto, isTwoPhotoRows, h } = spec;
-
-    c.fillStyle = '#ffffff';
-    drawRoundedRectPath(c, PAD, y, INNER_W, h, 20);
-    c.fill();
-    c.strokeStyle = '#cbd5e1';
-    c.lineWidth = 1.8;
-    c.stroke();
-
-    // Accent stripe
-    c.fillStyle = stVis.accent;
-    drawRoundedRectPath(c, accentX(10), y + 14, 10, h - 28, 5);
-    c.fill();
-
-    // Number Circle Badge
-    const numSize = 44;
-    const numX = en ? (PAD + 24) : (W - PAD - 24 - numSize);
-    const numY = y + 20;
-    c.fillStyle = stVis.accent;
-    drawRoundedRectPath(c, numX, numY, numSize, numSize, 14);
-    c.fill();
-    c.fillStyle = '#ffffff';
-    c.font = `800 24px ${FONT}`;
-    c.textAlign = 'center';
-    c.fillText(String(idx + 1), numX + numSize / 2, numY + 10);
-
-    // Status Pill
-    const pillX = en ? (W - PAD - 20 - stPillW) : (PAD + 20);
-    const pillY = y + 20;
-    c.fillStyle = stVis.bg;
-    drawRoundedRectPath(c, pillX, pillY, stPillW, 36, 18);
-    c.fill();
-    c.strokeStyle = stVis.border;
-    c.lineWidth = 1.5;
-    c.stroke();
-    c.fillStyle = stVis.fg;
-    c.font = `800 20px ${FONT}`;
-    c.textAlign = 'center';
-    c.fillText(stVis.text, pillX + stPillW / 2, pillY + 7);
-
-    // Title Lines
-    const titleStartX = en ? (numX + numSize + 18) : (numX - 18);
-    c.textAlign = edgeAlign;
-    c.fillStyle = '#0f172a';
-    c.font = `800 28px ${FONT}`;
-    let curY = y + 22;
-    titleLines.forEach(line => {
-      c.fillText(line, titleStartX, curY);
-      curY += 36;
-    });
-
-    // Meta line (ID + Category + Closed/Opened date)
-    const meta = getTicketMeta(t.id);
-    const metaDate = (t.status === 'טופלה' && meta && meta.closed_at)
-      ? `${en ? 'Closed' : 'הושלם'} ${formatDateOnlyShortHe(meta.closed_at)}`
-      : (t.created_at ? `${en ? 'Opened' : 'נפתח'} ${formatDateOnlyShortHe(t.created_at)}` : '');
-    const metaParts = [t.id, moCatLbl(t.category || 'כללי')];
-    if (metaDate) metaParts.push(metaDate);
-    c.fillStyle = '#64748b';
-    c.font = `700 19px ${FONT}`;
-    c.fillText(metaParts.join('  •  '), titleStartX, curY + 2);
-    curY += 30;
-
-    // Site tag if multi-site card
-    if (!instInfo.isSingleInstitution) {
-      c.fillStyle = _bc;
-      c.font = `800 20px ${FONT}`;
-      c.fillText(`${moLbl('siteShort', en ? 'Site' : 'יעד')}: ${gardenNameWithAddressText(ctx.garden, t.kindergarten, ctx.town)}`, titleStartX, curY);
-      curY += 28;
-    }
-
-    // Execution Note
-    if (noteLines.length) {
-      curY += 8;
-      c.fillStyle = '#065f46';
-      c.font = `600 22px ${FONT}`;
-      noteLines.forEach(line => {
-        c.fillText(line, textX(30), curY);
-        curY += 30;
-      });
-    }
-
-    // Materials Line
-    if (matLines.length) {
-      curY += 6;
-      c.fillStyle = '#475569';
-      c.font = `700 20px ${FONT}`;
-      matLines.forEach(line => {
-        c.fillText(line, textX(30), curY);
-        curY += 28;
-      });
-    }
-
-    // Compact Before/After Photos Strip
-    if (hasPhoto) {
-      curY += 12;
-      const stripX = PAD + 24;
-      const stripW = INNER_W - 54;
-
-      const drawStripRow = (imgs, rowY, isAfter) => {
-        const n = imgs.length;
-        const gap = 12;
-        const tileW = (stripW - gap * (n - 1)) / n;
-        imgs.forEach((im, i) => {
-          const tileX = en ? (stripX + i * (tileW + gap)) : (stripX + (n - 1 - i) * (tileW + gap));
-          drawImageCoverRounded(c, im, tileX, rowY, tileW, rowPhotoH, 14);
-          c.strokeStyle = isAfter ? '#10b981' : '#cbd5e1';
-          c.lineWidth = isAfter ? 2.5 : 2;
-          drawRoundedRectPath(c, tileX, rowY, tileW, rowPhotoH, 14);
-          c.stroke();
-
-          const tagLbl = isAfter
-            ? (n > 1 ? `${moPhotoLbl('afterShort')} ${i + 1}` : `${moPhotoLbl('after')} ✓`)
-            : (n > 1 ? `${moPhotoLbl('beforeShort')} ${i + 1}` : moPhotoLbl('before'));
-          c.font = `800 17px ${FONT}`;
-          const tagW = c.measureText(tagLbl).width + 22;
-          c.fillStyle = isAfter ? 'rgba(4, 120, 87, 0.9)' : 'rgba(15, 23, 42, 0.78)';
-          drawRoundedRectPath(c, tileX + tileW - tagW - 10, rowY + 10, tagW, 28, 9);
-          c.fill();
-          c.fillStyle = '#ffffff';
-          c.textAlign = 'center';
-          c.fillText(tagLbl, tileX + tileW - tagW / 2 - 10, rowY + 15);
-        });
-      };
-
-      if (isTwoPhotoRows) {
-        drawStripRow(bImgs, curY, false);
-        drawStripRow(aImgs, curY + rowPhotoH + 12, true);
-      } else if (bImgs.length === 1 && aImgs.length === 1) {
-        const gap = 16;
-        const halfW = (stripW - gap) / 2;
-        const beforeX = en ? stripX : (stripX + halfW + gap);
-        const afterX = en ? (stripX + halfW + gap) : stripX;
-
-        drawImageCoverRounded(c, bImgs[0], beforeX, curY, halfW, rowPhotoH, 14);
-        c.strokeStyle = '#cbd5e1';
-        c.lineWidth = 2;
-        drawRoundedRectPath(c, beforeX, curY, halfW, rowPhotoH, 14);
-        c.stroke();
-
-        c.font = `800 18px ${FONT}`;
-        const bTagText = moPhotoLbl('beforeShort');
-        const bTagW = c.measureText(bTagText).width + 26;
-        c.fillStyle = 'rgba(15, 23, 42, 0.78)';
-        drawRoundedRectPath(c, beforeX + halfW - bTagW - 10, curY + 10, bTagW, 30, 10);
-        c.fill();
-        c.fillStyle = '#ffffff';
-        c.textAlign = 'center';
-        c.fillText(bTagText, beforeX + halfW - bTagW / 2 - 10, curY + 15);
-
-        drawImageCoverRounded(c, aImgs[0], afterX, curY, halfW, rowPhotoH, 14);
-        c.strokeStyle = '#10b981';
-        c.lineWidth = 2.5;
-        drawRoundedRectPath(c, afterX, curY, halfW, rowPhotoH, 14);
-        c.stroke();
-
-        const aTagText = moPhotoLbl('afterShort');
-        const aTagW = c.measureText(aTagText).width + 26;
-        c.fillStyle = 'rgba(4, 120, 87, 0.9)';
-        drawRoundedRectPath(c, afterX + halfW - aTagW - 10, curY + 10, aTagW, 30, 10);
-        c.fill();
-        c.fillStyle = '#ffffff';
-        c.textAlign = 'center';
-        c.fillText(aTagText, afterX + halfW - aTagW / 2 - 10, curY + 15);
-      } else {
-        const onlyImgs = aImgs.length ? aImgs : bImgs;
-        drawStripRow(onlyImgs, curY, aImgs.length > 0);
-      }
-    }
-
-    y += h + rowsGap;
-  });
-
-  y += 8;
-
-  // General Summary Card (if filled)
-  if (summaryCardH) {
-    c.fillStyle = '#ecfdf5';
-    drawRoundedRectPath(c, PAD, y, INNER_W, summaryCardH, 20);
-    c.fill();
-    c.strokeStyle = '#a7f3d0';
-    c.lineWidth = 2;
-    c.stroke();
-
-    c.fillStyle = '#059669';
-    drawRoundedRectPath(c, accentX(10), y + 16, 10, summaryCardH - 32, 5);
-    c.fill();
-
-    c.textAlign = edgeAlign;
-    c.fillStyle = '#065f46';
-    c.font = `800 23px ${FONT}`;
-    c.fillText(en ? 'Overall Summary:' : 'סיכום כללי:', textX(30), y + 20);
-
-    c.fillStyle = '#0f172a';
-    c.font = `600 26px ${FONT}`;
-    summaryLines.forEach((line, idx) => {
-      c.fillText(line, textX(30), y + 54 + idx * 36);
-    });
-    y += summaryCardH + 24;
-  }
-
-  // Branded Footer
-  c.fillStyle = '#0f172a';
-  c.fillRect(0, totalH - footerH, W, footerH);
-  c.fillStyle = '#94a3b8';
-  c.font = `700 22px ${FONT}`;
-  c.textAlign = edgeAlign;
-  c.fillText(`${getBrandCompanyName()} • MultiOrder`, en ? PAD : (W - PAD), totalH - footerH + 30);
-
-  c.fillStyle = '#fde68a';
-  c.font = `800 22px ${FONT}`;
-  c.textAlign = oppAlign;
-  c.fillText(`${count} ${moLbl('tasks', en ? 'tasks' : 'משימות')}  |  ${todayLabel}`, en ? (W - PAD) : PAD, totalH - footerH + 30);
-
-  revokeAll();
-  exportCompletionCardCanvas(canvas, seq, loadingEl, previewImg);
-}
-
-function exportCompletionCardCanvas(canvas, seq, loadingEl, previewImg) {
-  try {
-    const dataUrl = canvas.toDataURL('image/png');
-    completionCardDataUrlCache = dataUrl;
-    if (previewImg) {
-      previewImg.src = dataUrl;
-      previewImg.classList.remove('hidden');
-    }
-    if (loadingEl) loadingEl.classList.add('hidden');
-    canvas.toBlob((blob) => {
-      if (seq === _ccRenderSeq) completionCardBlobCache = blob;
-    }, 'image/png');
-  } catch (err) {
-    if (loadingEl) {
-      loadingEl.textContent = '⚠️ לא ניתן היה לעבד את התמונה — ניתן לשלוח סיכום טקסט בוואטסאפ למטה.';
-    }
-  }
-}
-
-function buildCompletionCardCaptionText() {
-  if (!activeCompletionCardTickets.length) return '';
-  const customSummary = (document.getElementById('ccCustomSummaryInput')?.value || '').trim();
-
-  if (activeCompletionCardTickets.length === 1) {
-    const t = activeCompletionCardTickets[0];
-    const ctx = resolveTicketContext(t);
-    const instLabel = gardenNameWithAddressText(ctx.garden, t.kindergarten, ctx.town);
-    const stIcon = getStatusIconForWa(t.status);
-    const cardCfg = (window.TenantEngine && window.TenantEngine.getCardConfig) ? window.TenantEngine.getCardConfig() : {};
-    const en = isEnUi();
-    const lines = [
-      `*${t.status === 'טופלה' ? (cardCfg.doneTitle || (en ? 'Completed' : 'אישור ביצוע')) + ' ✅' : (cardCfg.activeTitle || (en ? 'Status Update' : 'עדכון')) + ' ' + (moProfile().icon || '')} • ${getBrandCompanyName()}*`,
-      `${moSiteIcon()} *${moLbl('site', en ? 'Location' : 'יעד')}:* ${instLabel}`,
-      `${moProfile().icon || '📋'} *${moLbl('issueField', en ? 'Details' : 'פירוט')}:* ${t.title}`,
-      `${stIcon} *${en ? 'Status' : 'סטטוס'}:* ${moStatusLbl(t.status)}`
-    ];
-    if (customSummary) lines.push(`📝 *${en ? 'Summary' : 'סיכום'}:* ${customSummary}`);
-    return lines.join('\n');
-  }
-
-  const baseMulti = buildMultiTicketsWhatsAppMessage(activeCompletionCardTickets);
-  if (customSummary) {
-    return `${baseMulti}\n📝 *${isEnUi() ? 'Summary' : 'סיכום כללי'}:* ${customSummary}`;
-  }
-  return baseMulti;
-}
-
-async function shareCompletionCardNative() {
-  if (!activeCompletionCardTickets.length) return;
-  const caption = buildCompletionCardCaptionText();
-  const fileName = activeCompletionCardTickets.length === 1
-    ? `${window.TenantEngine ? window.TenantEngine.getSafeSlug() : 'multiorder'}-${activeCompletionCardTickets[0].id || 'work'}.png`
-    : `${window.TenantEngine ? window.TenantEngine.getSafeSlug() : 'multiorder'}-summary-${activeCompletionCardTickets.length}-tasks.png`;
-
-  let blob = completionCardBlobCache;
-  if (!blob && completionCardDataUrlCache) {
-    try {
-      blob = dataUrlToBlob(completionCardDataUrlCache);
-    } catch (e) {}
-  }
-
-  if (blob && navigator.share) {
-    try {
-      const file = new File([blob], fileName, { type: 'image/png' });
-      if (!navigator.canShare || navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title: `כרטיס סגירת עבודה • ${getBrandCompanyName()}`,
-          text: caption
-        });
-        return;
-      }
-    } catch (err) {
-      if (err && err.name === 'AbortError') return;
-    }
-  }
-
-  downloadCompletionCardPng();
-  const hintEl = document.getElementById('ccShareHintText');
-  if (hintEl) {
-    hintEl.innerHTML = '✅ <b>התמונה נשמרה במכשיר!</b> כעת ניתן לצרף אותה להודעת הוואטסאפ.';
-    hintEl.className = 'text-xs text-emerald-700 text-center font-extrabold';
-  }
-}
-
-function sendCompletionCardWhatsAppText() {
-  if (!activeCompletionCardTickets.length) return;
-  const instInfo = resolveCompletionCardSharedInstitution(activeCompletionCardTickets);
-  const waPhone = (instInfo.singleGarden && instInfo.singleGarden.contact_phone)
-    ? normalizeIsraeliPhoneForWa(instInfo.singleGarden.contact_phone)
-    : '';
-  let msg = buildCompletionCardCaptionText();
-  if (activeCompletionCardTickets.length === 1) {
-    msg += `\n\n🔗 *למעקב באפליקציה:* ${safeGetAppBaseUrl()}`;
-  }
-  openWhatsAppUrlSafe(msg, waPhone);
-}
-
-function downloadCompletionCardPng() {
-  if (!completionCardDataUrlCache || !activeCompletionCardTickets.length) return;
-  const a = document.createElement('a');
-  a.href = completionCardDataUrlCache;
-  a.download = activeCompletionCardTickets.length === 1
-    ? `${window.TenantEngine ? window.TenantEngine.getSafeSlug() : 'multiorder'}-card-${activeCompletionCardTickets[0].id || 'task'}.png`
-    : `${window.TenantEngine ? window.TenantEngine.getSafeSlug() : 'multiorder'}-summary-${activeCompletionCardTickets.length}-tasks.png`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
 }
 
 const _debounceTimers = {};
@@ -5574,11 +2444,11 @@ function renderGroupedTickets(ticketList, isLeadMode = false, sortMode = 'priori
                   ${buildBuildingFileHtml(gNode.garden)}
 
                   <div class="grid ${isManagerMode() ? 'grid-cols-4' : 'grid-cols-3'} gap-1.5">
-                    <a href="${nav.wazeUrl}" target="_blank" class="bg-sky-50 hover:bg-sky-100 text-sky-900 font-extrabold text-xs py-2 px-1.5 rounded-xl flex items-center justify-center gap-1 border border-sky-200 transition">
+                    <a href="${nav.wazeUrl}" target="_blank" rel="noopener noreferrer" class="bg-sky-50 hover:bg-sky-100 text-sky-900 font-extrabold text-xs py-2 px-1.5 rounded-xl flex items-center justify-center gap-1 border border-sky-200 transition">
                       <span>🧭</span>
                       <span>Waze</span>
                     </a>
-                    <a href="${nav.mapsUrl}" target="_blank" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-extrabold text-xs py-2 px-1.5 rounded-xl flex items-center justify-center gap-1 border border-indigo-200 transition">
+                    <a href="${nav.mapsUrl}" target="_blank" rel="noopener noreferrer" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-extrabold text-xs py-2 px-1.5 rounded-xl flex items-center justify-center gap-1 border border-indigo-200 transition">
                       <span>🗺️</span>
                       <span>Maps</span>
                     </a>
@@ -5719,7 +2589,7 @@ function renderGroupedTickets(ticketList, isLeadMode = false, sortMode = 'priori
                         <button type="button" onclick="ensureArchiveLoaded(true).then(() => toggleGardenClosedHistory('${escapeAttr(gNode.key)}'))" class="bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-bold px-2 py-1.5 rounded-lg transition" title="טען היסטוריה מהארכיון">📜</button>
                       ` : '')}
                       <button type="button" onclick="openAddressModal('${escapeAttr(gardenIdForEdit)}', '${escapeAttr(gNode.label)}', '${escapeAttr(gNode.town)}')" title="ערוך שם וכתובת" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-2 py-1.5 rounded-lg transition">${isManagerMode() ? '✏️' : '🔒'}</button>
-                      <a href="${nav.wazeUrl}" target="_blank" title="נווט ב-Waze" class="bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-xs font-bold px-2 py-1.5 rounded-lg transition">🧭</a>
+                      <a href="${nav.wazeUrl}" target="_blank" rel="noopener noreferrer" title="נווט ב-Waze" class="bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-xs font-bold px-2 py-1.5 rounded-lg transition">🧭</a>
                       <button type="button" onclick="openNewTicketForGarden('${escapeAttr(gardenIdForEdit)}', '${escapeAttr(gNode.label)}', '${escapeAttr(gNode.town)}', '${escapeAttr(gNode.region)}')" class="bg-teal-700 hover:bg-teal-800 active:scale-95 text-white text-xs font-extrabold px-2.5 py-1.5 rounded-lg shadow-sm transition">
                         + קריאה
                       </button>
@@ -5833,7 +2703,7 @@ function renderFlatTickets(ticketList, isLeadMode = false, sortMode = 'priority_
         ` : ''}
 
         <div class="grid ${((!window.BillingEngine || window.BillingEngine.hasFeature('completion_cards')) && (t.status === 'טופלה' || hasTicketAnyPhoto(t))) ? 'grid-cols-4' : 'grid-cols-3'} gap-1.5 mt-3 pt-2.5 border-t border-slate-100">
-          <a href="${nav.wazeUrl}" target="_blank" class="bg-sky-50 hover:bg-sky-100 text-sky-800 font-bold text-xs py-2.5 px-1.5 rounded-xl flex items-center justify-center gap-1 border border-sky-200/80 transition">
+          <a href="${nav.wazeUrl}" target="_blank" rel="noopener noreferrer" class="bg-sky-50 hover:bg-sky-100 text-sky-800 font-bold text-xs py-2.5 px-1.5 rounded-xl flex items-center justify-center gap-1 border border-sky-200/80 transition">
             <span>🧭</span>
             <span>Waze</span>
           </a>
@@ -5878,8 +2748,10 @@ function renderTechView() {
     scoped = scoped.filter(t => resolveTicketContext(t).region === effectiveReg);
   }
 
-  const doneCount = scoped.filter(t => t.status === 'טופלה').length;
-  const totalCount = scoped.length;
+  const doneInMem = scoped.filter(t => t.status === 'טופלה').length;
+  const useArchiveEstimate = !archiveLoaded && selectedTech === 'ALL' && effectiveReg === 'ALL' && archiveClosedCount > doneInMem;
+  const doneCount = useArchiveEstimate ? archiveClosedCount : doneInMem;
+  const totalCount = useArchiveEstimate ? (scoped.length - doneInMem + archiveClosedCount) : scoped.length;
   const pct = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
 
   document.getElementById('techProgressText').textContent = `${doneCount} / ${totalCount}`;
@@ -6450,1056 +3322,40 @@ function lookupIsraeliTownCoord(rawTown, rawAddress = '', rawName = '', rawRegio
   return null;
 }
 
-function resolveGardenMapPointBase(g) {
-  if (!g) return null;
-  if (typeof g.lat === 'number' && typeof g.lng === 'number' && isFinite(g.lat) && isFinite(g.lng)) {
-    return { lat: g.lat, lng: g.lng, precision: 'gps', spreadKey: '' };
-  }
-  const addr = String(g.address || '').trim();
-  const coordMatch = addr.match(/(-?\d{2}\.\d+)\s*,\s*(-?\d{2}\.\d+)/);
-  if (coordMatch) {
-    const lat = parseFloat(coordMatch[1]);
-    const lng = parseFloat(coordMatch[2]);
-    if (lat > 29 && lat < 34 && lng > 34 && lng < 36.2) {
-      return { lat, lng, precision: 'gps', spreadKey: '' };
-    }
-  }
-  const hit = lookupIsraeliTownCoord(g.town, g.address, g.name, g.region);
-  if (hit) {
-    return { lat: hit.lat, lng: hit.lng, precision: hit.precision, spreadKey: `${hit.lat.toFixed(4)},${hit.lng.toFixed(4)}` };
-  }
-  return null;
-}
+// ==================== LAZY LOADER SHIM: NATIONWIDE COMMAND MAP (mod-map.js) ====================
+let _modMapLoaded = false;
 
-// 2D Monotone Chain Convex Hull + Outward Padding + Chaikin Smoothing for Organic Pastel Territories
-function computeConvexHull2D(pts) {
-  if (pts.length <= 2) return pts.slice();
-  const sorted = pts.slice().sort((a, b) => (a[1] !== b[1] ? a[1] - b[1] : a[0] - b[0]));
-  const cross = (o, a, b) => (a[1] - o[1]) * (b[0] - o[0]) - (a[0] - o[0]) * (b[1] - o[1]);
-  const lower = [];
-  for (const p of sorted) {
-    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
-    lower.push(p);
-  }
-  const upper = [];
-  for (let i = sorted.length - 1; i >= 0; i--) {
-    const p = sorted[i];
-    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
-    upper.push(p);
-  }
-  lower.pop();
-  upper.pop();
-  return lower.concat(upper);
-}
-
-function buildOrganicTerritoryPolygon(latLngPoints) {
-  if (!latLngPoints || latLngPoints.length === 0) return null;
-
-  // Deduplicate very close points for hull stability
-  const uniquePts = [];
-  latLngPoints.forEach(p => {
-    if (!uniquePts.some(u => Math.abs(u[0] - p[0]) < 0.0005 && Math.abs(u[1] - p[1]) < 0.0005)) {
-      uniquePts.push(p);
-    }
-  });
-
-  if (!uniquePts.length) return null;
-
-  // Minkowski sum of Convex Hull with a geographic circle (rounded buffer):
-  // Mathematically guarantees EVERY site (including sharp outermost tips like Shavei Shomron)
-  // sits strictly INSIDE the shaded region with smooth rounded corners and ZERO inward corner-cutting!
-  const baseHull = uniquePts.length >= 3 ? computeConvexHull2D(uniquePts) : uniquePts;
-  const padKm = uniquePts.length === 1 ? 2.6 : 2.3;
-  const circleSteps = 16;
-  const bufferedPts = [];
-
-  for (let i = 0; i < baseHull.length; i++) {
-    const lat = baseHull[i][0];
-    const lng = baseHull[i][1];
-    const padLat = padKm / 111.0;
-    const padLng = padKm / (111.0 * Math.max(0.25, Math.cos((lat * Math.PI) / 180)));
-    for (let k = 0; k < circleSteps; k++) {
-      const ang = (k / circleSteps) * Math.PI * 2;
-      bufferedPts.push([
-        lat + padLat * Math.sin(ang),
-        lng + padLng * Math.cos(ang)
-      ]);
-    }
-  }
-
-  return computeConvexHull2D(bufferedPts);
+async function ensureMapModuleLoaded() {
+  if (_modMapLoaded) return true;
+  await loadExternalScriptOnce('./mod-map.js?v=multiorder-v36');
+  _modMapLoaded = true;
+  return true;
 }
 
 function scheduleAdminNationalMapRender(shouldFitBounds = false) {
-  if (_adminMapRenderTimer) clearTimeout(_adminMapRenderTimer);
-  _adminMapRenderTimer = setTimeout(() => {
-    _adminMapRenderTimer = null;
-    if (currentRole !== 'admin' || !isManagerMode()) return;
-    initOrUpdateAdminNationalMap(shouldFitBounds);
-  }, 80);
-}
-
-let _adminMapTileFailCount = 0;
-
-function getTileLayerConfigForMode(mode) {
-  if (mode === 'sat') {
-    return {
-      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-      opts: { maxZoom: 19, attribution: 'Esri Satellite' },
-      btnLabel: '🛰️ לוויין',
-      isLightFilter: false,
-      fallbackUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
-    };
-  }
-  if (mode === 'osm') {
-    return {
-      url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-      opts: { maxZoom: 19, attribution: '© OpenStreetMap' },
-      btnLabel: '🛣️ רחובות',
-      isLightFilter: false,
-      fallbackUrl: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'
-    };
-  }
-  if (mode === 'esri') {
-    return {
-      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-      opts: { maxZoom: 19, attribution: 'Esri World Street Map' },
-      btnLabel: '🗺️ רחובות 2',
-      isLightFilter: true,
-      fallbackUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
-    };
-  }
-  // Default 'light': Free OpenStreetMap (Hebrew labels, no API key) with soft pastel-friendly light filter
-  return {
-    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    opts: { maxZoom: 19, attribution: '© OpenStreetMap' },
-    btnLabel: '🗺️ בהיר',
-    isLightFilter: true,
-    fallbackUrl: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'
-  };
-}
-
-function applyAdminMapTileLayer(forceUrl = '') {
-  if (!adminMapInstance || !window.L) return;
-  const cfg = getTileLayerConfigForMode(adminMapTileMode);
-  if (adminMapTileLayer) {
-    adminMapInstance.removeLayer(adminMapTileLayer);
-  }
-  const mapEl = document.getElementById('adminNationalMapCanvas');
-  if (mapEl) {
-    mapEl.classList.toggle('perach-map-tiles-light', Boolean(cfg.isLightFilter));
-  }
-  _adminMapTileFailCount = 0;
-  const activeUrl = forceUrl || cfg.url;
-  adminMapTileLayer = window.L.tileLayer(activeUrl, cfg.opts).addTo(adminMapInstance);
-
-  // Automatic failover if primary tile server fails to load
-  if (!forceUrl && cfg.fallbackUrl) {
-    adminMapTileLayer.on('tileerror', () => {
-      _adminMapTileFailCount++;
-      if (_adminMapTileFailCount === 4) {
-        applyAdminMapTileLayer(cfg.fallbackUrl);
+  if (currentRole !== 'admin' || !isManagerMode()) return;
+  ensureMapModuleLoaded()
+    .then(() => { if (_modMapLoaded) scheduleAdminNationalMapRender(shouldFitBounds); })
+    .catch(() => {
+      const loadingEl = document.getElementById('adminMapLoadingOverlay');
+      if (loadingEl) {
+        loadingEl.innerHTML = '<div class="text-2xl">⚠️</div><div class="text-xs font-extrabold text-rose-700">לא ניתן לטעון את המפה (בדוק חיבור לרשת)</div>';
+        loadingEl.classList.remove('hidden');
       }
     });
-  }
-
-  const btn = document.getElementById('adminMapTileBtn');
-  if (btn) btn.textContent = cfg.btnLabel;
-}
-
-function cycleAdminMapTileLayer() {
-  const order = ['light', 'osm', 'sat'];
-  const idx = order.indexOf(adminMapTileMode);
-  adminMapTileMode = order[(idx + 1) % order.length];
-  applyAdminMapTileLayer();
-}
-
-function setAdminMapStatusFilter(mode) {
-  adminMapStatusFilter = mode;
-  ['all', 'open', 'urgent'].forEach(m => {
-    const btn = document.getElementById('amf-' + m);
-    if (!btn) return;
-    if (m === mode) {
-      btn.className = m === 'urgent'
-        ? 'px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-rose-600 text-white shadow-2xs whitespace-nowrap transition'
-        : 'px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-teal-700 text-white shadow-2xs whitespace-nowrap transition';
-    } else {
-      btn.className = m === 'urgent'
-        ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-rose-700 border border-rose-200 whitespace-nowrap transition'
-        : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-slate-700 border border-slate-200 whitespace-nowrap transition';
-    }
-  });
-  initOrUpdateAdminNationalMap(false);
-}
-
-function setAdminMapManagerFilter(mgrId) {
-  adminMapManagerFilter = (adminMapManagerFilter === mgrId && mgrId !== 'ALL') ? 'ALL' : mgrId;
-  initOrUpdateAdminNationalMap(true);
-}
-
-function toggleAdminMapZones() {
-  adminMapShowZones = !adminMapShowZones;
-  const btn = document.getElementById('adminMapZonesToggleBtn');
-  if (btn) {
-    btn.textContent = adminMapShowZones ? '🎨 אזורי צבע: פעיל' : '🎨 אזורי צבע: כבוי';
-    btn.className = adminMapShowZones
-      ? 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-teal-50 text-teal-900 border border-teal-300 transition'
-      : 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-slate-500 border border-slate-200 transition';
-  }
-  initOrUpdateAdminNationalMap(false);
 }
 
 function setAdminMapFullscreen(val) {
   adminMapFullscreen = Boolean(val);
-  const card = document.getElementById('adminNationalMapCard');
-  const lbl = document.getElementById('adminMapExpandLabel');
-  const btn = document.getElementById('adminMapExpandBtn');
-  if (card) {
-    card.classList.toggle('perach-map-fullscreen', adminMapFullscreen);
-  }
+  document.getElementById('adminNationalMapCard')?.classList.toggle('perach-map-fullscreen', adminMapFullscreen);
   document.body.style.overflow = adminMapFullscreen ? 'hidden' : '';
-  if (lbl) lbl.textContent = adminMapFullscreen ? 'צמצם מפה' : 'הרחב מפה';
-  if (btn) {
-    const iconSpan = btn.querySelector('span:first-child');
-    if (iconSpan) iconSpan.textContent = adminMapFullscreen ? '✕' : '⛶';
-    btn.className = adminMapFullscreen
-      ? 'bg-amber-300 hover:bg-amber-200 active:scale-95 text-slate-950 text-xs font-extrabold px-3 py-1.5 rounded-xl shadow-sm flex items-center gap-1 transition'
-      : 'bg-white hover:bg-amber-50 active:scale-95 text-teal-950 text-xs font-extrabold px-3 py-1.5 rounded-xl shadow-sm flex items-center gap-1 transition';
-  }
-  if (adminMapInstance) {
-    setTimeout(() => {
-      adminMapInstance.invalidateSize(true);
-    }, 120);
-  }
 }
 
-function toggleAdminMapFullscreen() {
-  setAdminMapFullscreen(!adminMapFullscreen);
+function initOrUpdateAdminNationalMap(shouldFitBounds = false) {
+  return ensureMapModuleLoaded().then(() => {
+    if (_modMapLoaded) return initOrUpdateAdminNationalMap(shouldFitBounds);
+  }).catch(() => {});
 }
-
-function buildAdminMapDataset() {
-  // Pre-index active tickets by garden ID and label
-  const activeByGardenId = new Map();
-  const activeByLabel = new Map();
-  const totalOpenAll = [];
-
-  tickets.forEach(t => {
-    if (t.status === 'טופלה') return;
-    totalOpenAll.push(t);
-    const ctx = resolveTicketContext(t);
-    if (ctx.garden && ctx.garden.id) {
-      let arr = activeByGardenId.get(ctx.garden.id);
-      if (!arr) { arr = []; activeByGardenId.set(ctx.garden.id, arr); }
-      arr.push(t);
-    } else {
-      const k = t.kindergarten || ctx.displayName || '';
-      if (k) {
-        let arr = activeByLabel.get(k);
-        if (!arr) { arr = []; activeByLabel.set(k, arr); }
-        arr.push(t);
-      }
-    }
-  });
-
-  const searchable = getAllSearchableGardens();
-  const rawPoints = [];
-  let unmappedCount = 0;
-
-  searchable.forEach(g => {
-    const base = resolveGardenMapPointBase(g);
-    if (!base) {
-      unmappedCount++;
-      return;
-    }
-
-    const activeTks = g._fromTicket
-      ? (activeByLabel.get(g._rawKindergarten || g.name) || [])
-      : (activeByGardenId.get(g.id) || []);
-
-    const sortedActive = sortTicketsByMode(activeTks, 'priority_desc');
-    const urgentCount = sortedActive.filter(t => t.priority === 'דחופה').length;
-    const mgr = getPrimaryManagerForRegionOnMap(g.region);
-    const managerId = mgr ? mgr.id : '__UNASSIGNED__';
-    const managerName = mgr ? mgr.name : 'ללא מנהל משויך';
-    const theme = getManagerMapTheme(managerId);
-
-    rawPoints.push({
-      g,
-      baseLat: base.lat,
-      baseLng: base.lng,
-      lat: base.lat,
-      lng: base.lng,
-      precision: base.precision,
-      spreadKey: base.spreadKey,
-      activeTickets: sortedActive,
-      openCount: sortedActive.length,
-      urgentCount,
-      managerId,
-      managerName,
-      theme
-    });
-  });
-
-  // Deterministic golden-angle spiral spread for non-GPS institutions sharing the same town center
-  const buckets = new Map();
-  rawPoints.forEach(p => {
-    if (!p.spreadKey) return;
-    let arr = buckets.get(p.spreadKey);
-    if (!arr) { arr = []; buckets.set(p.spreadKey, arr); }
-    arr.push(p);
-  });
-
-  buckets.forEach(arr => {
-    if (arr.length <= 1) return;
-    arr.sort((a, b) => String(a.g.id || '').localeCompare(String(b.g.id || '')));
-    const goldenAngle = 2.399963229728653; // ~137.5 deg
-    arr.forEach((p, idx) => {
-      const r = 0.0022 + 0.00145 * Math.sqrt(idx + 1);
-      const angle = idx * goldenAngle;
-      p.lat = p.baseLat + Math.cos(angle) * r;
-      p.lng = p.baseLng + Math.sin(angle) * r * 1.18;
-    });
-  });
-
-  return { points: rawPoints, unmappedCount };
-}
-
-function buildAdminMapPopupHtml(pt) {
-  const g = pt.g;
-  const label = gardenDisplayTitle(g);
-  const addrLine = formatGardenAddressInline(g, g.town);
-  const nav = buildNavigationInfo(g, label, g.town);
-  const inRoute = (!g._fromTicket && g.id) ? isGardenInDailyRoute(g.id) : false;
-  const theme = pt.theme;
-  const hasGeoAddr = Boolean(!g._fromTicket && g.id && g.address && String(g.address).trim() && String(g.address).trim() !== 'בבנייה' && isManagerMode());
-  const isOutOfTownPin = Boolean(pt.precision === 'gps' && typeof isGardenPinOutOfTown === 'function' && isGardenPinOutOfTown(g));
-  const precisionNote = pt.precision === 'gps'
-    ? (isOutOfTownPin
-        ? `<div class="flex items-center gap-1.5 flex-wrap"><span class="text-[10px] font-extrabold text-rose-700">⚠️ מיקום חורג מהיישוב!</span>${hasGeoAddr ? `<button type="button" onclick="geocodeSingleGardenFromMap('${escapeAttr(g.id)}')" class="text-[10px] font-extrabold bg-rose-600 hover:bg-rose-700 text-white px-1.5 py-0.5 rounded-md shadow-2xs transition">🔧 תקן מיקום</button>` : ''}</div>`
-        : `<div class="flex items-center gap-1.5 flex-wrap"><span class="text-[10px] font-bold text-emerald-800">📡 מיקום GPS מדויק</span>${hasGeoAddr ? `<button type="button" onclick="geocodeSingleGardenFromMap('${escapeAttr(g.id)}')" class="text-[10px] font-bold bg-white/80 hover:bg-sky-50 text-slate-600 border border-slate-300 px-1.5 py-0.5 rounded-md transition">🔄 דייק מחדש</button>` : ''}</div>`)
-    : `<div class="flex items-center gap-1.5 flex-wrap"><span class="text-[10px] font-semibold text-slate-500">📍 מיקום לפי יישוב</span>${hasGeoAddr ? `<button type="button" onclick="geocodeSingleGardenFromMap('${escapeAttr(g.id)}')" class="text-[10px] font-extrabold bg-white hover:bg-sky-50 text-sky-800 border border-sky-300 px-1.5 py-0.5 rounded-md shadow-2xs transition">🔍 דייק עכשיו</button>` : ''}</div>`;
-
-  const ticketsHtml = pt.openCount > 0
-    ? `
-      <div class="space-y-1.5 max-h-40 overflow-y-auto pr-0.5">
-        ${pt.activeTickets.slice(0, 5).map(t => `
-          <button type="button" onclick="openWorkModal('${escapeAttr(t.id)}')" class="w-full text-right bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-400 rounded-xl px-2.5 py-1.5 transition block">
-            <div class="flex items-center justify-between gap-1">
-              <span class="text-[11px] font-extrabold text-slate-900 truncate">${t.priority === 'דחופה' ? '🔴 ' : (t.priority === 'גבוהה' ? '🟠 ' : '🟢 ')}${escapeHtml(t.title)}</span>
-              <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600 shrink-0">${escapeHtml(moStatusLbl(t.status))}</span>
-            </div>
-            <div class="text-[10px] text-slate-500 font-semibold mt-0.5">${escapeHtml(t.id)} • 👷 ${escapeHtml(t.assigned_to || 'לא משויך')}</div>
-          </button>
-        `).join('')}
-        ${pt.openCount > 5 ? `<div class="text-center text-[10px] font-extrabold text-teal-800 pt-0.5">+ עוד ${pt.openCount - 5} ${escapeHtml(moLbl('tasks', 'משימות'))} פתוחות</div>` : ''}
-      </div>
-    `
-    : `<div class="bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl px-2.5 py-2 text-[11px] font-extrabold text-center">✅ אין ${escapeHtml(moLbl('tasks', 'משימות'))} פתוחות ב${escapeHtml(moLbl('siteShort', 'יעד'))} זה</div>`;
-
-  const coList = Array.isArray(pt.coLocatedPoints) && pt.coLocatedPoints.length > 1 ? pt.coLocatedPoints : [];
-  const curKey = getAdminMapPointKey(pt);
-  const coLocatedSwitcherHtml = coList.length > 1
-    ? `
-      <div class="px-3 py-2 bg-slate-900 text-white border-b border-slate-700 space-y-1.5">
-        <div class="flex items-center justify-between gap-2 pl-6">
-          <span class="text-[10.5px] font-extrabold text-amber-300">🏢 ${coList.length} מבנים באותה כתובת</span>
-          <button type="button" onclick="zoomToAdminMapCluster(${pt.baseLat.toFixed(6)}, ${pt.baseLng.toFixed(6)})" class="text-[10px] font-extrabold bg-white/15 hover:bg-white/25 text-white px-2 py-0.5 rounded-md transition">🔎 התמקד</button>
-        </div>
-        <div class="flex flex-wrap gap-1">
-          ${coList.map(cp => {
-            const cpKey = getAdminMapPointKey(cp);
-            const isCur = cpKey === curKey;
-            const cpTitle = gardenDisplayTitle(cp.g);
-            const dotColor = cp.urgentCount > 0 ? '#ef4444' : (cp.openCount > 0 ? '#14b8a6' : '#94a3b8');
-            return `<button type="button" onclick="switchAdminMapPopupToSite('${escapeAttr(cpKey)}')" class="text-[10.5px] font-extrabold px-2 py-1 rounded-lg border transition flex items-center gap-1 ${isCur ? 'bg-white text-slate-950 border-white shadow-xs' : 'bg-white/10 hover:bg-white/20 text-white border-white/20'}">
-              <span class="w-2 h-2 rounded-full shrink-0" style="background:${dotColor};"></span>
-              <span class="truncate max-w-[130px]">${escapeHtml(cpTitle)}</span>
-              <span class="px-1 rounded text-[9.5px] ${isCur ? 'bg-slate-200 text-slate-900' : 'bg-black/30 text-white'}">${cp.openCount}</span>
-            </button>`;
-          }).join('')}
-        </div>
-      </div>
-    `
-    : '';
-
-  return `
-    <div style="font-family:'Heebo',sans-serif; direction:rtl;">
-      ${coLocatedSwitcherHtml}
-      <div class="px-3.5 py-2.5 border-b" style="background:${theme.badgeBg}; border-color:${theme.badgeBorder};">
-        <div class="flex items-center gap-1.5 flex-wrap pl-5">
-          <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full" style="background:${theme.stroke}; color:#ffffff;">👔 ${escapeHtml(pt.managerName)} • ${escapeHtml(g.region || 'כללי')}</span>
-        </div>
-        <div class="text-sm font-extrabold text-slate-950 mt-1 leading-snug">${moSiteIcon()} ${escapeHtml(label)}</div>
-        <div class="text-[11px] font-semibold text-slate-700 mt-0.5">📍 ${escapeHtml(addrLine)}</div>
-        <div class="mt-0.5">${precisionNote}</div>
-      </div>
-
-      <div class="p-3 space-y-2.5 bg-white">
-        <div class="flex items-center justify-between text-[11px] font-extrabold">
-          <span class="text-slate-700">${escapeHtml(moLbl('tasks', 'משימות'))} פתוחות (${pt.openCount})</span>
-          ${pt.urgentCount > 0 ? `<span class="bg-rose-600 text-white px-2 py-0.5 rounded-full text-[10px]">🔴 ${pt.urgentCount} דחופות</span>` : ''}
-        </div>
-
-        ${ticketsHtml}
-
-        <div class="grid grid-cols-2 gap-1.5 pt-1 border-t border-slate-100">
-          <a href="${nav.wazeUrl}" target="_blank" class="bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-[11px] font-extrabold py-1.5 px-2 rounded-xl text-center transition">🧭 נווט Waze</a>
-          ${(!g._fromTicket && g.id) ? `
-            <button type="button" onclick="toggleGardenInDailyRoute('${escapeAttr(g.id)}'); initOrUpdateAdminNationalMap(false);" class="${inRoute ? 'bg-teal-700 text-white border-teal-700' : 'bg-teal-50 hover:bg-teal-100 text-teal-900 border-teal-200'} border text-[11px] font-extrabold py-1.5 px-2 rounded-xl transition">${inRoute ? `✅ ב${escapeHtml(moLbl('routeShort', 'מסלול'))}` : `🚐 ל${escapeHtml(moLbl('routeShort', 'מסלול'))}`}</button>
-          ` : `
-            <button type="button" onclick="openMultiWhatsAppReportForGarden('', '${escapeAttr(label)}')" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-[11px] font-extrabold py-1.5 px-2 rounded-xl transition">💬 דווח מוסד</button>
-          `}
-          <button type="button" onclick="openNewTicketForGarden('${escapeAttr(g._fromTicket ? '' : g.id)}', '${escapeAttr(label)}', '${escapeAttr(g.town || '')}', '${escapeAttr(g.region || '')}')" class="bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-extrabold py-1.5 px-2 rounded-xl transition">+ ${escapeHtml(moLbl('task', 'משימה'))}</button>
-          <button type="button" onclick="openMultiWhatsAppReportForGarden('${escapeAttr(g._fromTicket ? '' : g.id)}', '${escapeAttr(label)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold py-1.5 px-2 rounded-xl transition">💬 וואטסאפ</button>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-function renderAdminMapManagerLegend(allPoints) {
-  const legendEl = document.getElementById('adminMapManagerLegend');
-  if (!legendEl) return;
-
-  const statsByMgr = new Map();
-  let totalOpen = 0;
-  let totalUrgent = 0;
-
-  allPoints.forEach(p => {
-    totalOpen += p.openCount;
-    totalUrgent += p.urgentCount;
-    const cur = statsByMgr.get(p.managerId) || { gardens: 0, open: 0, urgent: 0 };
-    cur.gardens++;
-    cur.open += p.openCount;
-    cur.urgent += p.urgentCount;
-    statsByMgr.set(p.managerId, cur);
-  });
-
-  const allActive = adminMapManagerFilter === 'ALL';
-  let html = `
-    <button type="button" onclick="setAdminMapManagerFilter('ALL')" class="shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-extrabold border-2 transition flex items-center gap-1.5 ${allActive ? 'bg-slate-900 text-white border-slate-900 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'}">
-      <span>🌍 כל הארץ</span>
-      <span class="px-1.5 py-0.2 rounded-full text-[10px] ${allActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'}">${totalOpen}</span>
-    </button>
-  `;
-
-  areaManagersList.forEach(m => {
-    const theme = getManagerMapTheme(m.id);
-    const st = statsByMgr.get(m.id) || { gardens: 0, open: 0, urgent: 0 };
-    const isSelected = adminMapManagerFilter === m.id;
-    const regTxt = m.region === 'ALL' ? 'ארצי' : m.region;
-    html += `
-      <button type="button" onclick="setAdminMapManagerFilter('${escapeAttr(m.id)}')" style="background:${isSelected ? theme.stroke : theme.badgeBg}; color:${isSelected ? '#ffffff' : theme.badgeText}; border-color:${isSelected ? theme.stroke : theme.badgeBorder};" class="shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold border-2 transition flex items-center gap-1.5 shadow-2xs">
-        <span class="w-2.5 h-2.5 rounded-full inline-block shrink-0" style="background:${isSelected ? '#ffffff' : theme.stroke};"></span>
-        <span>${escapeHtml(m.name)}</span>
-        <span class="opacity-80 font-bold">(${escapeHtml(regTxt)})</span>
-        <span class="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold" style="background:${isSelected ? 'rgba(255,255,255,0.25)' : '#ffffff'}; color:${isSelected ? '#ffffff' : theme.stroke};">${st.open}</span>
-        ${st.urgent > 0 ? `<span class="w-2 h-2 rounded-full bg-rose-500 inline-block" title="${st.urgent} דחופות"></span>` : ''}
-      </button>
-    `;
-  });
-
-  if (statsByMgr.has('__UNASSIGNED__')) {
-    const st = statsByMgr.get('__UNASSIGNED__');
-    const isSelected = adminMapManagerFilter === '__UNASSIGNED__';
-    html += `
-      <button type="button" onclick="setAdminMapManagerFilter('__UNASSIGNED__')" class="shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border-2 transition flex items-center gap-1.5 ${isSelected ? 'bg-slate-700 text-white border-slate-700' : 'bg-slate-100 text-slate-700 border-slate-300'}">
-        <span class="w-2.5 h-2.5 rounded-full bg-slate-500 inline-block"></span>
-        <span>ללא מנהל</span>
-        <span class="px-1.5 py-0.2 rounded-full text-[10px] bg-white text-slate-800">${st.open}</span>
-      </button>
-    `;
-  }
-
-  legendEl.innerHTML = html;
-
-  // Also update geocode button visibility/counter (includes missing GPS + misplaced out-of-town pins!)
-  const geoBtn = document.getElementById('adminMapGeocodeBtn');
-  if (geoBtn && !adminMapGeocodeRunning) {
-    const { badPinIds, missingIds } = getGeocodeTargetIdsForMap();
-    const badPinsCount = badPinIds.length;
-    const missingPinsCount = missingIds.length;
-    const totalNeed = missingPinsCount + badPinsCount;
-    if (badPinsCount > 0) {
-      geoBtn.textContent = `🔧 תקן ודייק כתובות (${totalNeed} • ${badPinsCount} שגויים)`;
-      geoBtn.disabled = false;
-      geoBtn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-rose-600 hover:bg-rose-700 text-white border border-rose-700 shadow-2xs transition';
-    } else if (missingPinsCount > 0) {
-      geoBtn.textContent = `📍 דייק כתובות (${missingPinsCount})`;
-      geoBtn.disabled = false;
-      geoBtn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-300 transition';
-    } else {
-      geoBtn.textContent = '✅ כל הכתובות מדויקות';
-      geoBtn.disabled = true;
-      geoBtn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 cursor-default';
-    }
-  }
-}
-
-async function initOrUpdateAdminNationalMap(shouldFitBounds = false) {
-  const mapEl = document.getElementById('adminNationalMapCanvas');
-  const loadingEl = document.getElementById('adminMapLoadingOverlay');
-  if (!mapEl) return;
-  if (window.BillingEngine && !window.BillingEngine.canUseFeature('national_map', false)) {
-    if (loadingEl) {
-      const en = isEnUi();
-      loadingEl.innerHTML = `
-        <div class="text-2xl">🗺️🔒</div>
-        <div class="text-xs font-extrabold text-slate-800">${en ? 'Operations Command Map is available on Business & Enterprise plans' : 'מפת השליטה האזורית זמינה החל מחבילת "עסקים וצוותים"'}</div>
-        <button type="button" onclick="BillingEngine.openBillingModal()" class="bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold px-4 py-2 rounded-xl shadow-sm mt-1">${en ? 'Upgrade Plan' : 'צפה בחבילות ושדרג'}</button>
-      `;
-      loadingEl.classList.remove('hidden');
-    }
-    return;
-  }
-
-  try {
-    const L = await ensureLeafletLoaded();
-    if (!adminMapInstance) {
-      adminMapInstance = L.map(mapEl, {
-        center: isEnUi() ? [40.7128, -74.0060] : [31.95, 34.95],
-        zoom: isEnUi() ? 10 : 9,
-        zoomControl: true,
-        attributionControl: true
-      });
-      applyAdminMapTileLayer();
-      adminMapZonesLayer = L.layerGroup().addTo(adminMapInstance);
-      adminMapMarkersLayer = L.layerGroup().addTo(adminMapInstance);
-    }
-
-    if (loadingEl) loadingEl.classList.add('hidden');
-
-    const { points: allPoints, unmappedCount } = buildAdminMapDataset();
-    renderAdminMapManagerLegend(allPoints);
-
-    const unmappedHint = document.getElementById('adminMapUnmappedHint');
-    if (unmappedHint) {
-      if (unmappedCount > 0) {
-        unmappedHint.textContent = `(${unmappedCount} ${moLbl('sites', 'יעדים')} ללא יישוב/כתובת)`;
-        unmappedHint.classList.remove('hidden');
-      } else {
-        unmappedHint.classList.add('hidden');
-      }
-    }
-
-    // Filter points according to active manager & status filters
-    const visiblePoints = allPoints.filter(p => {
-      if (adminMapManagerFilter !== 'ALL' && p.managerId !== adminMapManagerFilter) return false;
-      if (adminMapStatusFilter === 'open' && p.openCount === 0) return false;
-      if (adminMapStatusFilter === 'urgent' && p.urgentCount === 0) return false;
-      return true;
-    });
-
-    const visOpenCount = visiblePoints.reduce((s, p) => s + p.openCount, 0);
-    const visUrgentCount = visiblePoints.reduce((s, p) => s + p.urgentCount, 0);
-    const statsBadge = document.getElementById('adminMapStatsBadge');
-    if (statsBadge) {
-      statsBadge.textContent = `${visiblePoints.length} ${moLbl('sites', 'יעדים')} • ${visOpenCount} פעילות${visUrgentCount > 0 ? ` • 🔴 ${visUrgentCount} דחופות` : ''}`;
-    }
-
-    adminMapZonesLayer.clearLayers();
-    adminMapMarkersLayer.clearLayers();
-
-    // 1. Draw Soft Pastel Territories per Region/Manager
-    if (adminMapShowZones) {
-      // Group allPoints (filtered by manager if manager filter active) by region so territory shapes stay complete even when filtering open/urgent tickets
-      const zoneBuckets = new Map();
-      allPoints.forEach(p => {
-        if (adminMapManagerFilter !== 'ALL' && p.managerId !== adminMapManagerFilter) return;
-        const regKey = `${p.managerId}::${p.g.region || 'כללי'}`;
-        if (!zoneBuckets.has(regKey)) {
-          zoneBuckets.set(regKey, {
-            region: p.g.region || 'כללי',
-            managerId: p.managerId,
-            managerName: p.managerName,
-            theme: p.theme,
-            coords: [],
-            openCount: 0,
-            gardenCount: 0
-          });
-        }
-        const zb = zoneBuckets.get(regKey);
-        zb.coords.push([p.lat, p.lng]);
-        zb.openCount += p.openCount;
-        zb.gardenCount++;
-      });
-
-      const placedZoneLabels = [];
-      zoneBuckets.forEach(zb => {
-        const polyPts = buildOrganicTerritoryPolygon(zb.coords);
-        let centroid = [zb.coords[0][0], zb.coords[0][1]];
-
-        if (polyPts && polyPts.length >= 3) {
-          const poly = L.polygon(polyPts, {
-            color: zb.theme.stroke,
-            weight: adminMapManagerFilter === zb.managerId ? 3 : 2,
-            opacity: 0.74,
-            dashArray: adminMapManagerFilter === zb.managerId ? null : '6, 5',
-            fillColor: zb.theme.fill,
-            fillOpacity: adminMapManagerFilter === zb.managerId ? 0.32 : 0.22,
-            smoothFactor: 1.5
-          }).addTo(adminMapZonesLayer);
-
-          poly.on('click', () => {
-            if (zb.managerId !== '__UNASSIGNED__') {
-              setAdminMapManagerFilter(zb.managerId);
-            }
-          });
-          const boundsCenter = poly.getBounds().getCenter();
-          centroid = [boundsCenter.lat, boundsCenter.lng];
-        } else if (zb.coords.length === 1) {
-          const circ = L.circle(zb.coords[0], {
-            radius: 3200,
-            color: zb.theme.stroke,
-            weight: 2,
-            opacity: 0.7,
-            dashArray: '5, 5',
-            fillColor: zb.theme.fill,
-            fillOpacity: 0.24
-          }).addTo(adminMapZonesLayer);
-          circ.on('click', () => {
-            if (zb.managerId !== '__UNASSIGNED__') {
-              setAdminMapManagerFilter(zb.managerId);
-            }
-          });
-          centroid = [zb.coords[0][0], zb.coords[0][1]];
-        }
-
-        // Anti-overlap nudge so nearby region labels (e.g. Elad & Elad/Rosh HaAyin) don't collide
-        for (let attempt = 0; attempt < 5; attempt++) {
-          const tooClose = placedZoneLabels.some(prev =>
-            Math.abs(prev[0] - centroid[0]) < 0.032 && Math.abs(prev[1] - centroid[1]) < 0.09
-          );
-          if (!tooClose) break;
-          centroid[0] += (attempt % 2 === 0 ? 0.034 : -0.034) * Math.ceil((attempt + 1) / 2);
-        }
-        placedZoneLabels.push(centroid);
-
-        const shortMgr = zb.managerId === '__UNASSIGNED__' ? 'ללא מנהל' : zb.managerName;
-
-        // Subtle Floating Pastel Territory Pill Label
-        const labelHtml = `
-          <div style="display:inline-flex; align-items:center; gap:4px; white-space:nowrap; transform:translate(-50%,-50%); background:${zb.theme.badgeBg}; color:${zb.theme.badgeText}; border:1.5px solid ${zb.theme.stroke}; padding:1.5px 7px; border-radius:9999px; font-family:'Heebo',sans-serif; font-size:10.5px; font-weight:800; box-shadow:0 2px 8px rgba(15,23,42,0.16); opacity:0.95;">
-            <span>👔 ${escapeHtml(shortMgr)}</span>
-            <span style="opacity:0.78;">• ${escapeHtml(zb.region)}</span>
-            ${zb.openCount > 0 ? `<span style="background:${zb.theme.stroke}; color:#fff; padding:0 5px; border-radius:999px; font-size:10px;">${zb.openCount}</span>` : ''}
-          </div>
-        `;
-        L.marker(centroid, {
-          interactive: false,
-          zIndexOffset: -100,
-          icon: L.divIcon({
-            className: 'perach-zone-pill',
-            html: labelHtml,
-            iconSize: [0, 0]
-          })
-        }).addTo(adminMapZonesLayer);
-      });
-    }
-
-    // 2. Detect Co-Located Buildings (exact same address / within ~35m) & Micro-Spread Them Cleanly
-    adminMapMarkersByKey = new Map();
-    visiblePoints.forEach(p => {
-      p.coLocatedPoints = [p];
-      if (p.precision === 'gps') {
-        p.lat = p.baseLat;
-        p.lng = p.baseLng;
-      }
-    });
-
-    const gpsClusterVisited = new Set();
-    const SAME_ADDR_DIST_DEG = 0.00032; // ~35 meters
-    for (let i = 0; i < visiblePoints.length; i++) {
-      if (gpsClusterVisited.has(i)) continue;
-      const seed = visiblePoints[i];
-      if (seed.precision !== 'gps') continue;
-      const clusterIndices = [i];
-      gpsClusterVisited.add(i);
-
-      for (let j = i + 1; j < visiblePoints.length; j++) {
-        if (gpsClusterVisited.has(j)) continue;
-        const cand = visiblePoints[j];
-        if (cand.precision !== 'gps') continue;
-        if (Math.abs(cand.baseLat - seed.baseLat) <= SAME_ADDR_DIST_DEG &&
-            Math.abs(cand.baseLng - seed.baseLng) <= SAME_ADDR_DIST_DEG * 1.2) {
-          clusterIndices.push(j);
-          gpsClusterVisited.add(j);
-        }
-      }
-
-      if (clusterIndices.length > 1) {
-        const clusterPts = clusterIndices.map(idx => visiblePoints[idx]);
-        clusterPts.sort((a, b) => {
-          if (b.urgentCount !== a.urgentCount) return b.urgentCount - a.urgentCount;
-          if (b.openCount !== a.openCount) return b.openCount - a.openCount;
-          return gardenDisplayTitle(a.g).localeCompare(gardenDisplayTitle(b.g), 'he');
-        });
-        const cLat = clusterPts.reduce((s, p) => s + p.baseLat, 0) / clusterPts.length;
-        const cLng = clusterPts.reduce((s, p) => s + p.baseLng, 0) / clusterPts.length;
-        const n = clusterPts.length;
-        const rLat = n === 2 ? 0.00024 : (n <= 4 ? 0.00028 : 0.00034);
-        const rLng = rLat / Math.max(0.25, Math.cos((cLat * Math.PI) / 180));
-
-        // Draw subtle dashed ring at the shared lot center so co-located pins visually connect when zoomed in
-        L.circleMarker([cLat, cLng], {
-          radius: 4,
-          color: '#334155',
-          weight: 1.5,
-          fillColor: '#ffffff',
-          fillOpacity: 0.9,
-          interactive: false
-        }).addTo(adminMapMarkersLayer);
-
-        clusterPts.forEach((p, idx) => {
-          p.coLocatedPoints = clusterPts;
-          const angle = (n === 2) ? (idx === 0 ? 0 : Math.PI) : ((idx / n) * Math.PI * 2 - Math.PI / 2);
-          p.lat = cLat + rLat * Math.sin(angle);
-          p.lng = cLng + rLng * Math.cos(angle);
-
-          L.polyline([[cLat, cLng], [p.lat, p.lng]], {
-            color: '#475569',
-            weight: 1.5,
-            dashArray: '3, 3',
-            opacity: 0.65,
-            interactive: false
-          }).addTo(adminMapMarkersLayer);
-        });
-      }
-    }
-
-    // 3. Draw Institution Markers (ordered so quiet pins sit underneath active & urgent pins)
-    const orderedMarkers = visiblePoints.slice().sort((a, b) => {
-      if (a.urgentCount !== b.urgentCount) return a.urgentCount - b.urgentCount;
-      return a.openCount - b.openCount;
-    });
-
-    orderedMarkers.forEach(pt => {
-      const hasOpen = pt.openCount > 0;
-      const hasUrgent = pt.urgentCount > 0;
-      const theme = pt.theme;
-      const coCount = Array.isArray(pt.coLocatedPoints) ? pt.coLocatedPoints.length : 1;
-      const stackBadgeHtml = coCount > 1
-        ? `<span style="position:absolute; bottom:-5px; left:-6px; min-width:16px; height:15px; padding:0 3.5px; border-radius:9999px; background:#0f172a; color:#fde68a; border:1.5px solid #ffffff; font-family:'Heebo',sans-serif; font-size:9px; font-weight:800; line-height:12px; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 4px rgba(15,23,42,0.45);">×${coCount}</span>`
-        : '';
-
-      let iconHtml = '';
-      let size = 18;
-      let zOffset = 100;
-
-      if (hasUrgent) {
-        size = 34;
-        zOffset = 900;
-        iconHtml = `
-          <div style="position:relative; width:34px; height:34px; display:flex; align-items:center; justify-content:center;">
-            <span class="perach-urgent-pulse" style="position:absolute; inset:0; border-radius:9999px; background:#ef4444;"></span>
-            <div style="position:relative; width:30px; height:30px; border-radius:9999px; background:#dc2626; border:3px solid #ffffff; box-shadow:0 3px 10px rgba(220,38,38,0.55); color:#ffffff; font-family:'Heebo',sans-serif; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center;">
-              ${pt.openCount}
-            </div>
-            <span style="position:absolute; top:-2px; right:-2px; width:11px; height:11px; border-radius:9999px; background:${theme.stroke}; border:2px solid #ffffff;"></span>
-            ${stackBadgeHtml}
-          </div>
-        `;
-      } else if (hasOpen) {
-        size = 28;
-        zOffset = 500;
-        iconHtml = `
-          <div style="position:relative; width:28px; height:28px; border-radius:9999px; background:${theme.stroke}; border:2.5px solid #ffffff; box-shadow:0 3px 8px rgba(15,23,42,0.32); color:#ffffff; font-family:'Heebo',sans-serif; font-size:11px; font-weight:800; display:flex; align-items:center; justify-content:center;">
-            ${pt.openCount}
-            ${stackBadgeHtml}
-          </div>
-        `;
-      } else {
-        size = coCount > 1 ? 20 : 16;
-        zOffset = coCount > 1 ? 200 : 100;
-        iconHtml = `
-          <div style="position:relative; width:${size}px; height:${size}px; border-radius:9999px; background:${theme.fill}; border:2px solid ${theme.stroke}; box-shadow:0 1px 4px rgba(15,23,42,0.22); opacity:0.95;">
-            ${stackBadgeHtml}
-          </div>
-        `;
-      }
-
-      const marker = L.marker([pt.lat, pt.lng], {
-        zIndexOffset: zOffset,
-        icon: L.divIcon({
-          className: 'perach-map-pin-wrap',
-          html: iconHtml,
-          iconSize: [size, size],
-          iconAnchor: [size / 2, size / 2],
-          popupAnchor: [0, -size / 2 - 2]
-        })
-      }).addTo(adminMapMarkersLayer);
-
-      marker.bindPopup(() => buildAdminMapPopupHtml(pt), { maxWidth: 320, minWidth: 250 });
-      const ptKey = getAdminMapPointKey(pt);
-      if (ptKey) adminMapMarkersByKey.set(ptKey, { marker, pt });
-    });
-
-    setTimeout(() => {
-      if (!adminMapInstance) return;
-      adminMapInstance.invalidateSize();
-      if (shouldFitBounds || !adminMapHasAutoFitted) {
-        adminMapHasAutoFitted = true;
-        fitAdminMapToVisible(visiblePoints);
-      }
-    }, 100);
-  } catch (err) {
-    if (loadingEl) {
-      loadingEl.innerHTML = `
-        <div class="text-2xl">⚠️</div>
-        <div class="text-xs font-extrabold text-rose-700">לא ניתן היה לטעון את המפה (בדוק חיבור לאינטרנט)</div>
-        <button type="button" onclick="adminMapLeafletPromise=null; initOrUpdateAdminNationalMap(true)" class="bg-teal-700 text-white text-xs font-extrabold px-3 py-1.5 rounded-xl mt-1">נסה שוב</button>
-      `;
-      loadingEl.classList.remove('hidden');
-    }
-  }
-}
-
-function fitAdminMapToVisible(precomputedPoints = null) {
-  if (!adminMapInstance || !window.L) return;
-  let pts = precomputedPoints;
-  if (!pts) {
-    const ds = buildAdminMapDataset();
-    pts = ds.points.filter(p => {
-      if (adminMapManagerFilter !== 'ALL' && p.managerId !== adminMapManagerFilter) return false;
-      if (adminMapStatusFilter === 'open' && p.openCount === 0) return false;
-      if (adminMapStatusFilter === 'urgent' && p.urgentCount === 0) return false;
-      return true;
-    });
-  }
-  if (!pts || !pts.length) {
-    adminMapInstance.setView(isEnUi() ? [40.7128, -74.0060] : [31.95, 34.95], isEnUi() ? 10 : 8, { animate: true });
-    return;
-  }
-  if (pts.length === 1) {
-    adminMapInstance.flyTo([pts[0].lat, pts[0].lng], 13, { duration: 0.65 });
-    return;
-  }
-  const bounds = window.L.latLngBounds(pts.map(p => [p.lat, p.lng]));
-  adminMapInstance.flyToBounds(bounds, { padding: [46, 46], maxZoom: 14, duration: 0.65 });
-}
-
-// Optional 1-click free geocoding for institutions that have street addresses without GPS coordinates
-function cancelAdminMapGeocode() {
-  adminMapGeocodeCancelled = true;
-}
-
-async function geocodeSingleGardenFromMap(gardenId) {
-  if (!isManagerMode() || !gardenId) return;
-  const g = gardensList.find(x => x.id === gardenId);
-  if (!g || !g.address) return;
-  const wasBadPin = typeof isGardenPinOutOfTown === 'function' && isGardenPinOutOfTown(g);
-  const progBox = document.getElementById('adminMapGeocodeProgress');
-  const progTxt = document.getElementById('adminMapGeocodeProgressText');
-  if (progBox) progBox.classList.remove('hidden');
-  if (progTxt) progTxt.textContent = `⏳ מאתר כתובת מדויקת עבור ${gardenDisplayTitle(g)} (${g.address})...`;
-
-  const hit = await geocodeAddressSmart(g.address, g.town, g.name);
-  if (hit && isFinite(hit.lat) && isFinite(hit.lng)) {
-    g.lat = hit.lat;
-    g.lng = hit.lng;
-    await persistDirectoryState(null, `עודכן מיקום מדויק: ${gardenDisplayTitle(g)}`);
-    if (progTxt) progTxt.textContent = `✅ אותר מיקום מדויק ל-${gardenDisplayTitle(g)}!`;
-    initOrUpdateAdminNationalMap(false);
-    if (adminMapInstance) {
-      adminMapInstance.flyTo([g.lat, g.lng], 16, { duration: 0.7 });
-    }
-    setTimeout(() => { if (!adminMapGeocodeRunning && progBox) progBox.classList.add('hidden'); }, 3500);
-  } else if (wasBadPin) {
-    // Wipe wrong out-of-town pin so site immediately jumps back to its real settlement
-    g.lat = null;
-    g.lng = null;
-    await persistDirectoryState(null, `אופס מיקום שגוי והוחזר ליישוב: ${gardenDisplayTitle(g)}`);
-    if (progTxt) progTxt.textContent = `✅ הוסר המיקום השגוי — ${gardenDisplayTitle(g)} הוחזר ליישוב ${g.town || ''}!`;
-    initOrUpdateAdminNationalMap(true);
-    setTimeout(() => { if (!adminMapGeocodeRunning && progBox) progBox.classList.add('hidden'); }, 4500);
-  } else {
-    if (progTxt) progTxt.textContent = `⚠️ הרחוב "${g.address}" לא מופה עדיין ביישוב זה — ניתן לדקור GPS כשנמצאים במקום.`;
-    setTimeout(() => { if (!adminMapGeocodeRunning && progBox) progBox.classList.add('hidden'); }, 4500);
-  }
-}
-
-function isGardenAddressGeocodeable(g) {
-  if (!g || !g.address) return false;
-  const addr = String(g.address).trim();
-  if (!addr || addr === 'בבנייה') return false;
-  if (addr.startsWith('http://') || addr.startsWith('https://')) {
-    return Boolean(typeof parseDirectCoordsFromAddress === 'function' && parseDirectCoordsFromAddress(addr));
-  }
-  return true;
-}
-
-function hasValidGardenGps(g) {
-  return Boolean(g && typeof g.lat === 'number' && typeof g.lng === 'number' && isFinite(g.lat) && isFinite(g.lng));
-}
-
-function getGeocodeTargetIdsForMap() {
-  const isVisibleInCurrentFilter = (g) => {
-    if (adminMapManagerFilter === 'ALL') return true;
-    const mgr = getPrimaryManagerForRegionOnMap(g.region);
-    const mId = mgr ? mgr.id : '__UNASSIGNED__';
-    return mId === adminMapManagerFilter;
-  };
-
-  const badPinVisible = [];
-  const badPinOther = [];
-  const missingVisible = [];
-  const missingOther = [];
-
-  for (let i = 0; i < gardensList.length; i++) {
-    const g = gardensList[i];
-    if (!g || !g.id) continue;
-    const vis = isVisibleInCurrentFilter(g);
-    const isBad = typeof isGardenPinOutOfTown === 'function' && isGardenPinOutOfTown(g);
-    if (isBad) {
-      if (vis) badPinVisible.push(g.id);
-      else badPinOther.push(g.id);
-      continue;
-    }
-    if (!hasValidGardenGps(g) && isGardenAddressGeocodeable(g)) {
-      if (vis) missingVisible.push(g.id);
-      else missingOther.push(g.id);
-    }
-  }
-
-  // Prioritize currently visible filtered sites FIRST, and misplaced pins before missing pins
-  const badPinIds = [...badPinVisible, ...badPinOther];
-  const missingIds = [...missingVisible, ...missingOther];
-  return {
-    badPinIds,
-    missingIds,
-    orderedTargetIds: [...badPinVisible, ...missingVisible, ...badPinOther, ...missingOther]
-  };
-}
-
-async function saveGeocodedDirectoryQuietly() {
-  const nowIso = new Date().toISOString();
-  const payload = [
-    { key: 'regions', value: regionsList, updated_at: nowIso },
-    { key: 'area_managers', value: areaManagersList, updated_at: nowIso },
-    { key: 'gardens', value: gardensList, updated_at: nowIso },
-    { key: 'staff', value: staffList, updated_at: nowIso },
-    { key: 'gardens_history', value: gardensHistory, updated_at: nowIso }
-  ];
-  invalidatePerfCaches();
-  enqueueOfflineOp({ type: 'upsert_directory', key: 'directory_bundle', payload });
-  saveLocalCache();
-  await commitOutboxNow();
-}
-
-async function geocodeMissingGardenAddresses() {
-  if (!isManagerMode() || adminMapGeocodeRunning) return;
-  const { badPinIds, missingIds, orderedTargetIds } = getGeocodeTargetIdsForMap();
-  if (!orderedTargetIds.length) return;
-
-  const estSec = Math.max(3, Math.ceil(orderedTargetIds.length * 0.6));
-  const badNote = badPinIds.length > 0
-    ? `\n(כולל ${badPinIds.length} ${moLbl('sites', 'אתרים')} שזוהו במיקום שגוי מחוץ ליישוב ויוחזרו ליישובם)`
-    : '';
-  if (!confirm(`לאתר קואורדינטות מדויקות ל-${orderedTargetIds.length} ${moLbl('sites', 'אתרים')} לפי כתובות הרחוב שלהם ולשמור בענן?${badNote}\n(לוקח כ-${estSec} שניות — ניתן לעצור בכל רגע)`)) {
-    return;
-  }
-
-  adminMapGeocodeRunning = true;
-  adminMapGeocodeCancelled = false;
-  const progBox = document.getElementById('adminMapGeocodeProgress');
-  const progTxt = document.getElementById('adminMapGeocodeProgressText');
-  const geoBtn = document.getElementById('adminMapGeocodeBtn');
-  if (progBox) progBox.classList.remove('hidden');
-  if (geoBtn) {
-    geoBtn.disabled = true;
-    geoBtn.textContent = '⏳ מדייק כתובות...';
-  }
-
-  let updatedCount = 0;
-  let resetBadCount = 0;
-  let unsavedCount = 0;
-  const failedNames = [];
-
-  try {
-    for (let i = 0; i < orderedTargetIds.length; i++) {
-      if (adminMapGeocodeCancelled) break;
-      const gId = orderedTargetIds[i];
-      // Always fetch the LIVE record from gardensList by ID (never a stale detached reference!)
-      const g = gardensList.find(x => x.id === gId);
-      if (!g) continue;
-
-      const wasBadPin = typeof isGardenPinOutOfTown === 'function' && isGardenPinOutOfTown(g);
-      if (progTxt) {
-        progTxt.textContent = `⏳ מאתר (${i + 1}/${orderedTargetIds.length}) • ✅ דוקרו ${updatedCount}${resetBadCount ? ` • 🔧 תוקנו ${resetBadCount}` : ''} • ${gardenDisplayTitle(g)}...`;
-      }
-
-      const hit = isGardenAddressGeocodeable(g)
-        ? await geocodeAddressSmart(g.address, g.town, g.name, { batchMode: true })
-        : null;
-
-      // Re-fetch live reference after async await
-      const liveG = gardensList.find(x => x.id === gId);
-      if (!liveG) continue;
-
-      if (hit && isFinite(hit.lat) && isFinite(hit.lng)) {
-        liveG.lat = hit.lat;
-        liveG.lng = hit.lng;
-        updatedCount++;
-        unsavedCount++;
-        invalidatePerfCaches();
-        saveLocalCache();
-        await initOrUpdateAdminNationalMap(false);
-      } else if (wasBadPin) {
-        // Never leave a site pinned in the wrong city! Reset it back to its settlement
-        liveG.lat = null;
-        liveG.lng = null;
-        resetBadCount++;
-        unsavedCount++;
-        invalidatePerfCaches();
-        saveLocalCache();
-        await initOrUpdateAdminNationalMap(false);
-      } else {
-        failedNames.push(`${gardenDisplayTitle(liveG)} (${liveG.address || ''})`);
-      }
-
-      // Checkpoint save every 5 changes without triggering full renderAll/syncFromCloud overwrite
-      if (unsavedCount >= 5) {
-        unsavedCount = 0;
-        await saveGeocodedDirectoryQuietly();
-      }
-
-      if (i < orderedTargetIds.length - 1 && !adminMapGeocodeCancelled) {
-        await new Promise(r => setTimeout(r, 180));
-      }
-    }
-
-    const totalChanged = updatedCount + resetBadCount;
-    if (unsavedCount > 0 || totalChanged > 0) {
-      await saveGeocodedDirectoryQuietly();
-    }
-  } catch (err) {
-    console.error('Batch geocoding error:', err);
-  } finally {
-    adminMapGeocodeRunning = false;
-    const totalChanged = updatedCount + resetBadCount;
-    await initOrUpdateAdminNationalMap(totalChanged > 0);
-    syncDirectoryControls();
-    flushPendingSyncIfIdle();
-
-    if (progTxt && progBox) {
-      if (totalChanged > 0) {
-        const parts = [];
-        if (updatedCount > 0) parts.push(`דוקרו ${updatedCount} כתובות מדויקות`);
-        if (resetBadCount > 0) parts.push(`הוחזרו ליישובם ${resetBadCount} מיקומים שגויים`);
-        progTxt.textContent = `✅ ${parts.join(' • ')} ונשמרו בענן!${failedNames.length > 0 ? ` (${failedNames.length} רחובות לא מופו עדיין)` : ''}`;
-      } else {
-        progTxt.textContent = `⚠️ לא נמצאו רחובות חדשים במפה החינמית (הנקודות נשארות מוגנות בתוך היישוב שלהן).`;
-      }
-      setTimeout(() => { if (!adminMapGeocodeRunning) progBox.classList.add('hidden'); }, 6500);
-    }
-  }
-}
-
-document.addEventListener('keydown', function(e) {
-  if (e.key === 'Escape' && isAdminMapFullscreen()) {
-    setAdminMapFullscreen(false);
-  }
-});
 
 // ==================== NEW TICKET MODAL (REQUIRES TEACHER OR MANAGER MODE) ====================
 function checkNewTicketDuplicates() {
@@ -7731,6 +3587,10 @@ async function handleNewTicketPhotoUpload(event) {
   }
   const toProcess = files.slice(0, remaining);
   const compressed = await compressFilesListToDataUrls(toProcess);
+  if (!compressed.length) {
+    alert(isEnUi() ? 'Could not process the selected image. Try a JPG/PNG photo.' : 'לא ניתן היה לעבד את התמונה שנבחרה — נסה צילום אחר.');
+    return;
+  }
   compressed.forEach(url => {
     if (newTicketPhotoBefore.length < MAX_PHOTOS_PER_SLOT) {
       newTicketPhotoBefore.push(url);
@@ -7807,9 +3667,12 @@ function closeNewTicketModal() {
   flushPendingSyncIfIdle();
 }
 
+let _submittingNewTicket = false;
 async function submitNewTicket(e) {
   e.preventDefault();
+  if (_submittingNewTicket) return;
   if (!canOpenTickets()) return;
+  if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
 
   const sel = document.getElementById('ntGardenSelect');
   if (!sel || !sel.value) {
@@ -7883,6 +3746,9 @@ async function submitNewTicket(e) {
           lng: null
         };
         if (isManagerMode()) {
+          if (window.BillingEngine && !window.BillingEngine.canAddResource('sites', gardensList.length, 1)) {
+            return;
+          }
           gardensList.unshift(normalizedObj);
           dirChanged = true;
         }
@@ -7893,11 +3759,15 @@ async function submitNewTicket(e) {
     }
   }
 
+  _submittingNewTicket = true;
+  const _ntBtn = document.getElementById('ntSubmitBtn');
+  if (_ntBtn) _ntBtn.disabled = true;
+  try {
   if (isManagerMode() && dirChanged) {
-    await persistDirectoryState();
     const _geoTarget = (sel.value === '__CUSTOM__')
       ? gardensList[0]
       : gardensList.find(x => x.id === sel.value);
+    let _needBgGeoId = '';
     if (_geoTarget && _geoTarget.address) {
       const _directHit = parseDirectCoordsFromAddress(_geoTarget.address);
       if (_directHit) {
@@ -7906,8 +3776,12 @@ async function submitNewTicket(e) {
       } else {
         _geoTarget.lat = null;
         _geoTarget.lng = null;
-        autoGeocodeGardensInBackground([_geoTarget.id]);
+        _needBgGeoId = _geoTarget.id;
       }
+    }
+    await persistDirectoryState();
+    if (_needBgGeoId) {
+      autoGeocodeGardensInBackground([_needBgGeoId]);
     }
   }
 
@@ -7935,6 +3809,10 @@ async function submitNewTicket(e) {
   };
   closeNewTicketModal();
   await saveTicket(newObj);
+  } finally {
+    _submittingNewTicket = false;
+    if (_ntBtn) _ntBtn.disabled = false;
+  }
 }
 
 // ==================== WORK / TICKET HANDLING MODAL ====================
@@ -8061,6 +3939,7 @@ function closeWorkModal() {
 
 async function deleteActiveTicket() {
   if (!isManagerMode() || !activeWorkTicketId) return;
+  if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
   const targetTicket = tickets.find(t => t.id === activeWorkTicketId);
   if (!targetTicket) return;
 
@@ -8103,6 +3982,7 @@ async function deleteActiveTicket() {
 
 async function deleteTicketByIdDirect(ticketId, options = {}) {
   if (!isManagerMode()) return { ok: false, reason: 'MANAGER_ONLY' };
+  if (window.BillingEngine && !window.BillingEngine.canWrite()) return { ok: false, reason: 'READ_ONLY' };
   const targetTicket = tickets.find(t => String(t.id) === String(ticketId));
   if (!targetTicket) return { ok: false, reason: 'NOT_FOUND' };
 
@@ -8459,6 +4339,7 @@ function renderTransferGardensList() {
 }
 
 async function confirmTransferTicketInstitution() {
+  if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
   if (!activeTransferTicketId || !selectedTransferGardenId) return;
   const t = tickets.find(x => x.id === activeTransferTicketId);
   const newGarden = gardensList.find(g => g.id === selectedTransferGardenId);
@@ -8480,15 +4361,45 @@ async function confirmTransferTicketInstitution() {
   const transferredTicketId = t.id;
   closeTransferTicketModal();
 
+  const nowIsoTrf = new Date().toISOString();
+  let shopMoved = false;
+  shoppingItems = shoppingItems.map(it => {
+    if (it && String(it.ticketId) === String(transferredTicketId)) {
+      shopMoved = true;
+      return { ...it, gardenId: newGarden.id, gardenLabel: newLabel, town: newTown, region: newGarden.region || it.region };
+    }
+    return it;
+  });
+  if (shopMoved) {
+    enqueueOfflineOp({ type: 'upsert_directory', key: 'shopping_items', payload: [{ key: 'shopping_items', value: shoppingItems, updated_at: nowIsoTrf }] });
+  }
+  let schedMoved = false;
+  upcomingSchedule = upcomingSchedule.map(it => {
+    if (it && Array.isArray(it.ticketIds) && it.ticketIds.length === 1 && String(it.ticketIds[0]) === String(transferredTicketId)) {
+      schedMoved = true;
+      return { ...it, gardenId: newGarden.id, gardenName: newLabel, town: newTown, region: newGarden.region || it.region, address: newGarden.address || '', updated_at: nowIsoTrf };
+    }
+    return it;
+  });
+  if (schedMoved) {
+    saveUpcomingScheduleLocal();
+    enqueueOfflineOp({ type: 'upsert_directory', key: 'upcoming_schedule', payload: [{ key: 'upcoming_schedule', value: upcomingSchedule, updated_at: nowIsoTrf }] });
+  }
+
   await saveTicket(updated, `הועבר אל ${newFullDisplay}`);
 
-  // If workModal is currently open on this same ticket, refresh its header & navigation immediately without losing unsaved notes
   if (activeWorkTicketId === transferredTicketId) {
     const nav = buildNavigationInfo(newGarden, newLabel, newTown);
     document.getElementById('wmGarden').textContent = gardenNameWithAddressText(newGarden, newLabel, newTown);
     document.getElementById('wmRegionBadge').textContent = newGarden.region || '';
     document.getElementById('wmAddressText').textContent = nav.label;
     document.getElementById('wmWazeLink').href = nav.wazeUrl;
+    const wmBld = document.getElementById('wmBuildingFileStrip');
+    if (wmBld) {
+      const bHtml = buildBuildingFileHtml(newGarden, true);
+      wmBld.innerHTML = bHtml;
+      wmBld.classList.toggle('hidden', !bHtml);
+    }
     const wmAssigned = document.getElementById('wmAssignedSelect');
     if (wmAssigned) {
       wmAssigned.innerHTML = buildAssigneeSelectOptionsHtml(newGarden.region, updated.assigned_to);
@@ -8522,7 +4433,6 @@ function openMultiWhatsAppReportModal(preselectedIds = [], draftOverride = null)
   }
 
   modal.classList.remove('hidden');
-  modal.style.display = 'flex';
 
   try {
     const regSel = document.getElementById('wmrRegionFilter');
@@ -8575,7 +4485,6 @@ function closeMultiWhatsAppReportModal() {
   const modal = document.getElementById('waMultiReportModal');
   if (modal) {
     modal.classList.add('hidden');
-    modal.style.display = '';
   }
   wmrDraftTicketOverride = null;
   flushPendingSyncIfIdle();
@@ -8756,6 +4665,7 @@ function clearAllMultiWaSelection() {
 }
 
 function openCompletionCardFromMultiWa() {
+  if (window.BillingEngine && !window.BillingEngine.canUseFeature('completion_cards', true)) return;
   const selectedTickets = tickets
     .filter(t => wmrSelectedIds.has(t.id))
     .map(getEffectiveTicketForMultiWa);
@@ -8903,13 +4813,16 @@ function copyMultiWhatsAppReport() {
   const previewEl = document.getElementById('wmrMessagePreview');
   const msg = (previewEl ? previewEl.value : '').trim();
   if (!msg) return;
-  navigator.clipboard.writeText(msg).then(() => {
+  const done = () => {
     const btn = document.getElementById('wmrCopyBtn');
     if (btn) {
-      btn.textContent = '✅ הועתק!';
-      setTimeout(() => { btn.textContent = '📋 העתק הודעה'; }, 2200);
+      btn.textContent = isEnUi() ? '✅ Copied!' : '✅ הועתק!';
+      setTimeout(() => { btn.textContent = isEnUi() ? '📋 Copy' : '📋 העתק'; }, 2200);
     }
-  });
+  };
+  const fb = () => { try { const ta = document.createElement('textarea'); ta.value = msg; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); done(); } catch (e) {} };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(msg).then(done).catch(fb);
+  else fb();
 }
 
 function toggleWorkMaterialsCatalog() {
@@ -9061,6 +4974,10 @@ async function handlePhotoUpload(event, type) {
 
   const toProcess = files.slice(0, remaining);
   const compressed = await compressFilesListToDataUrls(toProcess);
+  if (!compressed.length) {
+    alert(isEnUi() ? 'Could not process the selected image. Try a JPG/PNG photo.' : 'לא ניתן היה לעבד את התמונה שנבחרה — נסה צילום אחר.');
+    return;
+  }
   compressed.forEach(url => {
     if (targetArr.length < MAX_PHOTOS_PER_SLOT) {
       targetArr.push(url);
@@ -9111,7 +5028,7 @@ function renderPhotoPreviews() {
       ? `<div class="grid grid-cols-3 gap-1.5 pt-1">
           ${workDraftBefore.map((src, idx) => `
             <div class="relative">
-              <img onclick="openDraftLightbox('work', ${idx})" src="${src}" alt="לפני ${idx + 1}" class="w-full h-16 sm:h-20 object-cover rounded-lg border border-slate-300 cursor-pointer" />
+              <img onclick="openDraftLightbox('work', ${idx})" src="${escapeAttr(src)}" alt="לפני ${idx + 1}" class="w-full h-16 sm:h-20 object-cover rounded-lg border border-slate-300 cursor-pointer" />
               <button type="button" onclick="event.stopPropagation(); removeWorkPhoto('before', ${idx})" title="הסר תמונה" class="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold flex items-center justify-center shadow">✕</button>
             </div>
           `).join('')}
@@ -9125,7 +5042,7 @@ function renderPhotoPreviews() {
       ? `<div class="grid grid-cols-3 gap-1.5 pt-1">
           ${workDraftAfter.map((src, idx) => `
             <div class="relative">
-              <img onclick="openDraftLightbox('work', ${bCount + idx})" src="${src}" alt="אחרי ${idx + 1}" class="w-full h-16 sm:h-20 object-cover rounded-lg border-2 border-emerald-500 cursor-pointer" />
+              <img onclick="openDraftLightbox('work', ${bCount + idx})" src="${escapeAttr(src)}" alt="אחרי ${idx + 1}" class="w-full h-16 sm:h-20 object-cover rounded-lg border-2 border-emerald-500 cursor-pointer" />
               <button type="button" onclick="event.stopPropagation(); removeWorkPhoto('after', ${idx})" title="הסר תמונה" class="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold flex items-center justify-center shadow">✕</button>
             </div>
           `).join('')}
@@ -9136,8 +5053,15 @@ function renderPhotoPreviews() {
 
 async function saveWorkModal() {
   if (editMode === 'teacher') return;
+  if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
   const t = tickets.find(x => x.id === activeWorkTicketId);
   if (!t) return;
+  if (workDraftStatus === 'ממתין לחלק' && (document.getElementById('wmMissingPartInput')?.value || '').trim()) {
+    addMissingPartMaterial();
+  }
+  if ((document.getElementById('customMaterialInput')?.value || '').trim()) {
+    addCustomMaterial();
+  }
   const editedTitle = isManagerMode()
     ? ((document.getElementById('wmTitleInput')?.value || '').trim() || t.title)
     : t.title;
@@ -9155,8 +5079,8 @@ async function saveWorkModal() {
   const closedByVal = (workDraftStatus === 'טופלה')
     ? ((document.getElementById('wmClosedByInput')?.value || '').trim() || getCurrentActorLabel(updated))
     : '';
-  closeWorkModal();
   await saveTicket(updated, '', closedByVal);
+  closeWorkModal();
 }
 
 // ==================== UPGRADED MULTI-PHOTO LIGHTBOX GALLERY ====================
@@ -9263,9 +5187,9 @@ document.addEventListener('keydown', function(e) {
   if (e.key === 'Escape') {
     closeLightbox();
   } else if (e.key === 'ArrowLeft') {
-    stepLightbox(1);
+    stepLightbox(isEnUi() ? -1 : 1);
   } else if (e.key === 'ArrowRight') {
-    stepLightbox(-1);
+    stepLightbox(isEnUi() ? 1 : -1);
   }
 });
 
@@ -9279,10 +5203,18 @@ document.addEventListener('keydown', function(e) {
     if (!e.changedTouches || !e.changedTouches.length || lightboxGalleryItems.length <= 1) return;
     const dx = e.changedTouches[0].clientX - _lightboxTouchStartX;
     if (Math.abs(dx) > 45) {
-      stepLightbox(dx < 0 ? -1 : 1);
+      stepLightbox(isEnUi() ? (dx < 0 ? 1 : -1) : (dx < 0 ? -1 : 1));
     }
   }, { passive: true });
 })();
+
+function csvEscapeCell(val) {
+  let s = String(val === null || val === undefined ? '' : val).replace(/\r?\n/g, ' ');
+  if (/^[=+\-@\t\r]/.test(s)) {
+    s = "'" + s;
+  }
+  return '"' + s.replace(/"/g, '""') + '"';
+}
 
 async function exportCSV() {
   if (window.BillingEngine && !window.BillingEngine.canUseFeature('csv_export', true)) return;
@@ -9300,33 +5232,41 @@ async function exportCSV() {
       t.id,
       ctx.region,
       ctx.town,
-      `"${(ctx.displayName || t.kindergarten || '').replace(/"/g, '""')}"`,
-      `"${(ctx.address || '').replace(/"/g, '""')}"`,
-      `"${moCatLbl(t.category || 'כללי').replace(/"/g, '""')}"`,
-      `"${(t.title || '').replace(/"/g, '""')}"`,
+      ctx.displayName || t.kindergarten || '',
+      ctx.address || '',
+      moCatLbl(t.category || 'כללי'),
+      t.title || '',
       moPrioLbl(t.priority),
       moStatusLbl(t.status),
-      t.assigned_to,
+      t.assigned_to || '',
       formatDateOnlyShortHe(t.created_at),
       ageDays,
       meta && meta.closed_at ? formatDateTimeShortHe(meta.closed_at) : '',
-      `"${((meta && meta.closed_by) || '').replace(/"/g, '""')}"`,
-      `"${(t.materials || []).join(', ')}"`,
-      `"${(t.notes || '').replace(/"/g, '""')}"`
-    ];
+      (meta && meta.closed_by) || '',
+      (t.materials || []).join(', '),
+      t.notes || ''
+    ].map(csvEscapeCell);
   });
-  const csv = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
+  const csv = '\uFEFF' + [headers.map(csvEscapeCell).join(','), ...rows.map(r => r.join(','))].join('\n');
   const tplSlug = (window.TenantEngine && window.TenantEngine.getTemplateId) ? window.TenantEngine.getTemplateId() : 'general';
-  a.download = `${window.TenantEngine ? window.TenantEngine.getSafeSlug() : 'multiorder'}-${tplSlug}-${new Date().toISOString().slice(0,10)}.csv`;
-  a.click();
+  const fileName = `${window.TenantEngine ? window.TenantEngine.getSafeSlug() : 'multiorder'}-${tplSlug}-${new Date().toISOString().slice(0,10)}.csv`;
+  if (typeof triggerFileDownload === 'function') {
+    triggerFileDownload(fileName, csv, 'text/csv;charset=utf-8;');
+  } else {
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
 }
 
 // ==================== PWA INSTALL PROMPT & HELPERS ====================
-let deferredInstallPrompt = null;
+let deferredInstallPrompt = window.__MO_DEFERRED_INSTALL_PROMPT || null;
 
 function isAppRunningStandalone() {
   return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
@@ -9370,17 +5310,20 @@ window.addEventListener('appinstalled', function() {
 });
 
 async function triggerNativeInstallPrompt() {
-  if (!deferredInstallPrompt) return false;
+  const promptEvt = deferredInstallPrompt || window.__MO_DEFERRED_INSTALL_PROMPT;
+  if (!promptEvt) return false;
+  deferredInstallPrompt = null;
+  window.__MO_DEFERRED_INSTALL_PROMPT = null;
   try {
-    deferredInstallPrompt.prompt();
-    const choiceResult = await deferredInstallPrompt.userChoice;
+    promptEvt.prompt();
+    const choiceResult = await promptEvt.userChoice;
     if (choiceResult && choiceResult.outcome === 'accepted') {
-      deferredInstallPrompt = null;
       closeInstallHelpModal();
-      updateInstallAppUi();
     }
+    updateInstallAppUi();
     return true;
   } catch (err) {
+    updateInstallAppUi();
     return false;
   }
 }

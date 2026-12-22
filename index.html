@@ -5,7 +5,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0f766e" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -34,12 +34,20 @@
       --brand-primary-dark: #115e59;
       --brand-primary-darker: #134e4a;
     }
-    .bg-teal-700 { background-color: var(--brand-primary) !important; }
+    .bg-teal-600, .bg-teal-700 { background-color: var(--brand-primary) !important; }
     .hover\:bg-teal-800:hover, .bg-teal-800 { background-color: var(--brand-primary-dark) !important; }
     .bg-teal-900 { background-color: var(--brand-primary-darker) !important; }
-    .border-teal-700 { border-color: var(--brand-primary) !important; }
+    .border-teal-600, .border-teal-700 { border-color: var(--brand-primary) !important; }
+    .focus\:border-teal-500:focus, .focus\:border-teal-600:focus { border-color: var(--brand-primary) !important; }
+    .accent-teal-700 { accent-color: var(--brand-primary) !important; }
     .text-teal-700, .text-teal-800 { color: var(--brand-primary) !important; }
     .text-teal-900, .text-teal-950 { color: var(--brand-primary-darker) !important; }
+
+    /* Tailwind v3 Play CDN compatibility utilities */
+    .shadow-2xs { box-shadow: 0 1px 1px rgba(15, 23, 42, 0.04); }
+    .shadow-xs { box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06); }
+    .backdrop-blur-xs { -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+    .py-0\.2 { padding-top: 1px; padding-bottom: 1px; }
 
     /* Native LTR Layout & Typography when English (US) is active */
     html[dir="ltr"] * { font-family: 'Inter', 'Heebo', system-ui, -apple-system, sans-serif; }
@@ -47,6 +55,8 @@
     html[dir="ltr"] .mr-auto { margin-right: 0 !important; margin-left: auto !important; }
     html[dir="ltr"] .leaflet-popup-content-wrapper { direction: ltr !important; text-align: left !important; }
     html[dir="ltr"] .leaflet-container a.leaflet-popup-close-button { left: auto !important; right: 8px !important; }
+    html[dir="ltr"] #lightboxPrevBtn { right: auto !important; left: 0.5rem !important; transform: scaleX(-1); }
+    html[dir="ltr"] #lightboxNextBtn { left: auto !important; right: 0.5rem !important; transform: scaleX(-1); }
 
     /* National Interactive Map Styles */
     .perach-map-fullscreen {
@@ -1911,7 +1921,7 @@
           </div>
           <div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
             <button type="button" onclick="openTransferTicketModal(activeWorkTicketId)" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold px-2.5 py-1.5 rounded-lg shadow-xs transition" title="העבר ליעד אחר">🔄 העבר <span data-lbl="siteShort">יעד</span></button>
-            <a id="wmWazeLink" href="#" target="_blank" class="bg-sky-700 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg">🧭 Waze</a>
+            <a id="wmWazeLink" href="#" target="_blank" rel="noopener noreferrer" class="bg-sky-700 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg">🧭 Waze</a>
             <button id="wmEditAddressBtn" type="button" onclick="openAddressEditorForActiveTicket()" class="bg-white border border-sky-300 text-sky-900 text-xs font-bold px-2 py-1.5 rounded-lg" title="ערוך פרטים וכתובת">✏️</button>
           </div>
         </div>
@@ -3839,13 +3849,13 @@
     </div>
   </div>
 
-  <script src="app-config.js?v=multiorder-v33"></script>
-  <script src="i18n.js?v=multiorder-v33"></script>
-  <script src="tenant-engine.js?v=multiorder-v33"></script>
-  <script src="billing-engine.js?v=multiorder-v33"></script>
-  <script src="app-core.js?v=multiorder-v33"></script>
-  <script src="app-features.js?v=multiorder-v33"></script>
-  <script src="boris.js?v=multiorder-v33"></script>
+  <script src="app-config.js?v=multiorder-v36"></script>
+  <script src="i18n.js?v=multiorder-v36"></script>
+  <script src="tenant-engine.js?v=multiorder-v36"></script>
+  <script src="billing-engine.js?v=multiorder-v36"></script>
+  <script src="app-core.js?v=multiorder-v36"></script>
+  <script src="app-features.js?v=multiorder-v36"></script>
+  <script src="boris.js?v=multiorder-v36"></script>
 
   <!-- ==================== FLOATING DOUBLE-SWIPE / BACK EXIT TOAST ==================== -->
   <div id="exitAppToastBar" class="hidden fixed bottom-24 left-4 right-4 z-[80] max-w-sm mx-auto pointer-events-none">
@@ -3856,7 +3866,7 @@
   </div>
 
   <!-- ==================== FLOATING 5-SECOND UNDO TOAST ==================== -->
-  <div id="undoToastBar" class="hidden fixed bottom-20 left-4 right-4 z-[60] max-w-lg mx-auto">
+  <div id="undoToastBar" class="hidden fixed bottom-20 left-4 right-4 z-[95] max-w-lg mx-auto">
     <div class="bg-slate-900 text-white rounded-2xl p-3.5 shadow-2xl border border-slate-700 space-y-2">
       <div class="flex items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 min-w-0">

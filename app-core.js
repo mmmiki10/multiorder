@@ -377,6 +377,8 @@ let draftGardenLng = null;
 let isSyncingNow = false;
 let hasCompletedInitialCloudSync = false;
 let pendingBackgroundSync = false;
+let _lastConfigUpdatedAtMap = {};
+let _activeRealtimeChannel = null;
 
 const PRESET_MATERIALS = [
   'ברז ניל', 'סיפון', 'מנגנון הדחה', 'צילינדר', 'מפתח',
@@ -408,6 +410,7 @@ function cloneStateSnapshot(label) {
     deletedTicketsTrash: JSON.parse(JSON.stringify(deletedTicketsTrash)),
     upcomingSchedule: JSON.parse(JSON.stringify(upcomingSchedule)),
     customMaterialsList: JSON.parse(JSON.stringify(customMaterialsList)),
+    archiveClosedCount: Number(archiveClosedCount || 0),
     offlineOutbox: JSON.parse(JSON.stringify(offlineOutbox))
   };
 }
@@ -542,6 +545,7 @@ function startUndoWindow(snapshot, actionLabel) {
     if (bar) bar.classList.add('hidden');
     undoSnapshot = null;
     await commitOutboxNow();
+    flushPendingSyncIfIdle();
   }, UNDO_WINDOW_MS);
 }
 
@@ -561,6 +565,7 @@ async function triggerUndoAction() {
   if (Array.isArray(snap.deletedTicketsTrash)) deletedTicketsTrash = snap.deletedTicketsTrash;
   if (Array.isArray(snap.upcomingSchedule)) upcomingSchedule = snap.upcomingSchedule;
   if (Array.isArray(snap.customMaterialsList)) customMaterialsList = snap.customMaterialsList;
+  if (typeof snap.archiveClosedCount === 'number') archiveClosedCount = snap.archiveClosedCount;
   offlineOutbox = snap.offlineOutbox;
   invalidatePerfCaches();
 
@@ -801,6 +806,28 @@ function queueGardensHistoryCloudSync() {
   });
 }
 
+async function loadHeavyBackupConfigFromCloud() {
+  if (!hasCloudBackend() || !sb) return;
+  try {
+    const orgId = getCurrentOrgId();
+    const { data, error } = await sb
+      .from('app_config')
+      .select('key, value, updated_at')
+      .eq('organization_id', orgId)
+      .in('key', ['gardens_history', 'deleted_tickets_trash']);
+    if (error || !Array.isArray(data)) return;
+    data.forEach(row => {
+      if (row.updated_at) _lastConfigUpdatedAtMap[row.key] = String(row.updated_at);
+      if (row.key === 'gardens_history' && Array.isArray(row.value)) {
+        mergeCloudGardensHistory(row.value);
+      } else if (row.key === 'deleted_tickets_trash' && Array.isArray(row.value)) {
+        deletedTicketsTrash = pruneDeletedTicketsTrash(row.value);
+        saveDeletedTicketsTrashLocal();
+      }
+    });
+  } catch (e) {}
+}
+
 function openBackupRestoreModal() {
   if (!isManagerMode()) {
     openPinUnlockModal(() => openBackupRestoreModal(), 'manager', true);
@@ -813,6 +840,10 @@ function openBackupRestoreModal() {
   if (noteInp) noteInp.value = '';
   renderBackupRestoreModal();
   document.getElementById('backupRestoreModal')?.classList.remove('hidden');
+  loadHeavyBackupConfigFromCloud().then(() => {
+    const m = document.getElementById('backupRestoreModal');
+    if (m && !m.classList.contains('hidden')) renderBackupRestoreModal();
+  });
 }
 
 function closeBackupRestoreModal() {
@@ -1003,11 +1034,7 @@ function downloadInstitutionsDataJsFile() {
 const MAX_DELETED_TICKETS_TRASH = 50;
 
 function sanitizePhotoForTrash(photoVal) {
-  const list = parsePhotoList(photoVal).filter(s => {
-    if (s.startsWith('http://') || s.startsWith('https://')) return true;
-    if (s.startsWith('data:image/') && s.length <= 45000) return true;
-    return false;
-  });
+  const list = parsePhotoList(photoVal).filter(s => s.startsWith('http://') || s.startsWith('https://'));
   return serializePhotoList(list);
 }
 
@@ -1149,6 +1176,7 @@ function recordDeletedTicketInTrash(ticketObj, deletedByName = '') {
 
 async function restoreDeletedTicketFromTrash(ticketId) {
   if (!isManagerMode()) return;
+  if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
   const entry = deletedTicketsTrash.find(x => String(x.id) === String(ticketId));
   if (!entry || !entry.ticket) return;
 
@@ -1191,6 +1219,7 @@ async function restoreDeletedTicketFromTrash(ticketId) {
 
 async function restoreAllDeletedTicketsFromTrash() {
   if (!isManagerMode() || !deletedTicketsTrash.length) return;
+  if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
   const count = deletedTicketsTrash.length;
   if (!confirm(`לשחזר את כל ${count} הקריאות שנמצאות בסל המחזור חזרה לאפליקציה ולענן?`)) return;
 
@@ -1248,6 +1277,7 @@ async function restoreAllDeletedTicketsFromTrash() {
 
 async function permanentlyDeleteTicketFromTrash(ticketId) {
   if (!isManagerMode()) return;
+  if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
   const entry = deletedTicketsTrash.find(x => String(x.id) === String(ticketId));
   if (!entry) return;
   if (!confirm(`למחוק לצמיתות את הקריאה "${entry.ticket.title}" מסל המחזור?
@@ -2308,6 +2338,7 @@ function completeGateLogin(targetMode, enteredPin = '') {
   }
   renderAll();
   restoreDailyRouteIfPinned();
+  if (typeof flushPendingIncomingUrlParams === 'function') flushPendingIncomingUrlParams();
 }
 
 function initEditModeState() {
@@ -2859,6 +2890,7 @@ function completePinUnlock(targetMode, enteredPin = '', rememberDirect = true) {
   if (typeof actionToRun === 'function') {
     actionToRun();
   }
+  if (typeof flushPendingIncomingUrlParams === 'function') flushPendingIncomingUrlParams();
 }
 
 function lockEditMode() {
@@ -3045,7 +3077,13 @@ async function submitChangePin(e) {
   msg.className = 'text-center text-xs font-extrabold text-emerald-700';
   msg.classList.remove('hidden');
 
-  await flushOfflineOutbox();
+  const syncedOk = await flushOfflineOutbox();
+  if (!syncedOk && hasCloudBackend()) {
+    msg.textContent = isEnUi()
+      ? '💾 PIN saved on this device — will sync to cloud once back online.'
+      : '💾 הקוד נשמר במכשיר ויסתנכרן לענן כשהקליטה תחזור.';
+    msg.className = 'text-center text-xs font-extrabold text-amber-700';
+  }
 }
 
 function makeId(prefix = 'id') {
@@ -3790,7 +3828,7 @@ function isGeocodeBatchActive() {
 }
 
 function requestBackgroundSync() {
-  if (isAnyModalOpen() || isGeocodeBatchActive()) {
+  if (undoCommitTimeout || isAnyModalOpen() || isGeocodeBatchActive()) {
     pendingBackgroundSync = true;
     return;
   }
@@ -3799,7 +3837,7 @@ function requestBackgroundSync() {
 }
 
 function flushPendingSyncIfIdle() {
-  if (pendingBackgroundSync && !isAnyModalOpen() && !isGeocodeBatchActive()) {
+  if (pendingBackgroundSync && !undoCommitTimeout && !isAnyModalOpen() && !isGeocodeBatchActive()) {
     pendingBackgroundSync = false;
     syncFromCloud(false);
   }
@@ -3924,6 +3962,7 @@ async function flushOfflineOutbox() {
             if (window.BillingEngine && window.BillingEngine.handleServerExpiredError) {
               window.BillingEngine.handleServerExpiredError();
             }
+            remaining.push({ ...op, payload });
             hadError = true;
             continue;
           }
@@ -3968,6 +4007,7 @@ async function flushOfflineOutbox() {
               if (window.BillingEngine && window.BillingEngine.handleServerExpiredError) {
                 window.BillingEngine.handleServerExpiredError();
               }
+              failedRows.push(...preparedBatch.slice(c));
               hadError = true;
               break;
             }
@@ -4827,7 +4867,7 @@ async function syncFromCloud(seedIfEmpty = false) {
       return;
     }
   }
-  if (!seedIfEmpty && isGeocodeBatchActive()) {
+  if (!seedIfEmpty && (undoCommitTimeout || isGeocodeBatchActive())) {
     pendingBackgroundSync = true;
     return;
   }
@@ -4866,11 +4906,16 @@ async function syncFromCloud(seedIfEmpty = false) {
       (document.getElementById('leadStatusFilter')?.value === 'טופלה' || document.getElementById('leadStatusFilter')?.value === 'ALL')
     ));
 
+    const isRoutinePoll = (!seedIfEmpty && hasCompletedInitialCloudSync && Object.keys(_lastConfigUpdatedAtMap).length > 0);
+    const HEAVY_LAZY_CONFIG_KEYS = new Set(['gardens_history', 'deleted_tickets_trash']);
+
     const queries = [
       shouldFetchFull
         ? sb.from('tickets').select('*').eq('organization_id', orgId).order('created_at', { ascending: false })
         : sb.from('tickets').select('*').eq('organization_id', orgId).neq('status', 'טופלה').order('created_at', { ascending: false }),
-      sb.from('app_config').select('*').eq('organization_id', orgId)
+      isRoutinePoll
+        ? sb.from('app_config').select('key, updated_at').eq('organization_id', orgId)
+        : sb.from('app_config').select('*').eq('organization_id', orgId)
     ];
     if (!shouldFetchFull) {
       queries.push(sb.from('tickets').select('id', { count: 'exact', head: true }).eq('organization_id', orgId).eq('status', 'טופלה'));
@@ -4878,8 +4923,31 @@ async function syncFromCloud(seedIfEmpty = false) {
 
     const results = await Promise.all(queries);
     const ticketsRes = results[0];
-    const configRes = results[1];
+    let configRes = results[1];
     const closedCountRes = results[2];
+
+    if (isRoutinePoll && !configRes.error && Array.isArray(configRes.data)) {
+      const changedKeys = [];
+      for (let i = 0; i < configRes.data.length; i++) {
+        const metaRow = configRes.data[i];
+        if (!metaRow || !metaRow.key) continue;
+        if (HEAVY_LAZY_CONFIG_KEYS.has(metaRow.key)) continue;
+        const ts = String(metaRow.updated_at || '');
+        if (_lastConfigUpdatedAtMap[metaRow.key] !== ts) {
+          changedKeys.push(metaRow.key);
+        }
+      }
+      if (changedKeys.length > 0) {
+        configRes = await sb.from('app_config').select('*').eq('organization_id', orgId).in('key', changedKeys);
+      } else {
+        configRes = { data: [], error: null };
+      }
+    }
+    if (!configRes.error && Array.isArray(configRes.data)) {
+      configRes.data.forEach(r => {
+        if (r && r.key) _lastConfigUpdatedAtMap[r.key] = String(r.updated_at || '');
+      });
+    }
 
     if (ticketsRes.error) {
       console.warn('Cloud tickets sync error:', ticketsRes.error);
@@ -5143,9 +5211,13 @@ async function persistDirectoryState(undoSnapshotToUse = null, actionLabel = 'ע
 }
 
 function setupRealtime() {
-  if (!hasCloudBackend()) return;
+  if (!hasCloudBackend() || !sb) return;
+  if (_activeRealtimeChannel) {
+    try { sb.removeChannel(_activeRealtimeChannel); } catch (e) {}
+    _activeRealtimeChannel = null;
+  }
   const orgId = getCurrentOrgId();
-  sb.channel('multiorder-live-' + orgId)
+  _activeRealtimeChannel = sb.channel('multiorder-live-' + orgId)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'tickets', filter: 'organization_id=eq.' + orgId }, () => {
       requestBackgroundSync();
     })
@@ -7635,7 +7707,7 @@ function renderShoppingList() {
             <div class="flex items-center gap-1.5 shrink-0">
               ${grp.garden ? `
                 <button type="button" onclick="toggleGardenInDailyRoute('${escapeAttr(grp.garden.id)}'); renderShoppingList();" title="הוסף לסבב של היום" class="text-[10px] font-extrabold px-2 py-1 rounded-lg ${inRoute ? 'bg-amber-300 text-slate-950' : 'bg-white/15 hover:bg-white/25 text-white'} transition">${inRoute ? '✅ בסבב' : '🚐 לסבב'}</button>
-                <a href="${nav.wazeUrl}" target="_blank" title="נווט ב-Waze" class="text-[10px] font-extrabold bg-white/15 hover:bg-white/25 px-2 py-1 rounded-lg">🧭</a>
+                <a href="${nav.wazeUrl}" target="_blank" rel="noopener noreferrer" title="נווט ב-Waze" class="text-[10px] font-extrabold bg-white/15 hover:bg-white/25 px-2 py-1 rounded-lg">🧭</a>
               ` : ''}
               <span class="bg-white/20 px-2 py-0.5 rounded-full text-[11px] font-extrabold">${totalItems}</span>
             </div>
@@ -7789,15 +7861,33 @@ function shareShoppingListWhatsApp() {
 }
 
 function copyShoppingListWhatsApp() {
-  const text = buildShoppingListWhatsAppText();
-  if (!text) return;
-  navigator.clipboard.writeText(text).then(() => {
+  const payload = buildShoppingListWhatsAppText();
+  if (!payload) return;
+  const markCopied = () => {
     const btn = document.getElementById('copyShoppingBtn');
     if (btn) {
-      btn.textContent = '✅ הועתק!';
-      setTimeout(() => { btn.textContent = '📋 העתק'; }, 2200);
+      btn.textContent = isEnUi() ? '✅ Copied!' : '✅ הועתק!';
+      setTimeout(() => { btn.textContent = isEnUi() ? '📋 Copy' : '📋 העתק'; }, 2200);
     }
-  });
+  };
+  const fallbackCopy = () => {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = payload;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      markCopied();
+    } catch (e) {}
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(payload).then(markCopied).catch(fallbackCopy);
+  } else {
+    fallbackCopy();
+  }
 }
 
 // ==================== DIRECTORY MODAL (REQUIRES MANAGER EDIT MODE) ====================
@@ -8159,6 +8249,24 @@ async function renameRegionItem(idx) {
   else regionsList.push(newName);
   gardensList = gardensList.map(g => g.region === oldName ? { ...g, region: newName } : g);
   areaManagersList = areaManagersList.map(m => m.region === oldName ? { ...m, region: newName } : m);
+  const nowIsoReg = new Date().toISOString();
+  let schedTouched = false;
+  upcomingSchedule = upcomingSchedule.map(it => {
+    if (it && it.region === oldName) { schedTouched = true; return { ...it, region: newName, updated_at: nowIsoReg }; }
+    return it;
+  });
+  if (schedTouched) {
+    saveUpcomingScheduleLocal();
+    enqueueOfflineOp({ type: 'upsert_directory', key: 'upcoming_schedule', payload: [{ key: 'upcoming_schedule', value: upcomingSchedule, updated_at: nowIsoReg }] });
+  }
+  let shopTouched = false;
+  shoppingItems = shoppingItems.map(it => {
+    if (it && it.region === oldName) { shopTouched = true; return { ...it, region: newName }; }
+    return it;
+  });
+  if (shopTouched) {
+    enqueueOfflineOp({ type: 'upsert_directory', key: 'shopping_items', payload: [{ key: 'shopping_items', value: shoppingItems, updated_at: nowIsoReg }] });
+  }
   if (homeRegion === oldName) {
     homeRegion = newName;
     saveHomeRegionState();
@@ -8194,6 +8302,16 @@ async function removeRegionItem(idx) {
   regionsList = regionsList.filter(r => r !== removed);
   gardensList = gardensList.map(g => g.region === removed ? { ...g, region: fallbackGardenRegion } : g);
   areaManagersList = areaManagersList.map(m => m.region === removed ? { ...m, region: fallbackMgrRegion } : m);
+  const nowIsoRm = new Date().toISOString();
+  let schedRmTouched = false;
+  upcomingSchedule = upcomingSchedule.map(it => {
+    if (it && it.region === removed) { schedRmTouched = true; return { ...it, region: fallbackGardenRegion, updated_at: nowIsoRm }; }
+    return it;
+  });
+  if (schedRmTouched) {
+    saveUpcomingScheduleLocal();
+    enqueueOfflineOp({ type: 'upsert_directory', key: 'upcoming_schedule', payload: [{ key: 'upcoming_schedule', value: upcomingSchedule, updated_at: nowIsoRm }] });
+  }
   if (homeRegion === removed) {
     homeRegion = '';
     homeRegionOnly = false;
@@ -8352,10 +8470,30 @@ async function renameStaffMember(idx) {
       ? Array.from(new Set(m.staff.map(s => s === oldName ? newName : s)))
       : []
   }));
-  tickets = tickets.map(t => t.assigned_to === oldName ? { ...t, assigned_to: newName } : t);
+  const renamedTicketsPayloads = [];
+  tickets = tickets.map(t => {
+    if (t.assigned_to === oldName) {
+      const updatedT = { ...t, assigned_to: newName };
+      renamedTicketsPayloads.push(ticketToDbPayload(updatedT));
+      return updatedT;
+    }
+    return t;
+  });
+  if (renamedTicketsPayloads.length) {
+    enqueueOfflineOp({ type: 'upsert_tickets_batch', key: 'rename_staff_' + Date.now(), payload: renamedTicketsPayloads });
+  }
+  const nowIsoSt = new Date().toISOString();
+  let schedStTouched = false;
+  upcomingSchedule = upcomingSchedule.map(it => {
+    if (it && it.assignedTo === oldName) { schedStTouched = true; return { ...it, assignedTo: newName, updated_at: nowIsoSt }; }
+    return it;
+  });
+  if (schedStTouched) {
+    saveUpcomingScheduleLocal();
+    enqueueOfflineOp({ type: 'upsert_directory', key: 'upcoming_schedule', payload: [{ key: 'upcoming_schedule', value: upcomingSchedule, updated_at: nowIsoSt }] });
+  }
   renderDirectoryLists();
   await persistDirectoryState(snap, `עודכן ${moLbl('worker', 'איש צוות')}: ${newName}`);
-  if (hasCloudBackend()) await sb.from('tickets').update({ assigned_to: newName }).eq('organization_id', getCurrentOrgId()).eq('assigned_to', oldName);
 }
 
 async function removeStaffMember(idx) {
@@ -9217,10 +9355,14 @@ async function saveAddressModal() {
     gardensList[idx] = finalSavedGarden;
   }
 
+  // CRITICAL: invalidate lookup cache immediately after mutating gardensList so gardenTicketKey() computes the NEW address/name!
+  invalidatePerfCaches();
   const unifiedKindergartenTitle = gardenDisplayTitle(finalSavedGarden);
   const unifiedKindergartenKey = gardenTicketKey(finalSavedGarden);
   const unifiedTown = finalSavedGarden.town;
+  const nowIsoAddr = new Date().toISOString();
 
+  const updatedTicketBatch = [];
   ticketIndicesToUpdate.forEach(tIdx => {
     const t = tickets[tIdx];
     if (t.kindergarten !== unifiedKindergartenKey || t.town !== unifiedTown) {
@@ -9230,25 +9372,62 @@ async function saveAddressModal() {
         town: unifiedTown
       };
       tickets[tIdx] = updatedTicket;
-
-      const dbPayload = {
-        id: updatedTicket.id,
-        town: updatedTicket.town,
-        kindergarten: updatedTicket.kindergarten,
-        category: updatedTicket.category,
-        title: updatedTicket.title,
-        description: updatedTicket.description || '',
-        priority: updatedTicket.priority,
-        status: updatedTicket.status,
-        assigned_to: updatedTicket.assigned_to,
-        materials: updatedTicket.materials || [],
-        photo_before: updatedTicket.photo_before || '',
-        photo_after: updatedTicket.photo_after || '',
-        notes: updatedTicket.notes || ''
-      };
-      enqueueOfflineOp({ type: 'upsert_ticket', key: updatedTicket.id, payload: dbPayload });
+      updatedTicketBatch.push(ticketToDbPayload(updatedTicket));
     }
   });
+  if (updatedTicketBatch.length) {
+    enqueueOfflineOp({ type: 'upsert_tickets_batch', key: 'addr_update_' + finalSavedGarden.id, payload: updatedTicketBatch });
+  }
+
+  let schedRemapped = false;
+  upcomingSchedule = upcomingSchedule.map(it => {
+    if (it && affectedGardenIds.has(it.gardenId)) {
+      schedRemapped = true;
+      return {
+        ...it,
+        gardenId: finalSavedGarden.id,
+        gardenName: unifiedKindergartenTitle,
+        town: unifiedTown,
+        region: finalSavedGarden.region || it.region,
+        address: finalSavedGarden.address || '',
+        updated_at: nowIsoAddr
+      };
+    }
+    return it;
+  });
+  if (schedRemapped) {
+    saveUpcomingScheduleLocal();
+    enqueueOfflineOp({ type: 'upsert_directory', key: 'upcoming_schedule', payload: [{ key: 'upcoming_schedule', value: upcomingSchedule, updated_at: nowIsoAddr }] });
+  }
+
+  let shopRemapped = false;
+  shoppingItems = shoppingItems.map(it => {
+    if (it && affectedGardenIds.has(it.gardenId)) {
+      shopRemapped = true;
+      return {
+        ...it,
+        gardenId: finalSavedGarden.id,
+        gardenLabel: unifiedKindergartenTitle,
+        town: unifiedTown,
+        region: finalSavedGarden.region || it.region
+      };
+    }
+    return it;
+  });
+  if (shopRemapped) {
+    enqueueOfflineOp({ type: 'upsert_directory', key: 'shopping_items', payload: [{ key: 'shopping_items', value: shoppingItems, updated_at: nowIsoAddr }] });
+  }
+
+  if (duplicates.length > 0) {
+    if (dailyRoute && Array.isArray(dailyRoute.gardenIds) && dailyRoute.gardenIds.some(id => affectedGardenIds.has(id))) {
+      dailyRoute.gardenIds = Array.from(new Set(dailyRoute.gardenIds.map(id => affectedGardenIds.has(id) ? finalSavedGarden.id : id)));
+      saveDailyRouteState();
+    }
+    if (myInstitutions && Array.isArray(myInstitutions.gardenIds) && myInstitutions.gardenIds.some(id => affectedGardenIds.has(id))) {
+      myInstitutions.gardenIds = Array.from(new Set(myInstitutions.gardenIds.map(id => affectedGardenIds.has(id) ? finalSavedGarden.id : id)));
+      saveMyInstitutionsState();
+    }
+  }
 
   closeAddressModal();
 
@@ -9653,7 +9832,7 @@ function buildBuildingFileHtml(gardenObj, compact = false) {
               <span>📞</span>
               <span>${gardenObj.contact_name ? escapeHtml(gardenObj.contact_name) : 'חייג'}</span>
             </a>
-            ${waPhone ? `<a href="https://wa.me/${escapeAttr(waPhone)}" target="_blank" onclick="event.stopPropagation()" title="שלח וואטסאפ ל${moLbl('requester', 'איש הקשר')}" class="bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 text-[11px] font-extrabold px-2 py-1 rounded-lg transition">💬</a>` : ''}
+            ${waPhone ? `<a href="https://wa.me/${escapeAttr(waPhone)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="שלח וואטסאפ ל${moLbl('requester', 'איש הקשר')}" class="bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 text-[11px] font-extrabold px-2 py-1 rounded-lg transition">💬</a>` : ''}
           </div>
         ` : (gardenObj.contact_name ? `<span class="text-[11px] font-bold text-amber-900">👤 ${escapeHtml(gardenObj.contact_name)}</span>` : '')}
       </div>
@@ -10471,7 +10650,7 @@ function renderDailyRouteModal() {
             <div class="text-base font-extrabold mt-0.5">${moSiteIcon()} ${escapeHtml(gardenDisplayTitle(nextStop.g))}</div>
             <div class="text-[11px] text-teal-100/95">📍 ${escapeHtml(formatGardenAddressInline(nextStop.g, nextStop.g.town))} • ${nextStop.activeTks.length} ${escapeHtml(moLbl('tasks', 'משימות'))} פתוחות</div>
           </div>
-          <a href="${nextStop.nav.wazeUrl}" target="_blank" class="shrink-0 bg-amber-300 hover:bg-amber-200 text-slate-950 font-extrabold text-xs px-3.5 py-2.5 rounded-xl shadow flex items-center gap-1.5 active:scale-95 transition">
+          <a href="${nextStop.nav.wazeUrl}" target="_blank" rel="noopener noreferrer" class="shrink-0 bg-amber-300 hover:bg-amber-200 text-slate-950 font-extrabold text-xs px-3.5 py-2.5 rounded-xl shadow flex items-center gap-1.5 active:scale-95 transition">
             <span>🧭</span>
             <span>נווט ליעד הבא</span>
           </a>
@@ -10499,7 +10678,7 @@ function renderDailyRouteModal() {
         <div class="flex items-center gap-1 shrink-0">
           <button type="button" onclick="moveDailyRouteStop(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-30 text-slate-700 text-xs font-extrabold">▲</button>
           <button type="button" onclick="moveDailyRouteStop(${idx}, 1)" ${idx === stopsData.length - 1 ? 'disabled' : ''} class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-30 text-slate-700 text-xs font-extrabold">▼</button>
-          <a href="${s.nav.wazeUrl}" target="_blank" title="נווט ב-Waze" class="w-7 h-7 rounded-lg bg-sky-50 border border-sky-200 text-sky-800 text-xs font-extrabold flex items-center justify-center">🧭</a>
+          <a href="${s.nav.wazeUrl}" target="_blank" rel="noopener noreferrer" title="נווט ב-Waze" class="w-7 h-7 rounded-lg bg-sky-50 border border-sky-200 text-sky-800 text-xs font-extrabold flex items-center justify-center">🧭</a>
           <button type="button" onclick="removeDailyRouteStop('${escapeAttr(s.g.id)}')" title="הסר מהסבב" class="w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-extrabold">✕</button>
         </div>
       </div>
@@ -10725,7 +10904,7 @@ function computeTruckLoadChecklist() {
     .sort((a, b) => b.pastCount - a.pastCount)
     .slice(0, 8);
   const manualItems = manualList.map((name, idx) => ({
-    key: 'man:' + normalizeMaterialKey(name) + ':' + idx,
+    key: 'man:' + normalizeMaterialKey(name),
     idx,
     name
   }));
@@ -11054,15 +11233,33 @@ function shareTruckChecklistWhatsApp() {
 }
 
 function copyTruckChecklistWhatsApp() {
-  const msg = buildTruckChecklistMessage();
-  if (!msg) return;
-  navigator.clipboard.writeText(msg).then(() => {
+  const payload = buildTruckChecklistMessage();
+  if (!payload) return;
+  const markCopied = () => {
     const btn = document.getElementById('truckLoadCopyBtn');
     if (btn) {
-      btn.textContent = '✅ הועתק!';
-      setTimeout(() => { btn.textContent = '📋 העתק'; }, 2200);
+      btn.textContent = isEnUi() ? '✅ Copied!' : '✅ הועתק!';
+      setTimeout(() => { btn.textContent = isEnUi() ? '📋 Copy' : '📋 העתק'; }, 2200);
     }
-  });
+  };
+  const fallbackCopy = () => {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = payload;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      markCopied();
+    } catch (e) {}
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(payload).then(markCopied).catch(fallbackCopy);
+  } else {
+    fallbackCopy();
+  }
 }
 
 // ==================== EDITABLE SMART MATERIALS DICTIONARY UI ====================
@@ -11117,6 +11314,8 @@ function renderMaterialsDictionaryTab() {
 }
 
 function addMaterialToDictRule(ruleIdx) {
+  if (!isManagerMode()) { openPinUnlockModal(null, 'manager', true); return; }
+  if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
   const rule = materialsDictionary[ruleIdx];
   const inp = document.getElementById('mdAddMatInp-' + ruleIdx);
   const val = (inp ? inp.value : '').trim();
@@ -11131,6 +11330,8 @@ function addMaterialToDictRule(ruleIdx) {
 }
 
 function removeMaterialFromDictRule(ruleIdx, matIdx) {
+  if (!isManagerMode()) { openPinUnlockModal(null, 'manager', true); return; }
+  if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
   const rule = materialsDictionary[ruleIdx];
   if (!rule) return;
   rule.materials.splice(matIdx, 1);
@@ -11140,6 +11341,8 @@ function removeMaterialFromDictRule(ruleIdx, matIdx) {
 }
 
 function addMaterialDictRule() {
+  if (!isManagerMode()) { openPinUnlockModal(null, 'manager', true); return; }
+  if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
   const lbl = (document.getElementById('mdNewLabelInput')?.value || '').trim();
   const cat = document.getElementById('mdNewCatSelect')?.value || 'כללי';
   const kwsRaw = (document.getElementById('mdNewKeywordsInput')?.value || '').trim();
@@ -11171,6 +11374,8 @@ function addMaterialDictRule() {
 }
 
 function deleteMaterialDictRule(idx) {
+  if (!isManagerMode()) { openPinUnlockModal(null, 'manager', true); return; }
+  if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
   const rule = materialsDictionary[idx];
   if (!rule) return;
   if (!confirm(`למחוק את הכלל "${rule.label}" ממילון החומרים?`)) return;
@@ -11181,6 +11386,8 @@ function deleteMaterialDictRule(idx) {
 }
 
 function resetMaterialsDictionaryToDefault() {
+  if (!isManagerMode()) { openPinUnlockModal(null, 'manager', true); return; }
+  if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
   if (!confirm(`לאפס את מילון ה${moLbl('items', 'ציוד והחומרים')} חזרה לברירת המחדל של ${moProfile().name_he}?`)) return;
   materialsDictionary = getTemplateDefaultMaterialsDict();
   try { orgStorageSet('mo_materials_dict_tpl_v1', (window.TenantEngine && window.TenantEngine.getTemplateId) ? window.TenantEngine.getTemplateId() : 'maintenance'); } catch (e) {}
@@ -11216,8 +11423,13 @@ function showExitSwipeToast() {
 function closeTopmostSubModalIfOpen() {
   // Ordered from highest z-index / innermost sub-modal down to main modals
   const subModalClosers = [
-    { id: 'imageModal', close: () => document.getElementById('imageModal')?.classList.add('hidden') },
+    { id: 'imageModal', close: () => { if (typeof closeLightbox === 'function') closeLightbox(); else document.getElementById('imageModal')?.classList.add('hidden'); } },
+    { id: 'borisAssistantModal', close: () => { if (window.BorisAssistant && window.BorisAssistant.closeModal) window.BorisAssistant.closeModal(); } },
+    { id: 'quickJoinTeamModal', close: () => { if (window.TenantEngine && window.TenantEngine.closeQuickJoinModal) window.TenantEngine.closeQuickJoinModal(); } },
     { id: 'customIndustryModal', close: () => { if (window.TenantEngine && window.TenantEngine.closeCustomIndustryModal) window.TenantEngine.closeCustomIndustryModal(); } },
+    { id: 'ownerAuthModal', close: () => { if (window.BillingEngine && window.BillingEngine.closeOwnerAuthModal) window.BillingEngine.closeOwnerAuthModal(); } },
+    { id: 'billingModal', close: () => { if (window.BillingEngine && window.BillingEngine.closeBillingModal) window.BillingEngine.closeBillingModal(); } },
+    { id: 'orgBrandingModal', close: () => { if (window.TenantEngine && window.TenantEngine.closeBrandingModal) window.TenantEngine.closeBrandingModal(); } },
     { id: 'schedulePinModal', close: () => { if (typeof closeSchedulePinModal === 'function') closeSchedulePinModal(); } },
     { id: 'completionCardModal', close: () => { if (typeof closeCompletionCardModal === 'function') closeCompletionCardModal(); } },
     { id: 'teacherTicketUpdateModal', close: () => { if (typeof closeTeacherTicketUpdateModal === 'function') closeTeacherTicketUpdateModal(); } },
@@ -11277,17 +11489,10 @@ function initMobileDoubleBackExitGuard() {
       return;
     }
 
-    // 2. If user is inside "הסבב שלי" and swipes back -> close "הסבב שלי" cleanly to main screen (or require double swipe)
+    // 2. If user is inside "הסבב שלי" and swipes back -> close it cleanly on 1 swipe like other modals
     const drModal = document.getElementById('dailyRouteModal');
     if (drModal && !drModal.classList.contains('hidden')) {
-      if (now - _lastExitSwipeTs < 2400) {
-        _lastExitSwipeTs = 0;
-        document.getElementById('exitAppToastBar')?.classList.add('hidden');
-        closeDailyRouteModal();
-      } else {
-        _lastExitSwipeTs = now;
-        showExitSwipeToast();
-      }
+      closeDailyRouteModal();
       try {
         window.history.pushState({ moGuard: 'trap' }, document.title, window.location.href);
       } catch (e) {}
@@ -11522,7 +11727,19 @@ function getRelevantUpcomingScheduleContext(includePast = false) {
     return { items, allUpcomingCount: allValid.length, needsIdentity: false, scopeLabel: `אזור ${homeRegion}`, allowedRegions: [homeRegion] };
   }
 
-  // Case 6: No identity / region selected yet on this device -> do NOT leak other regions' schedules!
+  // Case 6: If the workspace has only 1 operating region, show its schedule directly without forcing manual region selection!
+  const allRegsNow = getAllRegions();
+  if (allRegsNow.length <= 1) {
+    const soleReg = allRegsNow[0] || '';
+    return {
+      items: allValid,
+      allUpcomingCount: allValid.length,
+      needsIdentity: false,
+      scopeLabel: soleReg ? (isEnUi() ? soleReg : `אזור ${soleReg}`) : '',
+      allowedRegions: soleReg ? [soleReg] : ['ALL']
+    };
+  }
+
   return {
     items: [],
     allUpcomingCount: allValid.length,
@@ -11918,7 +12135,8 @@ function populateUsFormGardens(preferredGardenId = '') {
     sel.value = preferredGardenId;
   } else if (q && list.length > 0) {
     sel.value = list[0].id;
-    onUsFormGardenChange();
+    renderUsFormTicketsPicker();
+    syncUsAutoTicketBoxUi();
     return;
   } else if (prevVal && list.some(g => g.id === prevVal)) {
     sel.value = prevVal;
@@ -12193,6 +12411,7 @@ function renderUsFormTicketsPicker() {
 
 async function submitUpcomingScheduleItem(e) {
   e.preventDefault();
+  if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
   if (!scheduleEditUnlocked) {
     openSchedulePinModal();
     return;
@@ -12387,6 +12606,7 @@ function startEditUpcomingScheduleItem(itemId) {
 }
 
 async function toggleUpcomingScheduleItemDone(itemId) {
+  if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
   const idx = upcomingSchedule.findIndex(x => x.id === itemId);
   if (idx < 0) return;
   await flushPreviousUndoIfPending();
@@ -12602,6 +12822,7 @@ function removeDeletedTicketFromUpcomingSchedule(ticketId) {
 }
 
 async function deleteUpcomingScheduleItem(itemId) {
+  if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
   if (!scheduleEditUnlocked) {
     openSchedulePinModal(() => deleteUpcomingScheduleItem(itemId));
     return;
@@ -12687,8 +12908,8 @@ function buildScheduleItemCardHtml(item, options = {}) {
         </div>
 
         <div class="flex items-center gap-1 shrink-0">
-          ${(canOpenTicket && nav) ? `<a href="${nav.wazeUrl}" target="_blank" onclick="event.stopPropagation()" title="נווט ב-Waze" class="w-7 h-7 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 text-xs font-extrabold flex items-center justify-center">🧭</a>` : ''}
-          ${(canOpenTicket && gObj && gObj.id) ? `<button type="button" onclick="event.stopPropagation(); toggleGardenInDailyRoute('${escapeAttr(gObj.id)}'); renderUpcomingScheduleTopBanner();" title="${inRoute ? `ב${moLbl('routeShort', 'מסלול')} היום` : `הוסף ל${moLbl('routeShort', 'מסלול')} היום`}" class="w-7 h-7 rounded-lg border text-xs font-extrabold flex items-center justify-center ${inRoute ? 'bg-teal-700 text-white border-teal-700' : 'bg-slate-50 hover:bg-teal-50 text-teal-900 border-slate-200'}">🚐</button>` : ''}
+          ${(canOpenTicket && nav) ? `<a href="${nav.wazeUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="נווט ב-Waze" class="w-7 h-7 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 text-xs font-extrabold flex items-center justify-center">🧭</a>` : ''}
+          ${(canOpenTicket && gObj && gObj.id) ? `<button type="button" onclick="event.stopPropagation(); toggleGardenInDailyRoute('${escapeAttr(gObj.id)}'); renderUpcomingScheduleTopBanner(); renderUpcomingScheduleModalList();" title="${inRoute ? `ב${moLbl('routeShort', 'מסלול')} היום` : `הוסף ל${moLbl('routeShort', 'מסלול')} היום`}" class="w-7 h-7 rounded-lg border text-xs font-extrabold flex items-center justify-center ${inRoute ? 'bg-teal-700 text-white border-teal-700' : 'bg-slate-50 hover:bg-teal-50 text-teal-900 border-slate-200'}">🚐</button>` : ''}
           ${(canOpenTicket || canEdit) ? `<button type="button" onclick="event.stopPropagation(); toggleUpcomingScheduleItemDone('${escapeAttr(item.id)}')" title="${item.done ? 'החזר לפעיל' : 'סמן כבוצע'}" class="w-7 h-7 rounded-lg border text-xs font-extrabold flex items-center justify-center ${item.done ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'}">✓</button>` : ''}
         </div>
       </div>
@@ -12851,7 +13072,7 @@ function shareUpcomingScheduleWhatsApp() {
   const includePast = Boolean(document.getElementById('usIncludePastCheckbox')?.checked);
   const today = getIsoDateWithOffset(0);
   let items = [];
-  if (scheduleEditUnlocked) {
+  if (scheduleEditUnlocked || (editMode === 'teacher' && hasSavedSchedulePinUnlock())) {
     const regFilter = document.getElementById('usListRegionFilter')?.value || 'ALL';
     items = upcomingSchedule.filter(it => (includePast || it.date >= today) && (regFilter === 'ALL' || it.region === regFilter));
   } else {

@@ -1,5 +1,5 @@
 // MultiOrder Service Worker v2.0 (Atomic Core + Cache-First Versioned JS + Lie-Fi Timeout + Offline CDN Support)
-const CACHE_VERSION = 'v34';
+const CACHE_VERSION = 'v36';
 const SHELL_CACHE = `multiorder-shell-${CACHE_VERSION}`;
 const CDN_CACHE = `multiorder-cdn-${CACHE_VERSION}`;
 
@@ -19,6 +19,10 @@ const CORE_SHELL_ASSETS = [
 
 // Secondary pages & icons: best-effort precache (won't block install if one fails)
 const OPTIONAL_ASSETS = [
+  './boris-offline.js',
+  './mod-scanner.js',
+  './mod-cards.js',
+  './mod-map.js',
   './icon.svg',
   './icon-192.png',
   './icon-512.png',
@@ -27,7 +31,9 @@ const OPTIONAL_ASSETS = [
   './terms.html',
   './privacy.html',
   './refund.html',
-  './delete-account.html'
+  './delete-account.html',
+  './pages-common.css',
+  './pages-lang.js'
 ];
 
 // External static library CDNs safe to cache for true offline field resilience (NEVER cache Supabase API, geocoding, or map tiles)

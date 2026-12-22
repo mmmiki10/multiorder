@@ -445,7 +445,6 @@ window.I18n = (function () {
     'גרור באצבע/עכבר סביב כל קריאה בנפרד (או סביב טבלת הליקויים)': 'Drag with finger or mouse to frame each issue (or the defects table)',
     '↻ סובב': '↻ Rotate',
     '↩️ מחק אחרונה': '↩️ Undo Last',
-    '🗑️ נקה הכל': '🗑️ Clear All',
     '✨ חידוד ניגודיות שחור-לבן (מומלץ)': '✨ High-Contrast B&W Enhancement (Recommended)',
     '➕ צרף לסריקה קיימת (מעמודים קודמים)': '➕ Append to Existing Scan (Multi-Page)',
     '🔍 סרוק את כל העמוד': '🔍 Scan Full Page',
@@ -818,7 +817,6 @@ window.I18n = (function () {
     'מלאי כללי / רכב': 'General Stock / Vehicle',
     'סל המחזור ריק — כל קריאה שתימחק בעתיד תישמר כאן אוטומטית לשחזור.': 'Trash is empty — any deleted items will appear here for easy recovery.',
     'עדיין לא נשמרו נקודות שחזור בציר הזמן': 'No restore snapshots saved yet',
-    'היום': 'Today',
     'אתמול': 'Yesterday',
     'לפני יומיים': '2d ago',
     'שמור': 'Save',
@@ -987,7 +985,6 @@ window.I18n = (function () {
     [/^🏠 רק\s+(.+)$/, '🏠 Only $1'],
     [/^🏠 אזור\s+(.+)$/, '🏠 $1'],
     [/^🗺️ אזור\s+(.+)$/, '🗺️ $1'],
-    [/^אזור\s+(.+)$/, '$1'],
     [/^🏠 אוטומטי לפי אזור הבית שלי(.*)$/, '🏠 Auto (by my Home Region$1)'],
     [/^🏠 לפתיחה ישירה על האזור שלך, בחר אזור בית:$/, '🏠 Set a Home Region to open straight to your area:'],
     [/^בחר אזור בית\.\.\.$/, 'Select Home Region...'],
@@ -1094,23 +1091,12 @@ window.I18n = (function () {
     [/^הועבר אל\s+(.+)$/, 'Transferred to $1']
   ];
 
-  // Partial cleanup replacements for mixed-template sentences when in English
+  // Safe UI-only cleanup replacements (never mangles freeform Hebrew user text)
   const MIXED_CLEANUP_EN = [
     ['כל היעדים', 'All Destinations'],
     ['כל הנכסים', 'All Properties'],
     ['כל האתרים', 'All Sites'],
     ['כל הגינות', 'All Properties'],
-    ['רק עם ', 'Only with '],
-    ['עם ', 'With '],
-    ['פתוחות', 'Open'],
-    ['פעילות', 'Active'],
-    ['סגורות', 'Completed'],
-    ['בטיפול', 'In Progress'],
-    ['הושלמו', 'Completed'],
-    ['מוסדות', 'Sites'],
-    ['מוסד', 'Site'],
-    ['קריאות', 'Jobs'],
-    ['קריאה', 'Job'],
     ['אזור:', 'Region:'],
     ['יישוב:', 'City:'],
     ['כתובת:', 'Address:'],
@@ -1176,10 +1162,12 @@ window.I18n = (function () {
     if (!/[\u0590-\u05FF◀]/.test(trimmed)) return raw;
 
     if (EXACT_EN[trimmed]) {
-      return raw.replace(trimmed, EXACT_EN[trimmed]);
+      const mapped = EXACT_EN[trimmed];
+      return raw.replace(trimmed, () => mapped);
     }
     if (ATTR_EN[trimmed]) {
-      return raw.replace(trimmed, ATTR_EN[trimmed]);
+      const mapped = ATTR_EN[trimmed];
+      return raw.replace(trimmed, () => mapped);
     }
 
     for (let i = 0; i < REGEX_EN.length; i++) {
@@ -1189,14 +1177,16 @@ window.I18n = (function () {
         if (/[\u0590-\u05FF◀]/.test(res)) {
           res = applyMixedCleanup(res);
         }
-        return raw.replace(trimmed, res);
+        return raw.replace(trimmed, () => res);
       }
     }
 
-    // Fallback cleanup for partially translated mixed strings
-    const cleaned = applyMixedCleanup(trimmed);
-    if (cleaned !== trimmed) {
-      return raw.replace(trimmed, cleaned);
+    // Fallback cleanup only for short UI labels (<= 40 chars) so user paragraphs are never mangled
+    if (trimmed.length <= 40) {
+      const cleaned = applyMixedCleanup(trimmed);
+      if (cleaned !== trimmed) {
+        return raw.replace(trimmed, () => cleaned);
+      }
     }
     return raw;
   }
@@ -1270,12 +1260,16 @@ window.I18n = (function () {
   }
 
   function normalizePhoneForWa(rawPhone) {
-    const digits = String(rawPhone || '').replace(/[^0-9]/g, '');
+    const rawStr = String(rawPhone || '').trim();
+    const digits = rawStr.replace(/[^0-9]/g, '');
     if (!digits) return '';
-    if (digits.startsWith('972') || (digits.startsWith('1') && digits.length === 11)) return digits;
-    if (digits.startsWith('05') && digits.length === 10) return '972' + digits.slice(1);
+    if (rawStr.startsWith('+') && digits.length >= 10) return digits;
+    if (digits.startsWith('972') && digits.length >= 11) return digits;
+    if (digits.startsWith('1') && digits.length === 11) return digits;
+    if ((digits.startsWith('05') || digits.startsWith('07')) && digits.length === 10) return '972' + digits.slice(1);
+    if (/^0[23489]\d{7}$/.test(digits)) return '972' + digits.slice(1);
+    if (digits.length === 10 && /^[2-9]/.test(digits)) return '1' + digits;
     if (digits.startsWith('0') && !isEn()) return '972' + digits.slice(1);
-    if (isEn() && digits.length === 10 && /^[2-9]/.test(digits)) return '1' + digits;
     return isEn() ? digits : ('972' + digits);
   }
 
@@ -1294,13 +1288,14 @@ window.I18n = (function () {
           const parent = node.parentElement;
           if (!parent) return;
           const tag = parent.tagName;
-          if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'CODE' || tag === 'PRE') return;
+          if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'CODE' || tag === 'PRE' || tag === 'TEXTAREA') return;
           if (parent.closest && parent.closest('[data-no-i18n]')) return;
 
           if (enMode) {
             const cur = node.nodeValue || '';
             if (/[\u0590-\u05FF◀]/.test(cur)) {
-              if (node.__moHeOrig === undefined || cur !== node.__moLastTranslated) {
+              const isTempFeedback = cur.trim() === '✅ הועתק!' || cur.trim() === '✅ קישור צוות הועתק!';
+              if (!isTempFeedback && (node.__moHeOrig === undefined || cur !== node.__moLastTranslated)) {
                 node.__moHeOrig = cur;
               }
               const translated = tr(cur);
@@ -1351,15 +1346,35 @@ window.I18n = (function () {
     }
   }
 
+  let pendingNodes = new Set();
+
   function startObserver() {
     if (observer || !document.body) return;
-    observer = new MutationObserver(() => {
+    observer = new MutationObserver((mutations) => {
       if (!isEn() || isApplying) return;
+      for (let i = 0; i < mutations.length; i++) {
+        const added = mutations[i].addedNodes;
+        for (let j = 0; j < added.length; j++) {
+          const nd = added[j];
+          if (nd && (nd.nodeType === 1 || nd.nodeType === 3)) {
+            pendingNodes.add(nd);
+          }
+        }
+      }
+      if (!pendingNodes.size) return;
       if (observerTimer) clearTimeout(observerTimer);
       observerTimer = setTimeout(() => {
         observerTimer = null;
-        if (isEn()) translateSubtree(document.body);
-      }, 25);
+        if (!isEn()) { pendingNodes.clear(); return; }
+        const batch = Array.from(pendingNodes);
+        pendingNodes.clear();
+        for (let i = 0; i < batch.length; i++) {
+          const nd = batch[i];
+          if (nd && nd.isConnected) {
+            translateSubtree(nd);
+          }
+        }
+      }, 45);
     });
     observer.observe(document.body, { childList: true, subtree: true, characterData: false });
   }
@@ -1425,9 +1440,8 @@ window.I18n = (function () {
     }
     if (window.BillingEngine && window.BillingEngine.refreshUi) {
       window.BillingEngine.refreshUi();
-      const bModal = document.getElementById('billingModal');
-      if (bModal && !bModal.classList.contains('hidden')) {
-        window.BillingEngine.openBillingModal();
+      if (window.BillingEngine.reRenderIfOpen) {
+        window.BillingEngine.reRenderIfOpen();
       }
     }
     if (window.BorisAssistant && window.BorisAssistant.refreshUi) {
