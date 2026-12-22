@@ -2255,10 +2255,9 @@ function validatePersistentAuthAgainstActivePins() {
     try {
       orgStorageRemove(STORAGE_KEY_PERSISTENT_SCHEDULE_UNLOCK);
       orgSessionRemove(SESSION_SCHEDULE_EDIT_KEY);
-    orgStorageRemove(STORAGE_KEY_PERSISTENT_SCHEDULE_UNLOCK);
     } catch (e) {}
     if (!isManagerMode() && scheduleEditUnlocked) {
-      lockScheduleEditMode();
+      lockScheduleEditMode(true);
     }
   }
   const saved = readPersistentAuth();
@@ -2882,6 +2881,7 @@ function lockEditMode() {
     orgSessionRemove(SESSION_DAILY_ROUTE_OPEN_KEY);
     orgSessionRemove(SESSION_DAILY_ROUTE_TAB_KEY);
     orgSessionRemove(SESSION_SCHEDULE_EDIT_KEY);
+    orgStorageRemove(STORAGE_KEY_PERSISTENT_SCHEDULE_UNLOCK);
   } catch (e) {}
   clearPersistentAuth();
   clearUnlockedRoles();
@@ -11647,13 +11647,15 @@ function submitSchedulePinUnlock(e) {
   }
 }
 
-function lockScheduleEditMode() {
+function lockScheduleEditMode(clearSavedAuth = false) {
   scheduleEditUnlocked = false;
   editingScheduleItemId = null;
-  try {
-    orgStorageRemove(STORAGE_KEY_PERSISTENT_SCHEDULE_UNLOCK);
-    orgSessionRemove(SESSION_SCHEDULE_EDIT_KEY);
-  } catch (e) {}
+  if (clearSavedAuth) {
+    try {
+      orgStorageRemove(STORAGE_KEY_PERSISTENT_SCHEDULE_UNLOCK);
+      orgSessionRemove(SESSION_SCHEDULE_EDIT_KEY);
+    } catch (e) {}
+  }
   updateUpcomingScheduleMenuUi();
   syncUpcomingScheduleModalModeUi();
   renderUpcomingScheduleModalList();
@@ -11739,6 +11741,7 @@ function syncUpcomingScheduleModalModeUi() {
   const formBox = document.getElementById('usEditFormBox');
   const listRegFilter = document.getElementById('usListRegionFilter');
 
+  const isScheduleAuthorized = isManagerMode() || hasSavedSchedulePinUnlock();
   if (scheduleEditUnlocked) {
     if (modeBadge) {
       modeBadge.textContent = '🔓 מצב עריכה';
@@ -11756,11 +11759,11 @@ function syncUpcomingScheduleModalModeUi() {
       modeBadge.className = 'text-[10px] font-extrabold bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded-full';
     }
     if (toggleBtn) {
-      toggleBtn.textContent = '🔒 עריכת לו״ז';
+      toggleBtn.textContent = isScheduleAuthorized ? '🔓 פתח עריכה' : '🔒 עריכת לו״ז';
       toggleBtn.className = 'bg-indigo-700 hover:bg-indigo-800 text-white text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl shadow-xs transition';
     }
     if (formBox) formBox.classList.add('hidden');
-    if (listRegFilter) listRegFilter.classList.add('hidden');
+    if (listRegFilter) listRegFilter.classList.toggle('hidden', !(editMode === 'teacher' && isScheduleAuthorized));
   }
 }
 
@@ -12710,7 +12713,7 @@ function renderUpcomingScheduleModalList() {
   let itemsToShow = [];
   let scopeHint = '';
 
-  if (scheduleEditUnlocked) {
+  if (scheduleEditUnlocked || (editMode === 'teacher' && hasSavedSchedulePinUnlock())) {
     const regFilter = document.getElementById('usListRegionFilter')?.value || 'ALL';
     itemsToShow = upcomingSchedule
       .filter(it => (includePast || (it.date && it.date >= today)) && (regFilter === 'ALL' || it.region === regFilter))
