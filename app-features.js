@@ -2057,11 +2057,6 @@ function renderAll() {
   if (typeof updateFeedbackFabUi === 'function') {
     updateFeedbackFabUi();
   }
-  if (typeof syncMainSearchClearBtn === 'function') {
-    syncMainSearchClearBtn('teacherSearchInput', 'teacherSearchClearBtn');
-    syncMainSearchClearBtn('techSearchInput', 'techSearchClearBtn');
-    syncMainSearchClearBtn('leadSearchInput', 'leadSearchClearBtn');
-  }
   if (typeof renderSampleDataBanner === 'function') {
     renderSampleDataBanner();
   }
@@ -5896,29 +5891,6 @@ function updateFeedbackFabUi() {
   btn.title = en ? 'Send feedback / Report issue' : 'שלח משוב / דווח על תקלה';
   const lbl = document.getElementById('feedbackFabLabel');
   if (lbl) lbl.textContent = en ? 'Feedback' : 'משוב';
-  const menuLbl = document.getElementById('menuFeedbackBtnLabel');
-  if (menuLbl) menuLbl.textContent = en ? 'Send Feedback / Report Issue' : 'שלח משוב / דווח על תקלה';
-}
-
-function syncMainSearchClearBtn(inputId, btnId) {
-  const inp = document.getElementById(inputId);
-  const btn = document.getElementById(btnId);
-  if (!inp || !btn) return;
-  const hasVal = Boolean(String(inp.value || '').trim());
-  btn.classList.toggle('hidden', !hasVal);
-  const en = isEnUi();
-  btn.classList.toggle('left-2', !en);
-  btn.classList.toggle('right-2', en);
-}
-
-function clearMainSearchInput(inputId, btnId, renderFn) {
-  const inp = document.getElementById(inputId);
-  if (inp) {
-    inp.value = '';
-    inp.focus();
-  }
-  syncMainSearchClearBtn(inputId, btnId);
-  if (typeof renderFn === 'function') renderFn();
 }
 
 function openAppFeedbackModal(defaultCat = 'idea') {
@@ -5968,7 +5940,7 @@ function setAppFeedbackCategory(cat) {
 }
 
 function getAppFeedbackDefaultContact() {
-  // Always start empty — never prefill or expose owner/user email automatically
+  // Always start empty so neither the owner's email nor any personal contact is auto-filled or exposed
   return '';
 }
 
@@ -6044,7 +6016,7 @@ function renderAppFeedbackModal(successState = null) {
       <!-- Optional Contact -->
       <div class="space-y-1">
         <label for="appFeedbackContactInp" class="block text-xs font-bold text-slate-600">${en ? 'Name / Email / Phone (optional):' : 'שם / טלפון / מייל לחזרה (אופציונלי):'}</label>
-        <input id="appFeedbackContactInp" name="mo_v44_fbContact" type="text" autocomplete="off" data-lpignore="true" maxlength="120" value="" placeholder="${en ? 'Optional — in case we want to follow up' : 'אופציונלי — אם תרצה שנחזור אליך'}" class="w-full bg-slate-50 border border-slate-200 focus:border-teal-600 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
+        <input id="appFeedbackContactInp" type="text" maxlength="120" value="${escapeAttr(defaultContact)}" placeholder="${en ? 'Optional — in case we want to follow up' : 'אופציונלי — אם תרצה שנחזור אליך'}" class="w-full bg-slate-50 border border-slate-200 focus:border-teal-600 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
       </div>
 
       <!-- Error / Fallback Box -->
@@ -6155,3 +6127,99 @@ async function submitAppFeedbackForm(e) {
     }
   }
 }
+
+
+// ==================== SILENT FIELD ERROR LOGGER (v44) ====================
+(function initSilentFieldErrorLogger() {
+  if (typeof window === 'undefined' || window.__moErrorLoggerInit) return;
+  window.__moErrorLoggerInit = true;
+
+  const MAX_ERRORS_PER_SESSION = 6;
+  const sentSignatures = new Set();
+  let sentCount = 0;
+
+  function shouldIgnoreNoise(msg, stack) {
+    const m = String(msg || '').toLowerCase();
+    const s = String(stack || '').toLowerCase();
+    if (!m && !s) return true;
+    if (m === 'script error.' || m === 'script error') return true;
+    if (m.includes('resizeobserver loop')) return true;
+    if (m.includes('aborterror') || m.includes('the user aborted a request')) return true;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+    if (m.includes('failed to fetch') || m.includes('load failed') || m.includes('networkerror')) return true;
+    if (s.includes('chrome-extension://') || s.includes('moz-extension://')) return true;
+    return false;
+  }
+
+  function reportFieldError(payload) {
+    try {
+      if (sentCount >= MAX_ERRORS_PER_SESSION) return;
+      if (typeof sb === 'undefined' || !sb) return;
+
+      const msg = String(payload.message || '').trim().slice(0, 1200);
+      const stack = String(payload.stack || '').trim().slice(0, 2500);
+      if (shouldIgnoreNoise(msg, stack)) return;
+
+      const sig = `${payload.error_type}|${msg.slice(0, 160)}|${payload.source || ''}|${payload.lineno || 0}`;
+      if (sentSignatures.has(sig)) return;
+      sentSignatures.add(sig);
+      sentCount++;
+
+      const verEl = document.querySelector('[data-app-version]');
+      const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v44)';
+      const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent.slice(0, 180) : '';
+      const screenTxt = `${window.innerWidth}x${window.innerHeight}`;
+
+      const row = {
+        error_type: String(payload.error_type || 'js_error').slice(0, 40),
+        message: msg || 'Unknown error',
+        source: String(payload.source || '').slice(0, 300),
+        lineno: Number(payload.lineno) || 0,
+        colno: Number(payload.colno) || 0,
+        stack: stack,
+        role: (typeof editMode !== 'undefined' ? String(editMode) : 'unknown').slice(0, 40),
+        org_id: (typeof getCurrentOrgId === 'function' ? String(getCurrentOrgId()) : '').slice(0, 80),
+        app_version: appVer.slice(0, 60),
+        lang: (typeof isEnUi === 'function' && isEnUi()) ? 'en' : 'he',
+        device_info: `${screenTxt} | ${ua}`.slice(0, 240),
+        page_url: String(window.location ? (window.location.pathname + window.location.hash) : '').slice(0, 240)
+      };
+
+      Promise.resolve(sb.from('app_errors').insert([row])).catch(() => {});
+    } catch (_) {
+      // Never disturb the user in the field
+    }
+  }
+
+  window.addEventListener('error', (event) => {
+    try {
+      if (!event || !event.message) return;
+      reportFieldError({
+        error_type: 'js_error',
+        message: event.message,
+        source: event.filename || '',
+        lineno: event.lineno || 0,
+        colno: event.colno || 0,
+        stack: (event.error && event.error.stack) ? String(event.error.stack) : ''
+      });
+    } catch (_) {}
+  });
+
+  window.addEventListener('unhandledrejection', (event) => {
+    try {
+      const reason = event ? event.reason : null;
+      const msg = reason instanceof Error
+        ? reason.message
+        : (typeof reason === 'string' ? reason : (reason && reason.message ? String(reason.message) : 'Unhandled Promise Rejection'));
+      const stack = reason instanceof Error && reason.stack ? String(reason.stack) : '';
+      reportFieldError({
+        error_type: 'unhandled_rejection',
+        message: msg,
+        source: '',
+        lineno: 0,
+        colno: 0,
+        stack: stack
+      });
+    } catch (_) {}
+  });
+})();
