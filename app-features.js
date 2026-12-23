@@ -1885,7 +1885,7 @@ function renderTeacherView() {
   let html = '';
   regionMap.forEach((rNode) => {
     const regName = rNode.region;
-    const rCollapsed = hasSearchFilter ? false : isRegionCollapsed(regName);
+    const rCollapsed = isRegionCollapsed(regName);
 
     html += `
       <div class="bg-slate-200/70 rounded-2xl p-2.5 border border-slate-300/80 space-y-2.5">
@@ -1906,7 +1906,7 @@ function renderTeacherView() {
       rNode.towns.forEach((tNode) => {
         const townName = tNode.town;
         const townKey = regName + '::' + townName;
-        const tCollapsed = hasSearchFilter ? false : isTownCollapsed(townKey);
+        const tCollapsed = isTownCollapsed(townKey);
 
         html += `
           <div class="space-y-2">
@@ -1936,7 +1936,7 @@ function renderTeacherView() {
             .forEach(({ g, tickets: gTickets, activeCount, inProgCount, doneCount }) => {
               const label = gardenDisplayTitle(g);
               const gardenCollapseKey = townKey + '::' + g.id;
-              const gCollapsed = hasSearchFilter ? false : isGardenCollapsed(gardenCollapseKey);
+              const gCollapsed = isGardenCollapsed(gardenCollapseKey);
               const sortedTickets = sortTicketsByMode(gTickets, 'priority_desc');
               const isPinned = !g._isSynthetic && isGardenPinnedByTeacher(g.id);
 
@@ -2322,7 +2322,7 @@ function renderGroupedTickets(ticketList, isLeadMode = false, sortMode = 'priori
   sortedRegions.forEach(rNode => {
     const hasSearchFilter = Boolean((scopeFilters.search || '').trim());
     const isHomeReg = Boolean(homeRegion && rNode.region === homeRegion);
-    const rCollapsed = hasSearchFilter ? false : isRegionCollapsed(rNode.region);
+    const rCollapsed = isRegionCollapsed(rNode.region);
     const regMgrObjs = getManagersForRegion(rNode.region);
     const mgrs = regMgrObjs.map(m => m.name).join(', ');
     const regTeamStaff = getStaffForRegion(rNode.region);
@@ -2356,7 +2356,7 @@ function renderGroupedTickets(ticketList, isLeadMode = false, sortMode = 'priori
 
       sortedTowns.forEach(tNode => {
         const townKey = rNode.region + '::' + tNode.town;
-        const tCollapsed = hasSearchFilter ? false : isTownCollapsed(townKey);
+        const tCollapsed = isTownCollapsed(townKey);
         const townUrgentCount = tNode.allTickets.filter(t => t.status !== 'טופלה' && t.priority === 'דחופה').length;
         const gardensWithActive = Array.from(tNode.gardens.values()).filter(g => g.tickets.some(tk => tk.status !== 'טופלה')).length;
 
@@ -2400,7 +2400,7 @@ function renderGroupedTickets(ticketList, isLeadMode = false, sortMode = 'priori
             const urgentCount = sortedTickets.filter(t => t.status !== 'טופלה' && t.priority === 'דחופה').length;
             const hasUrgent = urgentCount > 0;
             const gardenCollapseKey = townKey + '::' + gNode.key;
-            const gCollapsed = hasSearchFilter ? false : isGardenCollapsed(gardenCollapseKey);
+            const gCollapsed = isGardenCollapsed(gardenCollapseKey);
             const inRoute = gardenIdForEdit ? isGardenInDailyRoute(gardenIdForEdit) : false;
 
             html += `
