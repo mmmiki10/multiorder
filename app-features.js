@@ -5864,3 +5864,253 @@ async function clearSampleDemoData() {
     ? '✅ Sample data cleared! Your workspace is clean and ready for real sites.'
     : '✅ נתוני ההדגמה נוקו! המערכת נקייה ומוכנה לאתרים האמיתיים שלך.');
 }
+
+
+// ==================== IN-APP FEEDBACK & BUG REPORT MODAL (v42) ====================
+let _moFeedbackRating = 5;
+let _moFeedbackCategory = 'idea';
+let _moFeedbackSubmitting = false;
+
+function openAppFeedbackModal(defaultCat = 'idea') {
+  _moFeedbackRating = 5;
+  _moFeedbackCategory = ['bug', 'idea', 'general'].includes(defaultCat) ? defaultCat : 'idea';
+  _moFeedbackSubmitting = false;
+  renderAppFeedbackModal();
+  document.getElementById('appFeedbackModal')?.classList.remove('hidden');
+  setTimeout(() => {
+    document.getElementById('appFeedbackMessageInp')?.focus();
+  }, 80);
+}
+
+function closeAppFeedbackModal() {
+  document.getElementById('appFeedbackModal')?.classList.add('hidden');
+}
+
+function setAppFeedbackRating(stars) {
+  _moFeedbackRating = Math.max(1, Math.min(5, Number(stars) || 5));
+  for (let i = 1; i <= 5; i++) {
+    const btn = document.getElementById('fbStarBtn_' + i);
+    if (!btn) continue;
+    const active = i <= _moFeedbackRating;
+    btn.className = active
+      ? 'w-10 h-10 rounded-xl bg-amber-100 border-2 border-amber-400 text-xl flex items-center justify-center scale-105 transition'
+      : 'w-10 h-10 rounded-xl bg-slate-50 border border-slate-200 text-xl opacity-45 hover:opacity-80 flex items-center justify-center transition';
+  }
+  const lbl = document.getElementById('appFeedbackRatingLabel');
+  if (lbl) {
+    const en = isEnUi();
+    const mapHe = { 1: 'גרוע מאוד', 2: 'טעון שיפור', 3: 'בסדר', 4: 'טוב מאוד', 5: 'מעולה!' };
+    const mapEn = { 1: 'Poor', 2: 'Needs work', 3: 'Okay', 4: 'Very good', 5: 'Excellent!' };
+    lbl.textContent = (en ? mapEn : mapHe)[_moFeedbackRating] || '';
+  }
+}
+
+function setAppFeedbackCategory(cat) {
+  _moFeedbackCategory = ['bug', 'idea', 'general'].includes(cat) ? cat : 'idea';
+  ['bug', 'idea', 'general'].forEach(c => {
+    const btn = document.getElementById('fbCatBtn_' + c);
+    if (!btn) return;
+    const active = c === _moFeedbackCategory;
+    btn.className = active
+      ? 'py-2 px-2 rounded-xl border-2 border-teal-600 bg-teal-50 text-teal-950 text-xs font-extrabold transition'
+      : 'py-2 px-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition';
+  });
+}
+
+function getAppFeedbackDefaultContact() {
+  try {
+    if (window.BillingEngine && window.BillingEngine.getOwnerUser) {
+      const u = window.BillingEngine.getOwnerUser();
+      if (u && u.email) return String(u.email).trim();
+    }
+  } catch (e) {}
+  try {
+    const org = window.TenantEngine && window.TenantEngine.getActiveOrg ? window.TenantEngine.getActiveOrg() : null;
+    if (org && org.owner_email) return String(org.owner_email).trim();
+  } catch (e) {}
+  return '';
+}
+
+function renderAppFeedbackModal(successState = null) {
+  const card = document.getElementById('appFeedbackModalCard');
+  if (!card) return;
+  const en = isEnUi();
+
+  if (successState && successState.ok) {
+    card.innerHTML = `
+      <div class="text-center py-4 space-y-3">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 text-emerald-700 text-3xl flex items-center justify-center shadow-xs">✅</div>
+        <h3 class="text-lg font-extrabold text-slate-900">${en ? 'Thank you for your feedback!' : 'תודה רבה על המשוב!'}</h3>
+        <p class="text-xs sm:text-sm font-semibold text-slate-600 leading-relaxed">
+          ${en
+            ? 'Your message has been saved directly for the developer and helps us make MultiOrder better.'
+            : 'ההודעה שלך נשמרה אצלנו במערכת ועוזרת לנו לשפר את האפליקציה כל הזמן.'}
+        </p>
+        <button type="button" onclick="closeAppFeedbackModal()" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-extrabold text-sm py-3 rounded-xl shadow transition">
+          ${en ? 'Back to App' : 'חזרה לאפליקציה'}
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  const defaultContact = getAppFeedbackDefaultContact();
+  const mapHe = { 1: 'גרוע מאוד', 2: 'טעון שיפור', 3: 'בסדר', 4: 'טוב מאוד', 5: 'מעולה!' };
+  const mapEn = { 1: 'Poor', 2: 'Needs work', 3: 'Okay', 4: 'Very good', 5: 'Excellent!' };
+
+  card.innerHTML = `
+    <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+      <div class="flex items-center gap-2.5">
+        <span class="w-10 h-10 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center text-xl">💬</span>
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">${en ? 'Send Feedback' : 'שליחת משוב / דיווח תקלה'}</h3>
+          <p class="text-[11px] font-semibold text-slate-500">${en ? 'Help us improve MultiOrder' : 'מצאת תקלה או יש רעיון לשיפור? ספר לנו בדקה'}</p>
+        </div>
+      </div>
+      <button type="button" onclick="closeAppFeedbackModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold flex items-center justify-center transition">✕</button>
+    </div>
+
+    <form id="appFeedbackForm" onsubmit="submitAppFeedbackForm(event)" class="space-y-3.5">
+      <!-- Rating -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-extrabold text-slate-700">${en ? 'How is your experience so far?' : 'איך החוויה שלך עד עכשיו?'}</label>
+          <span id="appFeedbackRatingLabel" class="text-[11px] font-extrabold text-amber-700">${escapeHtml((en ? mapEn : mapHe)[_moFeedbackRating])}</span>
+        </div>
+        <div class="flex items-center justify-center gap-2">
+          ${[1, 2, 3, 4, 5].map(i => `
+            <button type="button" id="fbStarBtn_${i}" onclick="setAppFeedbackRating(${i})" class="${i <= _moFeedbackRating ? 'w-10 h-10 rounded-xl bg-amber-100 border-2 border-amber-400 text-xl flex items-center justify-center scale-105 transition' : 'w-10 h-10 rounded-xl bg-slate-50 border border-slate-200 text-xl opacity-45 hover:opacity-80 flex items-center justify-center transition'}">⭐</button>
+          `).join('')}
+        </div>
+      </div>
+
+      <!-- Category -->
+      <div class="space-y-1.5">
+        <label class="block text-xs font-extrabold text-slate-700">${en ? 'Topic:' : 'נושא הפנייה:'}</label>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button type="button" id="fbCatBtn_bug" onclick="setAppFeedbackCategory('bug')" class="${_moFeedbackCategory === 'bug' ? 'py-2 px-2 rounded-xl border-2 border-teal-600 bg-teal-50 text-teal-950 text-xs font-extrabold transition' : 'py-2 px-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition'}">🐞 ${en ? 'Bug' : 'תקלה'}</button>
+          <button type="button" id="fbCatBtn_idea" onclick="setAppFeedbackCategory('idea')" class="${_moFeedbackCategory === 'idea' ? 'py-2 px-2 rounded-xl border-2 border-teal-600 bg-teal-50 text-teal-950 text-xs font-extrabold transition' : 'py-2 px-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition'}">💡 ${en ? 'Idea' : 'שיפור'}</button>
+          <button type="button" id="fbCatBtn_general" onclick="setAppFeedbackCategory('general')" class="${_moFeedbackCategory === 'general' ? 'py-2 px-2 rounded-xl border-2 border-teal-600 bg-teal-50 text-teal-950 text-xs font-extrabold transition' : 'py-2 px-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition'}">⭐ ${en ? 'General' : 'כללי'}</button>
+        </div>
+      </div>
+
+      <!-- Message -->
+      <div class="space-y-1">
+        <label for="appFeedbackMessageInp" class="block text-xs font-extrabold text-slate-700">${en ? 'Your message:' : 'מה תרצה לספר לנו? *'}</label>
+        <textarea id="appFeedbackMessageInp" rows="4" maxlength="1500" required placeholder="${en ? 'Tell us what worked well, what was confusing, or any issue you saw...' : 'למשל: מה עבד מעולה, איפה נתקעת, או איזה כפתור היה חסר לך...'}" class="w-full bg-slate-50 border-2 border-slate-200 focus:border-teal-600 rounded-xl p-3 text-xs sm:text-sm font-semibold text-slate-900 outline-none resize-none"></textarea>
+      </div>
+
+      <!-- Optional Contact -->
+      <div class="space-y-1">
+        <label for="appFeedbackContactInp" class="block text-xs font-bold text-slate-600">${en ? 'Name / Email / Phone (optional):' : 'שם / טלפון / מייל לחזרה (אופציונלי):'}</label>
+        <input id="appFeedbackContactInp" type="text" maxlength="120" value="${escapeAttr(defaultContact)}" placeholder="${en ? 'Optional — in case we want to follow up' : 'אופציונלי — אם תרצה שנחזור אליך'}" class="w-full bg-slate-50 border border-slate-200 focus:border-teal-600 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
+      </div>
+
+      <!-- Error / Fallback Box -->
+      <div id="appFeedbackErrorBox" class="hidden bg-rose-50 border border-rose-200 rounded-xl p-3 space-y-2 text-xs font-bold text-rose-900"></div>
+
+      <div class="flex gap-2 pt-1">
+        <button type="submit" id="appFeedbackSubmitBtn" class="flex-1 bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white font-extrabold text-sm py-3 rounded-xl shadow transition">
+          🚀 ${en ? 'Send Feedback' : 'שלח משוב'}
+        </button>
+        <button type="button" onclick="closeAppFeedbackModal()" class="px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition">
+          ${en ? 'Cancel' : 'ביטול'}
+        </button>
+      </div>
+    </form>
+  `;
+}
+
+function buildFallbackFeedbackText(message, contact) {
+  const catMap = { bug: 'תקלה/באג', idea: 'רעיון לשיפור', general: 'משוב כללי' };
+  const roleNow = (typeof editMode !== 'undefined') ? editMode : 'unknown';
+  const verEl = document.querySelector('[data-app-version]');
+  const verTxt = verEl ? verEl.textContent : '1.5.0';
+  return [
+    `⭐ משוב MultiOrder (v${verTxt})`,
+    `דירוג: ${_moFeedbackRating}/5 | נושא: ${catMap[_moFeedbackCategory] || _moFeedbackCategory}`,
+    `תפקיד: ${roleNow} | עסק: ${getBrandCompanyName()}`,
+    contact ? `איש קשר: ${contact}` : '',
+    `הודעה: ${message}`
+  ].filter(Boolean).join('\n');
+}
+
+function sendFeedbackViaEmailFallback() {
+  const msg = String(document.getElementById('appFeedbackMessageInp')?.value || '').trim();
+  const contact = String(document.getElementById('appFeedbackContactInp')?.value || '').trim();
+  const body = buildFallbackFeedbackText(msg, contact);
+  const subj = isEnUi() ? 'MultiOrder App Feedback' : 'משוב מאפליקציית MultiOrder';
+  window.location.href = `mailto:mmmiki10@gmail.com?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+}
+
+async function submitAppFeedbackForm(e) {
+  if (e) e.preventDefault();
+  if (_moFeedbackSubmitting) return;
+
+  const en = isEnUi();
+  const msgEl = document.getElementById('appFeedbackMessageInp');
+  const contactEl = document.getElementById('appFeedbackContactInp');
+  const errBox = document.getElementById('appFeedbackErrorBox');
+  const submitBtn = document.getElementById('appFeedbackSubmitBtn');
+
+  const message = String(msgEl ? msgEl.value : '').trim();
+  const contact = String(contactEl ? contactEl.value : '').trim();
+
+  if (message.length < 3) {
+    if (errBox) {
+      errBox.textContent = en ? 'Please write at least a few words.' : 'כתוב לפחות כמה מילים לפני השליחה.';
+      errBox.classList.remove('hidden');
+    }
+    if (msgEl) msgEl.focus();
+    return;
+  }
+
+  _moFeedbackSubmitting = true;
+  if (errBox) errBox.classList.add('hidden');
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = en ? '⏳ Sending...' : '⏳ שולח...';
+  }
+
+  const verEl = document.querySelector('[data-app-version]');
+  const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v42)';
+  const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent.slice(0, 180) : '';
+  const screenTxt = (typeof window !== 'undefined') ? `${window.innerWidth}x${window.innerHeight}` : '';
+
+  const payload = {
+    rating: _moFeedbackRating,
+    category: _moFeedbackCategory,
+    message: message.slice(0, 1500),
+    contact: contact.slice(0, 120),
+    role: (typeof editMode !== 'undefined' ? String(editMode) : 'unknown'),
+    org_id: getCurrentOrgId(),
+    company_name: getBrandCompanyName().slice(0, 80),
+    app_version: appVer,
+    lang: en ? 'en' : 'he',
+    device_info: `${screenTxt} | ${ua}`
+  };
+
+  try {
+    if (!sb) throw new Error('NO_CLOUD_CLIENT');
+    const { error } = await sb.from('app_feedback').insert([payload]);
+    if (error) throw error;
+
+    _moFeedbackSubmitting = false;
+    renderAppFeedbackModal({ ok: true });
+  } catch (err) {
+    _moFeedbackSubmitting = false;
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = en ? '🚀 Send Feedback' : '🚀 שלח משוב';
+    }
+    if (errBox) {
+      errBox.innerHTML = `
+        <div>${en ? 'Could not save directly right now (offline or server not updated yet). You can send it via email instead:' : 'לא הצלחנו לשלוח כרגע ישירות (אין קליטה או שטבלת המשוב עדיין לא הופעלה). אפשר לשלוח במייל בלחיצה:'}</div>
+        <button type="button" onclick="sendFeedbackViaEmailFallback()" class="w-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold py-2 rounded-lg transition">
+          📧 ${en ? 'Send via Email' : 'שלח במייל'}
+        </button>
+      `;
+      errBox.classList.remove('hidden');
+    }
+  }
+}

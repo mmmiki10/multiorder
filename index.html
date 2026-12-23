@@ -2777,8 +2777,17 @@
         </button>
       </div>
 
-      <!-- Section 3: Share, Device & Account Actions -->
+      <!-- Section 3: Feedback, Share, Device & Account Actions -->
       <div class="space-y-1.5 pt-2 border-t border-slate-100">
+        <!-- In-App Feedback / Bug Report Button (All Roles) -->
+        <button type="button" id="menuFeedbackBtn" onclick="closeAppMenuModal(); openAppFeedbackModal();" class="w-full bg-amber-50 hover:bg-amber-100 active:scale-[0.99] border border-amber-300 text-amber-950 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs font-extrabold shadow-2xs transition">
+          <span class="flex items-center gap-2 min-w-0">
+            <span class="text-sm shrink-0">💬</span>
+            <span id="menuFeedbackBtnLabel" class="truncate">שלח משוב / דווח על תקלה</span>
+          </span>
+          <span class="shrink-0 bg-amber-400 text-slate-950 text-[10px] font-extrabold px-2 py-0.5 rounded-full">⭐</span>
+        </button>
+
         <div class="grid grid-cols-2 gap-1.5">
           <button type="button" onclick="shareAppFromMenu()" class="bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white rounded-xl px-2.5 py-2 flex items-center justify-center gap-1.5 text-xs font-extrabold shadow-xs transition">
             <span>🔗</span>
@@ -2816,6 +2825,11 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- ==================== MODAL: IN-APP FEEDBACK & BUG REPORT (v42) ==================== -->
+  <div id="appFeedbackModal" onclick="if(event.target===this) closeAppFeedbackModal()" class="hidden fixed inset-0 z-[70] modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="appFeedbackModalCard" data-no-i18n class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl max-h-[92vh] overflow-y-auto space-y-4"></div>
   </div>
 
   <!-- ==================== MODAL: DAILY ROUTE & TRUCK LOADING CHECKLIST ("הסבב של היום") ==================== -->
@@ -3878,7 +3892,7 @@
   <script src="tenant-engine.js?v=multiorder-v36"></script>
   <script src="billing-engine.js?v=multiorder-v36"></script>
   <script src="app-core.js?v=multiorder-v40"></script>
-  <script src="app-features.js?v=multiorder-v41"></script>
+  <script src="app-features.js?v=multiorder-v42"></script>
   <script src="boris.js?v=multiorder-v38"></script>
 
   <!-- ==================== FLOATING DOUBLE-SWIPE / BACK EXIT TOAST ==================== -->
