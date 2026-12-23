@@ -10431,6 +10431,11 @@ function switchDailyRouteTab(tab) {
 function openDailyRouteModal(defaultTab = 'route') {
   if (window.BillingEngine && !window.BillingEngine.canUseFeature('daily_route', true)) return;
   setDailyRoutePinnedState(true, defaultTab);
+  const sInp = document.getElementById('dailyRouteAddSearchInput');
+  if (sInp) sInp.value = '';
+  document.getElementById('dailyRouteAddSearchClearBtn')?.classList.add('hidden');
+  document.getElementById('dailyRouteAddSuggestions')?.classList.add('hidden');
+  document.getElementById('dailyRouteAddFeedback')?.classList.add('hidden');
   renderDailyRouteModal();
   renderTruckLoadingChecklist();
   switchDailyRouteTab(defaultTab);
@@ -10439,6 +10444,7 @@ function openDailyRouteModal(defaultTab = 'route') {
 
 function closeDailyRouteModal() {
   setDailyRoutePinnedState(false);
+  document.getElementById('dailyRouteAddSuggestions')?.classList.add('hidden');
   document.getElementById('dailyRouteModal')?.classList.add('hidden');
   flushPendingSyncIfIdle();
 }
@@ -10462,13 +10468,193 @@ function removeDailyRouteStop(gardenId) {
   renderAll();
 }
 
-function addSelectedGardenToDailyRoute() {
-  const sel = document.getElementById('dailyRouteAddSelect');
-  if (!sel || !sel.value) return;
-  if (!isGardenInDailyRoute(sel.value)) {
+let _drSearchFeedbackTimer = null;
+let _drSearchOutsideBound = false;
+
+function getDailyRouteAvailableSitesWithStats() {
+  const activeByGarden = new Map();
+  const urgentByGarden = new Map();
+  tickets.forEach(t => {
+    if (!t || t.status === 'טופלה') return;
+    const ctx = resolveTicketContext(t);
+    if (ctx.garden && ctx.garden.id) {
+      const gid = ctx.garden.id;
+      activeByGarden.set(gid, (activeByGarden.get(gid) || 0) + 1);
+      if (t.priority === 'דחופה') {
+        urgentByGarden.set(gid, (urgentByGarden.get(gid) || 0) + 1);
+      }
+    }
+  });
+
+  const hasHomeReg = Boolean(homeRegion && getAllRegions().includes(homeRegion));
+  const available = gardensList
+    .filter(g => g && g.id && !isGardenInDailyRoute(g.id))
+    .map(g => ({
+      garden: g,
+      title: gardenDisplayTitle(g),
+      town: g.town || '',
+      address: g.address || '',
+      region: g.region || '',
+      openCount: activeByGarden.get(g.id) || 0,
+      urgentCount: urgentByGarden.get(g.id) || 0,
+      inHomeRegion: hasHomeReg && g.region === homeRegion
+    }))
+    .sort((a, b) => {
+      if (a.inHomeRegion !== b.inHomeRegion) return a.inHomeRegion ? -1 : 1;
+      if (b.urgentCount !== a.urgentCount) return b.urgentCount - a.urgentCount;
+      if (b.openCount !== a.openCount) return b.openCount - a.openCount;
+      return a.title.localeCompare(b.title, 'he');
+    });
+
+  return available;
+}
+
+function bindDailyRouteSearchOutsideClick() {
+  if (_drSearchOutsideBound) return;
+  _drSearchOutsideBound = true;
+  document.addEventListener('click', (e) => {
+    const box = document.getElementById('dailyRouteAddSuggestions');
+    const wrap = document.getElementById('dailyRouteAddPickerWrap');
+    if (!box || box.classList.contains('hidden')) return;
+    if (wrap && !wrap.contains(e.target)) {
+      box.classList.add('hidden');
+    }
+  });
+}
+
+function openDailyRouteSearchDropdown() {
+  bindDailyRouteSearchOutsideClick();
+  renderDailyRouteSearchSuggestions(true);
+}
+
+function clearDailyRouteSearchInput() {
+  const inp = document.getElementById('dailyRouteAddSearchInput');
+  if (inp) {
+    inp.value = '';
+    inp.focus();
+  }
+  document.getElementById('dailyRouteAddSearchClearBtn')?.classList.add('hidden');
+  renderDailyRouteSearchSuggestions(true);
+}
+
+function handleDailyRouteSearchKeydown(e) {
+  if (!e) return;
+  if (e.key === 'Escape') {
+    document.getElementById('dailyRouteAddSuggestions')?.classList.add('hidden');
+    return;
+  }
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const firstBtn = document.querySelector('#dailyRouteAddSuggestions button[data-dr-site-id]');
+    if (firstBtn) {
+      const gid = firstBtn.getAttribute('data-dr-site-id');
+      if (gid) addSelectedGardenToDailyRoute(gid);
+    }
+  }
+}
+
+function renderDailyRouteSearchSuggestions(forceOpen = false) {
+  const inp = document.getElementById('dailyRouteAddSearchInput');
+  const box = document.getElementById('dailyRouteAddSuggestions');
+  const clearBtn = document.getElementById('dailyRouteAddSearchClearBtn');
+  if (!inp || !box) return;
+
+  const en = isEnUi();
+  const q = String(inp.value || '').trim();
+  if (clearBtn) clearBtn.classList.toggle('hidden', !q);
+
+  inp.placeholder = en
+    ? `Type ${moLbl('site', 'site')} name, city or address to add...`
+    : `הקלד שם ${moLbl('site', 'אתר')}, יישוב או כתובת להוספה...`;
+
+  if (!forceOpen && box.classList.contains('hidden')) return;
+
+  const allAvail = getDailyRouteAvailableSitesWithStats();
+  let matched = allAvail;
+  if (q) {
+    matched = allAvail.filter(item =>
+      matchesSmartSearch(`${item.title} ${item.town} ${item.address} ${item.region}`, q)
+    );
+  }
+
+  box.classList.remove('hidden');
+
+  if (!allAvail.length) {
+    box.innerHTML = `<div class="p-3 text-center text-xs font-bold text-slate-500">${en ? "All sites are already in today's route." : 'כל האתרים כבר נמצאים בסבב של היום.'}</div>`;
+    return;
+  }
+
+  if (!matched.length) {
+    box.innerHTML = `<div class="p-3 text-center text-xs font-bold text-slate-500">${en ? `No matching site found for "${escapeHtml(q)}"` : `לא נמצא אתר שתואם ל-"${escapeHtml(q)}"`}</div>`;
+    return;
+  }
+
+  const maxShow = q ? 25 : 14;
+  const shown = matched.slice(0, maxShow);
+  const headerTxt = q
+    ? (en ? `${matched.length} matching sites (tap to add)` : `נמצאו ${matched.length} תוצאות — לחץ על אתר להוספה מיידית`)
+    : (en ? `Suggested sites (${allAvail.length} available) — start typing to filter` : `הצעות מהירות (${allAvail.length} זמינים) — התחל להקליד לצמצום`);
+
+  box.innerHTML =
+    `<div class="px-3 py-1.5 bg-slate-50 text-[10px] font-extrabold text-slate-500 flex items-center justify-between gap-2 sticky top-0 z-10 border-b border-slate-100">
+      <span>${escapeHtml(headerTxt)}</span>
+      <button type="button" onclick="document.getElementById('dailyRouteAddSuggestions')?.classList.add('hidden')" class="text-slate-400 hover:text-slate-700 font-extrabold px-1">✕</button>
+    </div>` +
+    shown.map(item => {
+      const g = item.garden;
+      const openBadge = item.urgentCount > 0
+        ? `<span class="shrink-0 bg-rose-100 text-rose-800 border border-rose-200 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">🔴 ${item.openCount} ${en ? 'open' : 'פתוחות'}</span>`
+        : (item.openCount > 0
+            ? `<span class="shrink-0 bg-amber-100 text-amber-900 border border-amber-200 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">${item.openCount} ${en ? 'open' : 'פתוחות'}</span>`
+            : '');
+      const subParts = [item.town, item.address].filter(Boolean);
+      return `
+        <button
+          type="button"
+          data-dr-site-id="${escapeAttr(g.id)}"
+          onclick="addSelectedGardenToDailyRoute('${escapeAttr(g.id)}')"
+          class="w-full ${en ? 'text-left' : 'text-right'} px-3 py-2.5 hover:bg-teal-50 active:bg-teal-100 transition flex items-center justify-between gap-2"
+        >
+          <div class="min-w-0 flex-1">
+            <div class="text-xs sm:text-sm font-extrabold text-slate-900 truncate">${moSiteIcon()} ${escapeHtml(item.title)}</div>
+            ${subParts.length ? `<div class="text-[11px] font-semibold text-slate-500 truncate mt-0.5">${escapeHtml(subParts.join(' • '))}</div>` : ''}
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${openBadge}
+            <span class="bg-teal-700 text-white text-[11px] font-extrabold px-2.5 py-1 rounded-lg">+ ${en ? 'Add' : 'הוסף'}</span>
+          </div>
+        </button>
+      `;
+    }).join('') +
+    (matched.length > maxShow
+      ? `<div class="px-3 py-2 text-center text-[10.5px] font-bold text-slate-400 bg-slate-50">${en ? `+${matched.length - maxShow} more — keep typing to narrow down` : `יש עוד ${matched.length - maxShow} אתרים — המשך להקליד כדי לצמצם`}</div>`
+      : '');
+}
+
+function addSelectedGardenToDailyRoute(gardenIdOverride = '') {
+  const targetId = String(gardenIdOverride || document.getElementById('dailyRouteAddSelect')?.value || '').trim();
+  if (!targetId) return;
+  const gObj = gardensList.find(x => x.id === targetId);
+  if (!isGardenInDailyRoute(targetId)) {
     dailyRoute.date = getTodayIsoDateKey();
-    dailyRoute.gardenIds.push(sel.value);
+    dailyRoute.gardenIds.push(targetId);
     saveDailyRouteState();
+    const inp = document.getElementById('dailyRouteAddSearchInput');
+    if (inp) inp.value = '';
+    document.getElementById('dailyRouteAddSearchClearBtn')?.classList.add('hidden');
+    document.getElementById('dailyRouteAddSuggestions')?.classList.add('hidden');
+    const fb = document.getElementById('dailyRouteAddFeedback');
+    if (fb && gObj) {
+      const en = isEnUi();
+      fb.textContent = en
+        ? `✅ Added "${gardenDisplayTitle(gObj)}" to today's route`
+        : `✅ נוסף לסבב: ${gardenDisplayTitle(gObj)}${gObj.town ? ' • ' + gObj.town : ''}`;
+      fb.classList.remove('hidden');
+      if (_drSearchFeedbackTimer) clearTimeout(_drSearchFeedbackTimer);
+      _drSearchFeedbackTimer = setTimeout(() => {
+        fb.classList.add('hidden');
+      }, 2200);
+    }
     renderDailyRouteModal();
     renderTruckLoadingChecklist();
     renderAll();
@@ -10539,34 +10725,11 @@ function renderDailyRouteModal() {
   const nextBox = document.getElementById('dailyRouteNextStopBox');
   const loadStrip = document.getElementById('dailyRouteLoadPreviewStrip');
   const subEl = document.getElementById('dailyRouteSubtitle');
-  const addSel = document.getElementById('dailyRouteAddSelect');
   if (!stopsBox || !nextBox) return;
 
-  // Populate quick-add dropdown (prefer gardens with open tickets first!)
-  if (addSel) {
-    const activeByGarden = new Map();
-    tickets.forEach(t => {
-      if (t.status === 'טופלה') return;
-      const ctx = resolveTicketContext(t);
-      if (ctx.garden && ctx.garden.id) {
-        activeByGarden.set(ctx.garden.id, (activeByGarden.get(ctx.garden.id) || 0) + 1);
-      }
-    });
-    const available = gardensList
-      .filter(g => !isGardenInDailyRoute(g.id))
-      .sort((a, b) => {
-        const ca = activeByGarden.get(a.id) || 0;
-        const cb = activeByGarden.get(b.id) || 0;
-        if (cb !== ca) return cb - ca;
-        return gardenDisplayTitle(a).localeCompare(gardenDisplayTitle(b), 'he');
-      });
-
-    addSel.innerHTML = `<option value="">+ בחר ${moLbl('site', 'יעד')} להוספה ל${moLbl('routeTitle', 'מסלול')}...</option>` +
-      available.map(g => {
-        const cnt = activeByGarden.get(g.id) || 0;
-        const suffix = cnt > 0 ? ` (${cnt} פתוחות)` : '';
-        return `<option value="${escapeAttr(g.id)}">${moSiteIcon()} ${escapeHtml(gardenDisplayTitle(g))} • ${escapeHtml(g.town)}${suffix}</option>`;
-      }).join('');
+  // Sync live search picker placeholder & refresh suggestions if dropdown is currently open
+  if (typeof renderDailyRouteSearchSuggestions === 'function') {
+    renderDailyRouteSearchSuggestions(false);
   }
 
   const validStops = (dailyRoute.gardenIds || [])

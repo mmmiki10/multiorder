@@ -2857,10 +2857,31 @@
         <!-- Quick Truck Load Preview Strip -->
         <div id="dailyRouteLoadPreviewStrip"></div>
 
-        <!-- Quick Add Institution to Today's Route -->
-        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex items-center gap-2">
-          <select id="dailyRouteAddSelect" class="flex-1 min-w-0 bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-xs font-bold text-slate-900 outline-none"></select>
-          <button type="button" onclick="addSelectedGardenToDailyRoute()" class="shrink-0 bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold px-3 py-2 rounded-lg shadow-xs transition">+ הוסף</button>
+        <!-- Quick Search & Add Institution to Today's Route (Instant Filter) -->
+        <div id="dailyRouteAddPickerWrap" class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">
+          <div class="relative flex items-center gap-1.5">
+            <span class="absolute right-3 text-slate-400 text-sm pointer-events-none select-none">🔍</span>
+            <input
+              id="dailyRouteAddSearchInput"
+              type="text"
+              autocomplete="off"
+              data-lpignore="true"
+              onfocus="openDailyRouteSearchDropdown()"
+              oninput="renderDailyRouteSearchSuggestions(true)"
+              onkeydown="handleDailyRouteSearchKeydown(event)"
+              placeholder="הקלד שם אתר, יישוב או כתובת להוספה לסבב..."
+              class="w-full bg-white border-2 border-slate-300 focus:border-teal-600 rounded-xl pr-9 pl-9 py-2.5 text-xs sm:text-sm font-bold text-slate-900 outline-none shadow-2xs transition"
+            />
+            <button
+              type="button"
+              id="dailyRouteAddSearchClearBtn"
+              onclick="clearDailyRouteSearchInput()"
+              title="נקה חיפוש"
+              class="hidden absolute left-2.5 w-6 h-6 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-extrabold flex items-center justify-center transition"
+            >✕</button>
+          </div>
+          <div id="dailyRouteAddFeedback" class="hidden text-[11px] font-extrabold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5"></div>
+          <div id="dailyRouteAddSuggestions" data-no-i18n class="hidden bg-white border border-slate-200 rounded-xl shadow-md max-h-60 overflow-y-auto divide-y divide-slate-100"></div>
         </div>
 
         <!-- Stops List -->
@@ -3856,7 +3877,7 @@
   <script src="i18n.js?v=multiorder-v36"></script>
   <script src="tenant-engine.js?v=multiorder-v36"></script>
   <script src="billing-engine.js?v=multiorder-v36"></script>
-  <script src="app-core.js?v=multiorder-v36"></script>
+  <script src="app-core.js?v=multiorder-v40"></script>
   <script src="app-features.js?v=multiorder-v39"></script>
   <script src="boris.js?v=multiorder-v38"></script>
 
