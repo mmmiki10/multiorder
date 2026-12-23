@@ -11588,6 +11588,7 @@ function closeTopmostSubModalIfOpen() {
   const subModalClosers = [
     { id: 'imageModal', close: () => { if (typeof closeLightbox === 'function') closeLightbox(); else document.getElementById('imageModal')?.classList.add('hidden'); } },
     { id: 'borisAssistantModal', close: () => { if (window.BorisAssistant && window.BorisAssistant.closeModal) window.BorisAssistant.closeModal(); } },
+    { id: 'appFeedbackModal', close: () => { if (typeof closeAppFeedbackModal === 'function') closeAppFeedbackModal(); else document.getElementById('appFeedbackModal')?.classList.add('hidden'); } },
     { id: 'quickJoinTeamModal', close: () => { if (window.TenantEngine && window.TenantEngine.closeQuickJoinModal) window.TenantEngine.closeQuickJoinModal(); } },
     { id: 'customIndustryModal', close: () => { if (window.TenantEngine && window.TenantEngine.closeCustomIndustryModal) window.TenantEngine.closeCustomIndustryModal(); } },
     { id: 'ownerAuthModal', close: () => { if (window.BillingEngine && window.BillingEngine.closeOwnerAuthModal) window.BillingEngine.closeOwnerAuthModal(); } },

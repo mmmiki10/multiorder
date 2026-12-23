@@ -2057,6 +2057,11 @@ function renderAll() {
   if (typeof updateFeedbackFabUi === 'function') {
     updateFeedbackFabUi();
   }
+  if (typeof syncMainSearchClearBtn === 'function') {
+    syncMainSearchClearBtn('teacherSearchInput', 'teacherSearchClearBtn');
+    syncMainSearchClearBtn('techSearchInput', 'techSearchClearBtn');
+    syncMainSearchClearBtn('leadSearchInput', 'leadSearchClearBtn');
+  }
   if (typeof renderSampleDataBanner === 'function') {
     renderSampleDataBanner();
   }
@@ -5891,6 +5896,29 @@ function updateFeedbackFabUi() {
   btn.title = en ? 'Send feedback / Report issue' : 'שלח משוב / דווח על תקלה';
   const lbl = document.getElementById('feedbackFabLabel');
   if (lbl) lbl.textContent = en ? 'Feedback' : 'משוב';
+  const menuLbl = document.getElementById('menuFeedbackBtnLabel');
+  if (menuLbl) menuLbl.textContent = en ? 'Send Feedback / Report Issue' : 'שלח משוב / דווח על תקלה';
+}
+
+function syncMainSearchClearBtn(inputId, btnId) {
+  const inp = document.getElementById(inputId);
+  const btn = document.getElementById(btnId);
+  if (!inp || !btn) return;
+  const hasVal = Boolean(String(inp.value || '').trim());
+  btn.classList.toggle('hidden', !hasVal);
+  const en = isEnUi();
+  btn.classList.toggle('left-2', !en);
+  btn.classList.toggle('right-2', en);
+}
+
+function clearMainSearchInput(inputId, btnId, renderFn) {
+  const inp = document.getElementById(inputId);
+  if (inp) {
+    inp.value = '';
+    inp.focus();
+  }
+  syncMainSearchClearBtn(inputId, btnId);
+  if (typeof renderFn === 'function') renderFn();
 }
 
 function openAppFeedbackModal(defaultCat = 'idea') {
@@ -5940,16 +5968,7 @@ function setAppFeedbackCategory(cat) {
 }
 
 function getAppFeedbackDefaultContact() {
-  try {
-    if (window.BillingEngine && window.BillingEngine.getOwnerUser) {
-      const u = window.BillingEngine.getOwnerUser();
-      if (u && u.email) return String(u.email).trim();
-    }
-  } catch (e) {}
-  try {
-    const org = window.TenantEngine && window.TenantEngine.getActiveOrg ? window.TenantEngine.getActiveOrg() : null;
-    if (org && org.owner_email) return String(org.owner_email).trim();
-  } catch (e) {}
+  // Always start empty — never prefill or expose owner/user email automatically
   return '';
 }
 
@@ -6025,7 +6044,7 @@ function renderAppFeedbackModal(successState = null) {
       <!-- Optional Contact -->
       <div class="space-y-1">
         <label for="appFeedbackContactInp" class="block text-xs font-bold text-slate-600">${en ? 'Name / Email / Phone (optional):' : 'שם / טלפון / מייל לחזרה (אופציונלי):'}</label>
-        <input id="appFeedbackContactInp" type="text" maxlength="120" value="${escapeAttr(defaultContact)}" placeholder="${en ? 'Optional — in case we want to follow up' : 'אופציונלי — אם תרצה שנחזור אליך'}" class="w-full bg-slate-50 border border-slate-200 focus:border-teal-600 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
+        <input id="appFeedbackContactInp" name="mo_v44_fbContact" type="text" autocomplete="off" data-lpignore="true" maxlength="120" value="" placeholder="${en ? 'Optional — in case we want to follow up' : 'אופציונלי — אם תרצה שנחזור אליך'}" class="w-full bg-slate-50 border border-slate-200 focus:border-teal-600 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none" />
       </div>
 
       <!-- Error / Fallback Box -->
@@ -6095,7 +6114,7 @@ async function submitAppFeedbackForm(e) {
   }
 
   const verEl = document.querySelector('[data-app-version]');
-  const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v43)';
+  const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v44)';
   const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent.slice(0, 180) : '';
   const screenTxt = (typeof window !== 'undefined') ? `${window.innerWidth}x${window.innerHeight}` : '';
 
