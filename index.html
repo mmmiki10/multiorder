@@ -3022,6 +3022,19 @@
     </div>
   </nav>
 
+  <!-- Floating Main-Screen Feedback Bubble (Opposite corner from Boris FAB, v43) -->
+  <button
+    type="button"
+    id="feedbackFabBtn"
+    data-no-i18n
+    onclick="openAppFeedbackModal()"
+    title="שלח משוב / דווח על תקלה"
+    class="hidden fixed bottom-20 right-3.5 z-40 rounded-full px-3.5 py-2 shadow-xl border-2 border-white bg-gradient-to-l from-amber-500 via-amber-400 to-yellow-400 hover:brightness-105 text-slate-950 flex items-center gap-1.5 active:scale-95 transition"
+  >
+    <span class="text-sm leading-none">💬</span>
+    <span id="feedbackFabLabel" class="text-xs font-extrabold tracking-tight">משוב</span>
+  </button>
+
   <!-- ==================== MODAL: PIN MY INSTITUTIONS (BUILDING MANAGER) ==================== -->
   <div id="myInstitutionsModal" onclick="if(event.target===this) closeMyInstitutionsModal()" style="z-index: 70;" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl max-h-[92vh] flex flex-col">
@@ -3892,7 +3905,7 @@
   <script src="tenant-engine.js?v=multiorder-v36"></script>
   <script src="billing-engine.js?v=multiorder-v36"></script>
   <script src="app-core.js?v=multiorder-v40"></script>
-  <script src="app-features.js?v=multiorder-v42"></script>
+  <script src="app-features.js?v=multiorder-v43"></script>
   <script src="boris.js?v=multiorder-v38"></script>
 
   <!-- ==================== FLOATING DOUBLE-SWIPE / BACK EXIT TOAST ==================== -->

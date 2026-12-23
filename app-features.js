@@ -2054,6 +2054,9 @@ function debounceUi(key, fn, delay = 130) {
 
 function renderAll() {
   if (!isAuthenticatedSession) return;
+  if (typeof updateFeedbackFabUi === 'function') {
+    updateFeedbackFabUi();
+  }
   if (typeof renderSampleDataBanner === 'function') {
     renderSampleDataBanner();
   }
@@ -3352,6 +3355,9 @@ function setAdminMapFullscreen(val) {
   adminMapFullscreen = Boolean(val);
   document.getElementById('adminNationalMapCard')?.classList.toggle('perach-map-fullscreen', adminMapFullscreen);
   document.body.style.overflow = adminMapFullscreen ? 'hidden' : '';
+  if (typeof updateFeedbackFabUi === 'function') {
+    updateFeedbackFabUi();
+  }
 }
 
 function initOrUpdateAdminNationalMap(shouldFitBounds = false) {
@@ -5871,6 +5877,22 @@ let _moFeedbackRating = 5;
 let _moFeedbackCategory = 'idea';
 let _moFeedbackSubmitting = false;
 
+function updateFeedbackFabUi() {
+  const btn = document.getElementById('feedbackFabBtn');
+  if (!btn) return;
+  const en = isEnUi();
+  const shell = document.getElementById('lockedAppShell');
+  const isVisibleShell = Boolean(isAuthenticatedSession && shell && !shell.classList.contains('hidden'));
+  const mapFull = Boolean(typeof isAdminMapFullscreen === 'function' && isAdminMapFullscreen());
+
+  // Mirror Boris FAB: Hebrew -> right corner (Boris is on left); English -> left corner (Boris is on right)
+  const sideCls = en ? 'left-3.5' : 'right-3.5';
+  btn.className = `fixed bottom-20 ${sideCls} z-40 rounded-full px-3.5 py-2 shadow-xl border-2 border-white bg-gradient-to-l from-amber-500 via-amber-400 to-yellow-400 hover:brightness-105 text-slate-950 flex items-center gap-1.5 active:scale-95 transition${(!isVisibleShell || mapFull) ? ' hidden' : ''}`;
+  btn.title = en ? 'Send feedback / Report issue' : 'שלח משוב / דווח על תקלה';
+  const lbl = document.getElementById('feedbackFabLabel');
+  if (lbl) lbl.textContent = en ? 'Feedback' : 'משוב';
+}
+
 function openAppFeedbackModal(defaultCat = 'idea') {
   _moFeedbackRating = 5;
   _moFeedbackCategory = ['bug', 'idea', 'general'].includes(defaultCat) ? defaultCat : 'idea';
@@ -6073,7 +6095,7 @@ async function submitAppFeedbackForm(e) {
   }
 
   const verEl = document.querySelector('[data-app-version]');
-  const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v42)';
+  const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v43)';
   const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent.slice(0, 180) : '';
   const screenTxt = (typeof window !== 'undefined') ? `${window.innerWidth}x${window.innerHeight}` : '';
 
