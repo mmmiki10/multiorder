@@ -146,7 +146,7 @@
     }
   </style>
 </head>
-<body class="min-h-screen pb-24">
+<body class="min-h-screen pb-36">
 
   <!-- Top App Bar -->
   <header id="appMainHeader" class="sticky top-0 z-30 bg-gradient-to-l from-teal-800 via-teal-700 to-emerald-700 text-white shadow-md">
@@ -679,7 +679,7 @@
       </div>
 
       <!-- Status Filter Row for Building Manager -->
-      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+      <div class="flex flex-wrap items-center gap-1.5">
         <button type="button" onclick="setTeacherStatusFilter('all')" id="tcf-all" class="px-3 py-1.5 rounded-full text-xs font-bold bg-teal-700 text-white shadow-sm whitespace-nowrap">📋 הכל (כולל סגורות)</button>
         <button type="button" onclick="setTeacherStatusFilter('active')" id="tcf-active" class="px-3 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 whitespace-nowrap">🔥 פעילות בלבד</button>
         <button type="button" onclick="setTeacherStatusFilter('open')" id="tcf-open" class="px-3 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 whitespace-nowrap">⏳ פתוחות</button>
@@ -707,7 +707,7 @@
           </div>
           <div id="techProgressStats" class="flex sm:block items-center justify-between text-left shrink-0">
             <span class="text-xs text-slate-500 font-medium block">הספק משימות</span>
-            <span id="techProgressText" class="text-lg font-extrabold text-teal-700">0 / 0</span>
+            <span id="techProgressText" dir="ltr" class="inline-block text-lg font-extrabold text-teal-700">0 / 0</span>
           </div>
         </div>
         <div id="techProgressBarWrap" class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
@@ -720,7 +720,7 @@
       </div>
 
       <!-- Status Filter Row -->
-      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+      <div class="flex flex-wrap items-center gap-1.5">
         <button onclick="setTechFilter('active')" id="tf-active" class="tf-btn px-3 py-1.5 rounded-full text-xs font-bold bg-teal-700 text-white shadow-sm whitespace-nowrap">כל הפעילות</button>
         <button onclick="setTechFilter('open')" id="tf-open" class="tf-btn px-3 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 whitespace-nowrap">⏳ חדשות (טרם טופלו)</button>
         <button onclick="setTechFilter('inprog')" id="tf-inprog" class="tf-btn px-3 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200 whitespace-nowrap">🔧 בטיפול</button>
@@ -997,7 +997,7 @@
               <span>👔 חלוקת אזורים לפי <span data-lbl-managers>מנהלים</span> (לחץ להתמקדות):</span>
               <span id="adminMapUnmappedHint" class="hidden text-amber-700 font-extrabold"></span>
             </div>
-            <div id="adminMapManagerLegend" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+            <div id="adminMapManagerLegend" class="flex flex-wrap items-center gap-1.5 pb-0.5"></div>
           </div>
         </div>
 
@@ -1174,7 +1174,7 @@
       </div>
 
       <!-- TAB 1: SHOPPING LIST VIEW -->
-      <div id="shoppanel-list" class="mt-3 space-y-3 overflow-y-auto flex-1 pr-0.5">
+      <div id="shoppanel-list" class="mt-3 space-y-3 overflow-y-auto flex-1 pr-0.5 pb-6">
         <!-- Grouping + WhatsApp Actions -->
         <div class="bg-slate-50 border border-slate-200 rounded-2xl p-2.5 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -2751,9 +2751,9 @@
       <div id="menuManagerSection" class="hidden space-y-1.5 pt-2 border-t border-slate-100">
         <div class="text-[10px] font-extrabold text-amber-700 px-0.5">ניהול עסק</div>
         <div class="grid grid-cols-2 gap-1.5">
-          <button type="button" onclick="closeAppMenuModal(); BillingEngine.openBillingModal();" class="bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 rounded-xl px-2.5 py-2 flex items-center justify-between gap-1 text-xs font-extrabold transition">
-            <span class="flex items-center gap-1.5 min-w-0"><span class="text-sm shrink-0">👑</span><span class="truncate">מנוי וחבילות</span></span>
-            <span id="menuBillingPlanBadge" class="shrink-0 bg-amber-400 text-slate-950 text-[10px] px-1.5 py-0.5 rounded-full">חינם • שדרג</span>
+          <button type="button" onclick="closeAppMenuModal(); BillingEngine.openBillingModal();" class="bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 rounded-xl px-2 py-2 flex items-center justify-between gap-1 text-[11px] sm:text-xs font-extrabold transition">
+            <span class="flex items-center gap-1 min-w-0"><span class="text-sm shrink-0">👑</span><span class="leading-tight">מנוי וחבילות</span></span>
+            <span id="menuBillingPlanBadge" class="shrink-0 bg-amber-400 text-slate-950 text-[9.5px] px-1.5 py-0.5 rounded-full">חינם</span>
           </button>
 
           <button id="menuBrandingBtn" type="button" onclick="closeAppMenuModal(); TenantEngine.openBrandingModal();" class="bg-teal-50 hover:bg-teal-100 border border-teal-300 text-teal-950 rounded-xl px-2.5 py-2 flex items-center justify-between gap-1 text-xs font-extrabold transition">
@@ -3041,7 +3041,7 @@
     data-no-i18n
     onclick="openAppFeedbackModal()"
     title="שלח משוב / דווח על תקלה"
-    class="hidden fixed bottom-20 right-3.5 z-40 rounded-full px-3.5 py-2 shadow-xl border-2 border-white bg-gradient-to-l from-amber-500 via-amber-400 to-yellow-400 hover:brightness-105 text-slate-950 flex items-center gap-1.5 active:scale-95 transition"
+    class="hidden fixed bottom-20 right-3 z-40 rounded-full px-3 py-1.5 shadow-lg border-2 border-white bg-gradient-to-l from-amber-500 via-amber-400 to-yellow-400 hover:brightness-105 text-slate-950 flex items-center gap-1 active:scale-95 transition"
   >
     <span class="text-sm leading-none">💬</span>
     <span id="feedbackFabLabel" class="text-xs font-extrabold tracking-tight">משוב</span>
@@ -3915,10 +3915,10 @@
   <script src="app-config.js?v=multiorder-v36"></script>
   <script src="i18n.js?v=multiorder-v36"></script>
   <script src="tenant-engine.js?v=multiorder-v36"></script>
-  <script src="billing-engine.js?v=multiorder-v36"></script>
-  <script src="app-core.js?v=multiorder-v40"></script>
-  <script src="app-features.js?v=multiorder-v44"></script>
-  <script src="boris.js?v=multiorder-v38"></script>
+  <script src="billing-engine.js?v=multiorder-v46"></script>
+  <script src="app-core.js?v=multiorder-v45"></script>
+  <script src="app-features.js?v=multiorder-v45"></script>
+  <script src="boris.js?v=multiorder-v48"></script>
 
   <!-- ==================== FLOATING DOUBLE-SWIPE / BACK EXIT TOAST ==================== -->
   <div id="exitAppToastBar" class="hidden fixed bottom-24 left-4 right-4 z-[80] max-w-sm mx-auto pointer-events-none">

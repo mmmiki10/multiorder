@@ -1,13 +1,50 @@
-// MultiOrder AI Command Assistant ("Boris" - Tireless Veteran Field Hand, Full App Control) v5.0
+// MultiOrder AI Command Assistant ("Boris" - Sharp & Intelligent Field Operations Manager, Full App Control) v5.1
 // Hybrid Cloud AI Brain (Supabase Edge Function -> Gemini + Human Voice + Learning Memory) + Complete Offline Local Engine
 window.BorisAssistant = (function () {
   const NAME_STORAGE_KEY = 'mo_boris_name_v1';
   const HISTORY_STORAGE_KEY = 'mo_boris_history_v1';
   const VOICE_STORAGE_KEY = 'mo_boris_voice_v1';
   const CLOUD_VOICE_OK_KEY = 'mo_boris_cloud_voice_ok_v1';
-  const AUDIO_IDB_NAME = 'mo_boris_audio_cache_v4';
+  const AUDIO_IDB_NAME = 'mo_boris_audio_cache_v5';
   const AUDIO_IDB_STORE = 'clips';
+  const BETA_QUOTA_KEY = 'mo_boris_beta_quota_v1';
   const MAX_HISTORY = 6;
+
+  function getBetaDailyLimit() {
+    if (window.BillingEngine && typeof window.BillingEngine.getBetaBorisDailyLimit === 'function') {
+      return window.BillingEngine.getBetaBorisDailyLimit();
+    }
+    return Infinity;
+  }
+
+  function readBetaQuotaToday() {
+    const todayKey = new Date().toISOString().slice(0, 10);
+    try {
+      const raw = localStorage.getItem(BETA_QUOTA_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.date === todayKey) {
+          return { date: todayKey, count: Math.max(0, Number(parsed.count) || 0) };
+        }
+      }
+    } catch (e) {}
+    return { date: todayKey, count: 0 };
+  }
+
+  function isBetaCloudQuotaReached() {
+    const lim = getBetaDailyLimit();
+    if (!isFinite(lim)) return false;
+    return readBetaQuotaToday().count >= lim;
+  }
+
+  function recordBetaCloudUse() {
+    const lim = getBetaDailyLimit();
+    if (!isFinite(lim)) return;
+    const cur = readBetaQuotaToday();
+    try {
+      localStorage.setItem(BETA_QUOTA_KEY, JSON.stringify({ date: cur.date, count: cur.count + 1 }));
+    } catch (e) {}
+  }
 
   let recognition = null;
   let isListening = false;
@@ -32,11 +69,11 @@ window.BorisAssistant = (function () {
   let borisActiveUtterance = null; // Prevent GC bug in Chrome/Android that silently cancels speech
   let borisTtsUnlocked = false;
   let lastTtsDiagnostic = '';
-  let borisFatigue = 28; // Already slightly worn out from waking up early
+  let borisFatigue = 0; // Calm, sharp field operations manager
   let lastBorisActivityTs = Date.now();
   let lastBorisLine = '';
-  let lastBorisMood = '😮‍💨';
-  let lastBorisBreath = 'sigh';
+  let lastBorisMood = '🛠️';
+  let lastBorisBreath = 'none';
   let lastBorisAudioCacheKey = '';
   let cloudAudioCache = new Map(); // Cache base64 human TTS clips by text for instant replays
   let cloudConversationLog = [];   // Last 6 turns for natural follow-up questions
@@ -1069,10 +1106,10 @@ window.BorisAssistant = (function () {
     if (window.BorisOfflineEngine && typeof window.BorisOfflineEngine.parseCommand === 'function') return true;
     if (offlineParserLoading) return offlineParserLoading;
     const loader = (typeof window.loadScriptSafeOnce === 'function')
-      ? window.loadScriptSafeOnce('./boris-offline.js?v=multiorder-v38')
+      ? window.loadScriptSafeOnce('./boris-offline.js?v=multiorder-v48')
       : new Promise((resolve, reject) => {
           const s = document.createElement('script');
-          s.src = './boris-offline.js?v=multiorder-v38';
+          s.src = './boris-offline.js?v=multiorder-v48';
           s.async = true;
           s.onload = () => resolve(true);
           s.onerror = () => reject(new Error('OFFLINE_PARSER_LOAD_ERR'));
@@ -1252,7 +1289,7 @@ window.BorisAssistant = (function () {
       pushCommandHistory(d.raw);
       if (!silentSuccess) {
         showExecutionSuccess(en ? "Today's route cleared." : 'ניקיתי את כל התחנות מהסבב של היום.');
-        speakBoris(en ? "Cleared today's route. Finally some peace." : 'ניקיתי את הסבב של היום. סוף סוף יום רגוע.', { breath: 'relief', fatigueDelta: 4 });
+        speakBoris(en ? "Today's route is cleared." : 'ניקיתי את הסבב של היום.', { mood: '✅' });
       }
       return true;
     }
@@ -1268,7 +1305,7 @@ window.BorisAssistant = (function () {
           extraBtnLabel: en ? "🚐 Open Today's Route" : '🚐 פתח את הסבב של היום',
           extraBtnAction: "BorisAssistant.closeModal(); if(typeof openDailyRouteModal==='function') openDailyRouteModal('route');"
         });
-        speakBoris(en ? `Loaded ${cnt} stops into today's route.` : `מילאתי ${cnt} תחנות בסבב של היום. תכין את הטנדר.`, { breath: 'sigh', fatigueDelta: 10 });
+        speakBoris(en ? `Loaded ${cnt} stops into today's route.` : `טענתי ${cnt} תחנות לסבב של היום.`, { mood: '🚐' });
       }
       return true;
     }
@@ -1342,7 +1379,7 @@ window.BorisAssistant = (function () {
         pushCommandHistory(d.raw);
         if (!silentSuccess) {
           showExecutionSuccess(en ? `Removed from today's route: ${namesRm}` : `הוצאתי מהסבב של היום: ${namesRm}`);
-          speakBoris(en ? `Removed ${namesRm} from today's route.` : `הוצאתי את ${namesRm} מהסבב של היום. פחות נסיעה אחת.`, { breath: 'relief', fatigueDelta: 4 });
+          speakBoris(en ? `Removed ${namesRm} from today's route.` : `הסרתי את ${namesRm} מהסבב של היום.`, { mood: '✅' });
         }
         return true;
       }
@@ -1895,7 +1932,7 @@ window.BorisAssistant = (function () {
         showExecutionSuccess(isEn()
           ? `Deleted "${res.ticket.title}" (saved in Trash & 5s Undo).`
           : `מחקתי את "${res.ticket.title}" (שמורה בסל המחזור + 5 שניות לביטול).`);
-        speakBoris(isEn() ? 'Ticket deleted and moved to trash.' : 'מחקתי. היא בסל המחזור אם תתחרט.', { breath: 'sigh', fatigueDelta: 7 });
+        speakBoris(isEn() ? 'Ticket deleted and moved to trash.' : 'הקריאה נמחקה ונשמרה בסל המחזור.', { mood: '🗑️' });
       }
       return true;
     }
@@ -2169,7 +2206,7 @@ window.BorisAssistant = (function () {
       }
       if (!silentSuccess) {
         showExecutionSuccess(en ? `Added crew member: ${nm}` : `הוספתי לצוות את ${nm}.`);
-        speakBoris(en ? `Added ${nm} to the team.` : `הוספתי את ${nm} לצוות. סוף סוף עוד ידיים עובדות.`, { breath: 'relief', fatigueDelta: 5 });
+        speakBoris(en ? `Added ${nm} to the team.` : `הוספתי את ${nm} לצוות.`, { mood: '✅' });
       }
       return true;
     }
@@ -2308,14 +2345,14 @@ window.BorisAssistant = (function () {
       lastTtsDiagnostic = '';
       unlockBorisTtsSync();
       const line = isEn()
-        ? 'Alright, alright... voice is back on. Just make it quick.'
-        : 'אוף, בסדר... החזרתי את הקול. רק תעשה את זה קצר.';
-      speakBoris(line, { breath: 'sigh', mood: '😮‍💨', fatigueDelta: 4 });
+        ? 'Voice output is on.'
+        : 'הקול פעיל.';
+      speakBoris(line, { mood: '🔊' });
     } else {
       const line = isEn()
-        ? 'Muted. Finally some peace and quiet.'
-        : 'השתקת אותי. סוף סוף קצת שקט...';
-      updateSpeechBubbleUi(line, '🤫', false);
+        ? 'Voice output muted.'
+        : 'הקול הושתק.';
+      updateSpeechBubbleUi(line, '🔇', false);
     }
   }
 
@@ -2539,7 +2576,7 @@ window.BorisAssistant = (function () {
   function openBorisAudioDb() {
     if (borisAudioDbPromise) return borisAudioDbPromise;
     if (typeof indexedDB === 'undefined') return Promise.resolve(null);
-    try { indexedDB.deleteDatabase('mo_boris_audio_cache_v1'); indexedDB.deleteDatabase('mo_boris_audio_cache_v2'); indexedDB.deleteDatabase('mo_boris_audio_cache_v3'); } catch (e) {}
+    try { indexedDB.deleteDatabase('mo_boris_audio_cache_v1'); indexedDB.deleteDatabase('mo_boris_audio_cache_v2'); indexedDB.deleteDatabase('mo_boris_audio_cache_v3'); indexedDB.deleteDatabase('mo_boris_audio_cache_v4'); } catch (e) {}
     borisAudioDbPromise = new Promise((resolve) => {
       try {
         const req = indexedDB.open(AUDIO_IDB_NAME, 1);
@@ -2620,6 +2657,7 @@ window.BorisAssistant = (function () {
 
   async function requestCloudTtsOnly(text) {
     if (!text || !isVoiceEnabled() || isListening) return null;
+    if (isBetaCloudQuotaReached()) return null;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
     if (cloudBrainState === 'local' && Date.now() < cloudUnavailableUntilTs) return null;
     const endpoint = getBorisCloudEndpoint();
@@ -2645,7 +2683,8 @@ window.BorisAssistant = (function () {
           orgKey: getCurrentOrgKeyForBoris(),
           text,
           lang: isEn() ? 'en' : 'he',
-          fatigue: borisFatigue
+          persona: 'pro_manager',
+          fatigue: 0
         })
       });
       clearTimeout(timer);
@@ -2862,7 +2901,8 @@ window.BorisAssistant = (function () {
       lang: isEn() ? 'en' : 'he',
       assistantName: getAssistantName(),
       role: getCurrentRoleKey(),
-      fatigue: borisFatigue,
+      persona: 'pro_manager',
+      fatigue: 0,
       wantAudio: isVoiceEnabled(),
       pendingDraft: buildCompactPendingDraft(),
       history: cloudConversationLog.slice(-10),
@@ -3192,9 +3232,9 @@ window.BorisAssistant = (function () {
     }
   }
 
-  // Synthesize subtle weary sigh / panting via filtered pink noise (100% local, zero MP3s)
-  function playBorisBreath(type = 'sigh') {
-    if (!type || type === 'none' || !isVoiceEnabled()) return;
+  // Breath sound effects disabled for Boris's calm, sharp operations persona
+  function playBorisBreath() {
+    return;
     const ctx = getBorisAudioCtx();
     if (!ctx) return;
 
@@ -3257,9 +3297,8 @@ window.BorisAssistant = (function () {
     lastBorisActivityTs = Date.now();
   }
 
-  function bumpBorisFatigue(delta = 14) {
-    applyIdleFatigueRecovery();
-    borisFatigue = Math.min(100, Math.max(8, borisFatigue + delta));
+  function bumpBorisFatigue() {
+    borisFatigue = 0;
   }
 
   function getBorisStaminaPct() {
@@ -3312,30 +3351,25 @@ window.BorisAssistant = (function () {
       .trim();
   }
 
-  function updateSpeechBubbleUi(text, moodEmoji = '😮‍💨', showSpeakingWave = false) {
+  function updateSpeechBubbleUi(text, moodEmoji = '🛠️', showSpeakingWave = false) {
     const box = document.getElementById('borisSpeechBubble');
     if (!box) return;
     const en = isEn();
-    const stamina = getBorisStaminaPct();
-    const isExhausted = stamina <= 35;
-    const barColor = stamina > 60 ? 'bg-amber-500' : (stamina > 30 ? 'bg-orange-500' : 'bg-rose-600');
-    const staminaLabel = en
-      ? (isExhausted ? `Exhausted: ${stamina}%` : `Energy: ${stamina}%`)
-      : (isExhausted ? `גמור מעייפות: ${stamina}%` : `כוח: ${stamina}%`);
+    const cleanMood = (moodEmoji === '😮‍💨' || moodEmoji === '🥵' || moodEmoji === '😤') ? '🛠️' : (moodEmoji || '🛠️');
 
     box.classList.remove('hidden');
     box.innerHTML = `
-      <div class="bg-stone-900 text-stone-100 rounded-2xl p-3 border border-amber-500/50 shadow-sm space-y-2">
+      <div class="bg-stone-900 text-stone-100 rounded-2xl p-3 border border-amber-500/45 shadow-sm space-y-2">
         <div class="flex items-start gap-2.5">
-          <span class="text-xl leading-none shrink-0 mt-0.5">${esc(moodEmoji)}</span>
+          <span class="text-lg leading-none shrink-0 mt-0.5">${esc(cleanMood)}</span>
           <div class="flex-1 min-w-0">
             <div class="text-xs sm:text-[13px] font-bold text-amber-50 leading-snug">
-              "${esc(text)}"
+              ${esc(text)}
             </div>
           </div>
           <div class="flex items-center gap-1 shrink-0">
-            <span id="borisSpeakingWave" class="${showSpeakingWave ? '' : 'hidden'} text-[10px] font-extrabold text-amber-300 bg-amber-500/20 border border-amber-400/40 px-1.5 py-0.5 rounded-full animate-pulse">${en ? 'Talking...' : 'מדבר...'}</span>
-            <button type="button" onclick="BorisAssistant.replayLastLine()" title="${en ? 'Say again' : 'תגיד שוב'}" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-amber-200 text-xs flex items-center justify-center transition">🔊</button>
+            <span id="borisSpeakingWave" class="${showSpeakingWave ? '' : 'hidden'} text-[10px] font-extrabold text-amber-300 bg-amber-500/20 border border-amber-400/40 px-1.5 py-0.5 rounded-full animate-pulse">${en ? 'Speaking...' : 'מדבר...'}</span>
+            <button type="button" onclick="BorisAssistant.replayLastLine()" title="${en ? 'Replay' : 'השמע שוב'}" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-amber-200 text-xs flex items-center justify-center transition">🔊</button>
           </div>
         </div>
         ${lastTtsDiagnostic ? `
@@ -3343,17 +3377,6 @@ window.BorisAssistant = (function () {
             ⚠️ ${esc(lastTtsDiagnostic)}
           </div>
         ` : ''}
-        <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10">
-          <div class="flex items-center gap-2 flex-1 min-w-0">
-            <span class="text-[10px] font-extrabold ${isExhausted ? 'text-rose-300' : 'text-stone-300'} whitespace-nowrap">${esc(staminaLabel)}</span>
-            <div class="flex-1 max-w-[110px] h-1.5 bg-stone-700 rounded-full overflow-hidden">
-              <div class="${barColor} h-full rounded-full transition-all duration-500" style="width: ${stamina}%"></div>
-            </div>
-          </div>
-          <button type="button" onclick="BorisAssistant.giveCoffee()" class="shrink-0 ${isExhausted ? 'bg-amber-400 hover:bg-amber-300 text-stone-950 animate-pulse' : 'bg-white/10 hover:bg-white/20 text-amber-200'} text-[10px] font-extrabold px-2.5 py-1 rounded-lg transition">
-            ☕ ${en ? 'Black Coffee' : 'קפה שחור'}
-          </button>
-        </div>
       </div>
     `;
   }
@@ -3388,9 +3411,8 @@ window.BorisAssistant = (function () {
       if (!isFallbackRetry) {
         const chosenVoice = pickBorisVoice(enMode);
         if (chosenVoice) utter.voice = chosenVoice;
-        const tiredFactor = Math.min(1, Math.max(0, borisFatigue / 100));
-        utter.pitch = Number((0.88 - tiredFactor * 0.10).toFixed(2)); // Safe range 0.88 -> 0.78
-        utter.rate = Number((0.95 - tiredFactor * 0.10).toFixed(2));  // Safe range 0.95 -> 0.85
+        utter.pitch = 0.96; // Natural, steady baritone
+        utter.rate = 1.0;   // Crisp, clear pace
       } else {
         // Fallback retry: let OS pick default voice & neutral pitch/rate
         utter.pitch = 1.0;
@@ -3496,33 +3518,9 @@ window.BorisAssistant = (function () {
     const cleanDisplay = String(text || '').trim();
     if (!cleanDisplay) return;
 
-    if (typeof opts.fatigueDelta === 'number' && opts.fatigueDelta !== 0) {
-      bumpBorisFatigue(opts.fatigueDelta);
-    }
-
-    const stamina = getBorisStaminaPct();
-    const mood = opts.mood || (stamina <= 30 ? '🥵' : (stamina <= 55 ? '😮‍💨' : '😤'));
-    let breath = opts.breath;
-    if (!breath) {
-      breath = stamina <= 40 ? 'pant' : 'sigh';
-    }
-
-    let finalText = cleanDisplay;
-    if (opts.allowExhaustedTail && stamina <= 35 && Math.random() < 0.72) {
-      const tailsHe = [
-        ' תן שנייה לנשום...',
-        ' אין לי כבר אוויר היום...',
-        ' נשבר לי הגב...',
-        ' תביא איזה קפה שחור בחייאת...'
-      ];
-      const tailsEn = [
-        ' Gimme a second to breathe...',
-        ' My back is killing me...',
-        ' I need black coffee...'
-      ];
-      const pool = isEn() ? tailsEn : tailsHe;
-      finalText += pool[Math.floor(Math.random() * pool.length)];
-    }
+    const mood = (opts.mood && !['😮‍💨', '🥵', '😤'].includes(opts.mood)) ? opts.mood : '🛠️';
+    const breath = 'none';
+    const finalText = cleanDisplay;
 
     lastBorisLine = finalText;
     lastBorisMood = mood;
@@ -3562,8 +3560,8 @@ window.BorisAssistant = (function () {
       // Server already attempted Gemini TTS and failed (e.g., 429 rate limit) — do NOT break character with robotic browser voice!
       const errTag = serverErrCode ? ` (${serverErrCode})` : '';
       lastTtsDiagnostic = isEn()
-        ? `Boris is catching his breath${errTag} — tap 🔊 in a few seconds.`
-        : `בוריס תופס אוויר — עומס רגעי${errTag}. לחץ 🔊 בעוד כמה שניות.`;
+        ? `Voice service temporarily busy${errTag} — tap 🔊 in a few seconds.`
+        : `שירות הקול עמוס לרגע${errTag} — לחץ 🔊 בעוד כמה שניות.`;
     } else if (preferCloudVoice) {
       lastTtsDiagnostic = '';
     }
@@ -3624,8 +3622,8 @@ window.BorisAssistant = (function () {
         }
         const errTag = lastCloudTtsError ? ` (${lastCloudTtsError})` : '';
         lastTtsDiagnostic = isEn()
-          ? `Boris is catching his breath${errTag} — tap 🔊 in a few seconds.`
-          : `בוריס תופס אוויר — עומס רגעי${errTag}. לחץ 🔊 בעוד כמה שניות.`;
+          ? `Voice service temporarily busy${errTag} — tap 🔊 in a few seconds.`
+          : `שירות הקול עמוס לרגע${errTag} — לחץ 🔊 בעוד כמה שניות.`;
         setBorisSpeakingUi(false);
         updateSpeechBubbleUi(lastBorisLine, lastBorisMood, false);
       });
@@ -3660,105 +3658,105 @@ window.BorisAssistant = (function () {
     // Deterministic, high-cache-hit phrases: after the first playback, IndexedDB serves them at 0ms with ZERO Gemini TTS 429 load!
     const heBank = {
       open_modal: [
-        'אוף... מה עכשיו? רק התיישבתי שנייה, דבר קצר.'
+        'אהלן, מה על הפרק? תגיד מה צריך ונטפל.'
       ],
       draft_open_ticket: vars.site ? [
-        'בסדר, הכנתי לך טיוטה לקריאה. תבדוק ותאשר.'
+        'הכנתי טיוטה לקריאה. בדוק את הפרטים ואשר.'
       ] : [
-        'לא זיהיתי את האתר. תבחר מהרשימה ונפתח.'
+        'לא זיהיתי את האתר — בחר מהרשימה ונפתח את הקריאה.'
       ],
       exec_open_ticket: [
-        'סגור, פתחתי לך את הקריאה. תן לי רגע לנשום.'
+        'בוצע, הקריאה נפתחה במערכת.'
       ],
       exec_multi: [
-        'סגור, ביצעתי לך הכל ברצף. תן שנייה לנשום.'
+        'בוצע, כל הפעולות הושלמו.'
       ],
       draft_report: count > 0 ? [
-        'הכנתי לך את הדוח המרוכז. תעיף מבט ותשלח.'
+        'הדוח המרוכז מוכן. אפשר לעבור עליו ולשלוח.'
       ] : [
-        'אין קריאות בסינון הזה. לפחות עבודה אחת פחות היום.'
+        'לא נמצאו קריאות בסינון הזה.'
       ],
       draft_report_loading: [
-        'שנייה, שולף לך את הארכיון ומכין דוח.'
+        'רגע, טוען את הארכיון ומכין את הדוח.'
       ],
       exec_report_whatsapp: [
-        'העליתי לך את הדוח לוואטסאפ. סיימתי פה.'
+        'הדוח מוכן לשליחה בוואטסאפ.'
       ],
       exec_report_copy: [
-        'העתקתי לך את הדוח. תדביק איפה שצריך.'
+        'הדוח הועתק ללוח.'
       ],
       exec_report_card: [
-        'פותח לך כרטיס סגירה ממותג.'
+        'פותח כרטיס סגירה ממותג.'
       ],
       draft_route: vars.isSched ? [
-        'הכנתי לך שיבוץ ללוז. תבדוק ותאשר.'
+        'הכנתי שיבוץ ללוז. בדוק ואשר.'
       ] : [
-        'שמתי לך את התחנות בטיוטה לסבב. תאשר.'
+        'התחנות מוכנות להוספה לסבב. אשר ונעדכן.'
       ],
       exec_route: vars.isSched ? [
-        'שיבצתי לך בלוז. רשום וסגור.'
+        'שובץ בלוז ונשמר.'
       ] : [
-        'הכנסתי לך לסבב של היום. סע בזהירות.'
+        'נוסף לסבב של היום. נסיעה טובה.'
       ],
       draft_close: [
-        'סוף סוף משהו נגמר היום. תאשר לי לסגור.'
+        'מצאתי את הקריאה — אשר כדי לסגור אותה.'
       ],
       exec_close: [
-        'טופל ונסגר. אחת ירדה מהגב.'
+        'הקריאה נסגרה ועודכנה.'
       ],
       draft_shopping: [
-        'הכנתי לך לרשימת הקניות. תאשר.'
+        'הכנתי את הפריט לרשימת ההצטיידות. אשר להוספה.'
       ],
       exec_shopping: [
-        'רשמתי לך ברשימת קניות. רק תזכור לקנות.'
+        'נוסף לרשימת ההצטיידות.'
       ],
       unknown: [
-        'לא הבנתי מילה... תבחר פה למטה מה רצית.'
+        'לא הבנתי במדויק — בחר למטה איזו פעולה תרצה שאבצע.'
       ],
       blocked_role: [
-        'אין לך הרשאה לזה. דבר עם המנהל.'
+        'אין הרשאה לפעולה הזו בתפקיד הנוכחי.'
       ],
       coffee: [
-        'אחח... סוף סוף קפה שחור בלי סוכר. חזרו לי הכוחות, דבר.'
+        'תודה, אני חד ומוכן. מה על הפרק?'
       ]
     };
 
     const enBank = {
       open_modal: [
-        'Ugh... what now? I just sat down. Keep it quick.'
+        'Ready when you are. What do we need to handle?'
       ],
       draft_open_ticket: vars.site ? [
-        'Alright, prepared the work order draft. Check and confirm.'
+        'Work order draft is ready. Review and confirm.'
       ] : [
-        'Did not catch the site. Pick it from the list.'
+        'Could not match the site — select it from the list to proceed.'
       ],
       exec_open_ticket: [
-        'Done, work order is open. Let me catch my breath.'
+        'Done. Work order is open.'
       ],
       exec_multi: [
-        'All actions done in one go. Let me catch my breath.'
+        'Done. All steps completed.'
       ],
       draft_report: count > 0 ? [
-        'Report is ready. Review and send.'
+        'Your consolidated report is ready to review and send.'
       ] : [
-        'Nothing matched that filter. Less work for me today.'
+        'No work orders matched this filter.'
       ],
       draft_report_loading: [
-        'Hold on, pulling the archive and building your report.'
+        'Loading the closed archive to build your report.'
       ],
       exec_report_whatsapp: [
-        'Sent the report to WhatsApp. Done here.'
+        'Report is ready in WhatsApp.'
       ],
       exec_report_copy: [
-        'Copied the report to your clipboard.'
+        'Report copied to clipboard.'
       ],
       exec_report_card: [
-        'Opening the branded completion card.'
+        'Opening branded completion card.'
       ],
       draft_route: vars.isSched ? [
-        'Prepared your schedule entry. Check and confirm.'
+        'Schedule entry prepared. Review and confirm.'
       ] : [
-        'Lined up the stops for your route. Hit confirm.'
+        'Stops lined up for today\'s route. Confirm to add.'
       ],
       exec_route: vars.isSched ? [
         'Scheduled and saved.'
@@ -3766,25 +3764,25 @@ window.BorisAssistant = (function () {
         'Added to today\'s route. Drive safe.'
       ],
       draft_close: [
-        'Finally, something finished. Confirm to close it.'
+        'Ticket located — confirm to mark it completed.'
       ],
       exec_close: [
-        'Ticket closed. One less headache.'
+        'Ticket closed and updated.'
       ],
       draft_shopping: [
-        'Lined up for the supplies list. Hit confirm.'
+        'Item ready for the supplies list. Confirm to add.'
       ],
       exec_shopping: [
         'Added to the supplies list.'
       ],
       unknown: [
-        'Did not catch that. Pick what you need below.'
+        'Could not match that exactly — pick the action you need below.'
       ],
       blocked_role: [
-        'No permission for that. Ask your manager.'
+        'This action requires higher role permissions.'
       ],
       coffee: [
-        'Ahh... black coffee, no sugar. Got my energy back, go ahead.'
+        'Appreciate it — sharp and ready. What is next?'
       ]
     };
 
@@ -3812,15 +3810,21 @@ window.BorisAssistant = (function () {
       coffee: 0
     };
 
-    const breathType = scenario === 'coffee'
-      ? 'relief'
-      : (scenario.startsWith('exec_') || borisFatigue >= 55 ? 'pant' : 'sigh');
+    const moodMap = {
+      open_modal: '🛠️',
+      exec_open_ticket: '✅',
+      exec_multi: '✅',
+      exec_close: '✅',
+      exec_route: '🚐',
+      exec_shopping: '🛒',
+      draft_report: '📊',
+      blocked_role: '🔒',
+      unknown: '💡'
+    };
 
     speakBoris(line, {
-      breath: breathType,
-      mood: scenario === 'coffee' ? '☕' : (scenario === 'draft_close' || scenario === 'exec_close' ? '😮‍💨' : undefined),
-      fatigueDelta: deltaMap[scenario] || 8,
-      allowExhaustedTail: false,
+      breath: 'none',
+      mood: moodMap[scenario] || '🛠️',
       delayMs: vars.delayMs || 0
     });
   }
@@ -3838,7 +3842,7 @@ window.BorisAssistant = (function () {
     unlockBorisTtsSync();
     lastTtsDiagnostic = '';
     if (!isVoiceEnabled()) setVoiceEnabled(true);
-    speakBoris(lastBorisLine, { breath: lastBorisBreath || 'sigh', mood: lastBorisMood || '😮‍💨', fatigueDelta: 3 });
+    speakBoris(lastBorisLine, { breath: 'none', mood: lastBorisMood || '🛠️' });
   }
 
   // ==================== VOICE RECOGNITION (WEB SPEECH API) ====================
@@ -3859,8 +3863,8 @@ window.BorisAssistant = (function () {
     unlockBorisTtsSync();
     stopBorisSpeech();
     updateSpeechBubbleUi(
-      isEn() ? 'Listening... keep it short, I am wiped out.' : 'שומע... דבר קצר ולעניין, אין לי כוח להרצאות.',
-      '👂',
+      isEn() ? 'Listening — go ahead.' : 'מקשיב — דבר אליי.',
+      '🎙️',
       false
     );
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -3983,7 +3987,7 @@ window.BorisAssistant = (function () {
                 <span id="borisRoleBadge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border">👔 מנהל אזור</span>
                 <span id="borisBrainBadge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-amber-400/15 text-amber-200 border-amber-400/35">⚡ חכם</span>
               </div>
-              <p id="borisModalSubtitle" class="text-[11px] font-semibold text-amber-200/90 truncate mt-0.5">איש שטח ותיק • תגיד מה צריך, אני סוגר לך פינה</p>
+              <p id="borisModalSubtitle" class="text-[11px] font-semibold text-amber-200/90 leading-snug mt-0.5">מנהל עבודה חכם • פתיחת קריאות, סבבים, דוחות ושאלות שטח</p>
             </div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
@@ -4053,7 +4057,7 @@ window.BorisAssistant = (function () {
     const menuLbl = document.getElementById('menuBorisLabel');
     const menuBadge = document.getElementById('menuBorisBadge');
     if (menuAv) menuAv.innerHTML = getBorisAvatarSvg(26);
-    if (menuLbl) menuLbl.textContent = en ? `${name} • Field Hand` : `${name} • העוזר בשטח`;
+    if (menuLbl) menuLbl.textContent = en ? `${name} • Smart Ops Assistant` : `${name} • עוזר תפעול חכם`;
     if (menuBadge) {
       if (premium) {
         menuBadge.textContent = en ? 'Ready' : 'פעיל';
@@ -4084,8 +4088,8 @@ window.BorisAssistant = (function () {
     if (titleEl) titleEl.textContent = name;
     if (subEl) {
       subEl.textContent = en
-        ? 'Veteran field hand • Tell me what needs doing, I handle it'
-        : 'איש שטח ותיק • תגיד מה צריך, אני סוגר לך פינה';
+        ? 'Smart operations manager • Work orders, routes, reports & live data'
+        : 'מנהל עבודה חכם • פתיחת קריאות, סבבים, דוחות ושאלות שטח';
     }
     if (roleEl) {
       roleEl.textContent = `${roleInfo.icon} ${roleInfo.label}`;
@@ -4165,7 +4169,7 @@ window.BorisAssistant = (function () {
   function executeNavTarget(target) {
     const en = isEn();
     const lines = {
-      route: en ? "Opening today's route. Here we go again..." : 'פותח לך את הסבב של היום. יאללה עוד נסיעות...',
+      route: en ? "Opening today's route." : 'פותח את הסבב של היום.',
       truck_checklist: en ? 'Opening truck loadout checklist.' : 'פותח את צ׳ק-ליסט ההעמסה לרכב.',
       materials_dict: en ? 'Opening smart materials dictionary.' : 'פותח את מילון החומרים.',
       shopping: en ? 'Opening the supplies list.' : 'פותח לך את רשימת הקניות.',
@@ -4230,15 +4234,15 @@ window.BorisAssistant = (function () {
       if (d.action === 'mute') {
         setVoiceEnabled(false);
         updateSpeechBubbleUi(
-          isEn() ? 'Muted. Finally some peace and quiet.' : 'סגור, שותק. סוף סוף קצת שקט בשטח...',
-          '🤫',
+          isEn() ? 'Voice muted.' : 'הקול הושתק.',
+          '🔇',
           false
         );
       } else if (d.action === 'unmute') {
         setVoiceEnabled(true);
         speakBoris(
-          isEn() ? 'Voice is back on. Go ahead, make it quick.' : 'החזרתי קול. נו, דבר קצר ולעניין.',
-          { breath: 'sigh', mood: '🔊', fatigueDelta: 4, delayMs }
+          isEn() ? 'Voice output is back on.' : 'הקול פעיל שוב.',
+          { mood: '🔊', delayMs }
         );
       } else if (d.action === 'coffee') {
         giveCoffee();
@@ -4279,16 +4283,16 @@ window.BorisAssistant = (function () {
     }
     if (d.intent === 'chat') {
       const moodMap = {
-        hear_check: '👂',
-        greeting: '😮‍💨',
-        thanks_praise: '😏',
+        hear_check: '🎙️',
+        greeting: '🛠️',
+        thanks_praise: '✅',
         who_are_you: '👷',
         help: '🛠️',
         time_date: '⏰',
-        joke: '😏',
-        tired_talk: '🥵',
+        joke: '💡',
+        tired_talk: '🤝',
         vent_empathy: '🤝',
-        tease: '😤',
+        tease: '💡',
         goodbye: '👋'
       };
       speakBoris(d.reply, {
@@ -4424,20 +4428,27 @@ window.BorisAssistant = (function () {
     const cleanRaw = String(rawText || '').trim();
     if (!cleanRaw) return;
 
-    // If user explicitly tapped a manual intent button or we are offline / cloud endpoint unavailable -> run local immediately
+    // If user explicitly tapped a manual intent button, hit daily beta cloud cap, or is offline -> run local engine immediately
     const endpoint = getBorisCloudEndpoint();
-    const canTryCloud = !forcedIntent && Boolean(endpoint) && (typeof navigator === 'undefined' || navigator.onLine !== false) && Date.now() >= cloudUnavailableUntilTs;
+    const betaQuotaHit = isBetaCloudQuotaReached();
+    const canTryCloud = !forcedIntent && !betaQuotaHit && Boolean(endpoint) && (typeof navigator === 'undefined' || navigator.onLine !== false) && Date.now() >= cloudUnavailableUntilTs;
 
     if (!canTryCloud) {
+      if (betaQuotaHit) {
+        lastTtsDiagnostic = isEn()
+          ? 'Daily AI voice limit reached in testing mode — continuing in fast local mode.'
+          : 'הגעת למכסת ה-AI היומית בגרסת הבדיקה — ממשיך לעבוד במצב מקומי מהיר.';
+      }
       runLocalAnalyzeFlow(cleanRaw, forcedIntent, opts);
       return;
     }
+    recordBetaCloudUse();
 
     const reqId = ++cloudRequestSeq;
     stopBorisSpeech(true);
     updateSpeechBubbleUi(
-      isEn() ? 'Hold on, let me think... my head is heavy today...' : 'שנייה, תן לי רגע לחשוב... הראש שלי כבד היום...',
-      '😮‍💨',
+      isEn() ? 'Checking your live data...' : 'בודק את הנתונים שלך...',
+      '💡',
       false
     );
     const prev = document.getElementById('borisPreviewArea');
@@ -4483,9 +4494,8 @@ window.BorisAssistant = (function () {
       if (cloudData.reply) {
         const isQuotaErr = String(cloudData.ttsError || '').includes('429');
         speakBoris(cloudData.reply, {
-          mood: cloudData.mood || '😮‍💨',
-          breath: cloudData.breath || 'sigh',
-          fatigueDelta: currentDraft.intent === 'chat' ? 5 : 10,
+          mood: (cloudData.mood && !['😮‍💨', '🥵', '😤'].includes(cloudData.mood)) ? cloudData.mood : '💡',
+          breath: 'none',
           audioBase64: cloudData.audioBase64 || null,
           audioMime: cloudData.audioMime || null,
           voiceProvider: cloudData.voiceProvider || '',
@@ -5314,7 +5324,7 @@ window.BorisAssistant = (function () {
         <div class="text-[11px] font-extrabold text-stone-500">💡 ${en ? 'Quick examples (tap to run):' : 'דוגמאות לפקודות (לחץ לניסיון מהיר):'}</div>
         <div class="flex flex-col gap-1.5">
           ${samples.map(cmd => `
-            <button type="button" onclick="BorisAssistant.runSampleCommand('${escA(cmd)}')" class="w-full ${en ? 'text-left' : 'text-right'} bg-white hover:bg-amber-50 border border-stone-200 hover:border-amber-400 text-stone-800 text-xs font-bold px-3 py-2 rounded-xl transition truncate">
+            <button type="button" onclick="BorisAssistant.runSampleCommand('${escA(cmd)}')" class="w-full ${en ? 'text-left' : 'text-right'} bg-white hover:bg-amber-50 border border-stone-200 hover:border-amber-400 text-stone-800 text-xs font-bold px-3 py-2 rounded-xl transition leading-snug break-words">
               💬 "${esc(cmd)}"
             </button>
           `).join('')}

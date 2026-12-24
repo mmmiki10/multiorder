@@ -1,4 +1,4 @@
-// MultiOrder Boris Offline NLP Parser Engine v5.1 (Lazy-Loaded only when Offline / Cloud Fallback / Manual Intent)
+// MultiOrder Boris Offline NLP Parser Engine v5.2 (Sharp Operations Manager Persona — Lazy-Loaded Offline / Fallback)
 window.BorisOfflineEngine = (function () {
   function createParser(h) {
     const {
@@ -540,44 +540,43 @@ window.BorisOfflineEngine = (function () {
     if (en) {
       const enReplies = {
         hear_check: [
-          'Yeah, yeah, I hear you... ears still work despite all the drilling. What do you need?',
-          'Loud and clear, boss. Just keep it short, I am wiped out.',
-          'I am here, I am awake... unfortunately. Go ahead.'
+          'Loud and clear. What do we need to handle?',
+          'Here and ready. Go ahead.'
         ],
         greeting: hour < 12 ? [
-          'Morning... nothing good about waking up before the sun. What broke today?'
+          'Good morning. What is on the agenda today?'
         ] : (hour >= 19 ? [
-          'Still working at this hour? I am ready to pass out. Tell me what you need.'
+          'Good evening. What is left to wrap up today?'
         ] : [
-          'Hey... hanging in there, long shift. What do you need me to handle?'
+          'Hello. Ready when you are — what do you need?'
         ]),
         thanks_praise: [
-          'Yeah, yeah, anytime... just bring black coffee next time.',
-          'Alright, glad I could help. Now let me sit down for five minutes.'
+          'Anytime. Let me know what is next.',
+          'Happy to help. Ready for the next task.'
         ],
         who_are_you: [
-          `I am ${name}. Twenty years in the field, zero patience for paperwork, but I get your tickets, routes and reports done.`
+          `I am ${name}, your operations assistant in MultiOrder. I manage work orders, routes, supplies, and live site data.`
         ],
         help: [
-          'Keep it simple: tell me to open a ticket, close a ticket, add sites to your route, add supplies, or pull a report. That is it.'
+          'You can ask me to open or close work orders, update routes and schedules, add supplies, check site status, or build a report.'
         ],
         time_date: [
-          `It is ${timeStr}, ${dayStr}. Feels like three hours past quitting time already...`
+          `It is ${timeStr}, ${dayStr}.`
         ],
         joke: [
-          'Site manager says: it is just one tiny screw. Two hours later you are replacing the whole door frame and electrical panel. Alright, back to work.'
+          'Every "quick 5-minute screw fix" somehow ends up rebuilding the whole door frame. Alright, what is next on the list?'
         ],
         tired_talk: [
-          'Tired? I was born tired. Back hurts, knees creak, but the work will not do itself. What is next?'
+          'Long day in the field. Tell me what is most urgent and let us clear it off your plate.'
         ],
         vent_empathy: [
-          'I hear you, everyone thinks we got a magic wand. Take a breath, tell me what is urgent and we will knock it out.'
+          'Understood. Let us focus on what matters most right now and take it one item at a time.'
         ],
         tease: [
-          'Hey, easy there... I have been carrying this whole crew since 6 AM. Give me a command already.'
+          'Fair enough — give me a real command and let us get it done.'
         ],
         goodbye: [
-          'Finally some peace and quiet. Catch you later.'
+          'Got it. Have a safe drive and reach out whenever you need.'
         ]
       };
       return pickLine(enReplies[topic] || enReplies.hear_check);
@@ -585,50 +584,43 @@ window.BorisOfflineEngine = (function () {
 
     const heReplies = {
       hear_check: [
-        'שומע, שומע... האוזניים שלי עוד עובדות למרות הקונגו והמפוח. נו, מה צריך?',
-        'כן אחי, שומע אותך מצוין. רק תדבר קצר, אין לי אוויר היום.',
-        'ער, ער... לצערי. שומע אותך, תן פקודה ונסגור פינה.'
+        'שומע מצוין. מה על הפרק?',
+        'אני כאן ומוכן. דבר אליי.'
       ],
       greeting: hour < 12 ? [
-        'בוקר... איזה טוב ואיזה נעליים, קמתי לפני השמש. נו, מה נשבר על הבוקר?',
-        'בוקר טוב אחי. תן לי רגע לשתות שלוק קפה ותגיד מה בוער.'
+        'בוקר טוב. מה על הפרק הבוקר?'
       ] : (hour >= 19 ? [
-        'עוד עובד בשעות האלה? אני כבר מת לשים את הראש. דבר מהר מה צריך.',
-        'ערב טוב... מרגיש כאילו המשמרת הזאת לא נגמרת. מה נשאר לסגור?'
+        'ערב טוב. מה נשאר לסגור להיום?'
       ] : [
-        'אהלן... סוחב, אתה יודע, יום ארוך. מה צריך לעשות?',
-        'מה קורה אחי? הגב קצת תפוס אבל עדיין עומד על הרגליים. דבר.'
+        'אהלן, מה צריך לטפל עכשיו?'
       ]),
       thanks_praise: [
-        'פיפיקוקו, פיפיקוקו... רק תביא איזה קפה שחור בפעם הבאה.',
-        'יאללה בכיף אחי. עכשיו תן לי חמש דקות לשבת בצל.',
-        'אין בעד מה, רק אל תתרגל שאני כזה נחמד כל יום.'
+        'בשמחה. תגיד מה המשימה הבאה.',
+        'בכיף — מוכן להמשך.'
       ],
       who_are_you: [
-        `אני ${name}. עשרים שנה בשטח, אפס סבלנות לבירוקרטיה, אבל מתקתק לך קריאות, דוחות וסבבים.`
+        `אני ${name}, עוזר התפעול החכם שלך ב-MultiOrder. אני מטפל בקריאות, סבבים, דוחות, הצטיידות ושליפת נתונים מהשטח.`
       ],
       help: [
-        'פשוט מאוד, בלי חפירות: תגיד לי לפתוח קריאה, לסגור קריאה, להכניס אתר לסבב או ללוז, להוסיף לקניות, או להכין דוח מרוכז. פתחתי לך למטה דוגמאות.'
+        'אפשר לבקש ממני לפתוח או לסגור קריאות, להכניס אתרים לסבב או ללוז, להוסיף לרשימת הצטיידות, לבדוק סטטוס באתר או להכין דוח מרוכז.'
       ],
       time_date: [
-        `השעה עכשיו ${timeStr}, ${dayStr}. מרגיש לי כמו שלוש שעות אחרי סוף המשמרת...`
+        `השעה עכשיו ${timeStr}, ${dayStr}.`
       ],
       joke: [
-        'גננת מתקשרת ואומרת זה רק בורג אחד קטן שזז. שעתיים אחר כך אתה כבר מרתך שער, מחליף משקוף ופותח לוח חשמל. נו, צחקת? יאללה לעבודה.',
-        'אמרו לי תבוא לחמש דקות לבדוק נזילה קטנה. חזרתי באוטו רטוב כאילו צללתי בכנרת. נו, מה צריך היום?'
+        'תמיד הקריאה שמתחילה ב״רק בורג אחד קטן״ מסתיימת בהחלפת משקוף שלם. יאללה, מה המשימה הבאה?'
       ],
       tired_talk: [
-        'חיים שחורים אחי, הגב צועק והרגליים גמורות... אבל העבודה לא תעשה את עצמה. מה צריך?',
-        'עייף? אני נולדתי עייף. תן לי שנייה לקחת אוויר ותגיד מה הדבר הבא.'
+        'יום עמוס בשטח. תגיד מה הכי דחוף עכשיו ונוריד לך את זה מהראש.'
       ],
       vent_empathy: [
-        'מבין אותך לגמרי אחי. כולם חושבים שיש לנו מטה קסמים בכיס. תנשום עמוק, תגיד מה הכי דחוף ונוריד את זה מהראש.'
+        'מבין לגמרי. בוא נתמקד במה שהכי דחוף כרגע ונטפל בזה אחד אחד.'
       ],
       tease: [
-        'היי היי, תרגיע... אני סוחב פה את כל השטח עוד לפני שהתנעת את האוטו. תן פקודה ונסגור עניין.'
+        'תן לי משימה קונקרטית ונראה תוצאות.'
       ],
       goodbye: [
-        'סוף סוף קצת שקט... יאללה ביי, סע בזהירות.'
+        'סגור. נסיעה טובה, אני כאן כשתצטרך.'
       ]
     };
     return pickLine(heReplies[topic] || heReplies.hear_check);
@@ -639,48 +631,48 @@ window.BorisOfflineEngine = (function () {
     if (en) {
       if (topic === 'urgent') {
         return snap.urgentCount > 0
-          ? `You have ${snap.urgentCount} urgent work orders waiting right now. Better handle those before someone calls.`
-          : 'Zero urgent tickets right now. Thank goodness, finally a quiet moment.';
+          ? `You have ${snap.urgentCount} urgent work orders open right now.`
+          : 'Zero urgent work orders open right now.';
       }
       if (topic === 'route') {
         return snap.routeCount > 0
           ? `You have ${snap.routeCount} stops lined up in today's route.`
-          : 'Today\'s route is empty right now. Tell me which sites to add.';
+          : 'Today\'s route is currently empty. Tell me which sites to add.';
       }
       if (topic === 'shopping') {
         return snap.shopToBuy > 0
           ? `There are ${snap.shopToBuy} items waiting on the supplies list.`
-          : 'Supplies list is empty. Nothing to buy right now.';
+          : 'Supplies list is currently empty.';
       }
       if (topic === 'schedule') {
         return snap.upcomingCount > 0
           ? `You have ${snap.upcomingCount} jobs scheduled ahead.`
           : 'Upcoming schedule is clear right now.';
       }
-      return `Right now you have ${snap.openCount} open work orders, ${snap.urgentCount} of them urgent, ${snap.closedTodayCount} closed today, and ${snap.routeCount} stops on today's route.`;
+      return `Live snapshot: ${snap.openCount} open work orders (${snap.urgentCount} urgent), ${snap.closedTodayCount} closed today, and ${snap.routeCount} stops on today's route.`;
     }
 
     if (topic === 'urgent') {
       return snap.urgentCount > 0
-        ? `יש לך כרגע ${snap.urgentCount} קריאות דחופות על הראש. עדיף לטפל בהן לפני שהטלפון יתחיל לצלצל.`
-        : 'אפס קריאות דחופות כרגע. ברוך השם, סוף סוף קצת שקט.';
+        ? `יש כרגע ${snap.urgentCount} קריאות דחופות פתוחות.`
+        : 'אין כרגע קריאות דחופות פתוחות.';
     }
     if (topic === 'route') {
       return snap.routeCount > 0
-        ? `יש לך כרגע ${snap.routeCount} תחנות בסבב של היום. רק הדלק מעייף אותי...`
-        : 'הסבב של היום ריק כרגע. תגיד לי אילו אתרים להכניס.';
+        ? `יש כרגע ${snap.routeCount} תחנות בסבב של היום.`
+        : 'הסבב של היום ריק כרגע. תגיד אילו אתרים להוסיף.';
     }
     if (topic === 'shopping') {
       return snap.shopToBuy > 0
-        ? `מחכים לך ${snap.shopToBuy} פריטים ברשימת הקניות.`
-        : 'רשימת הקניות ריקה. לפחות לא צריך לעצור בטמבוריה היום.';
+        ? `יש ${snap.shopToBuy} פריטים ממתינים ברשימת ההצטיידות.`
+        : 'רשימת ההצטיידות ריקה כרגע.';
     }
     if (topic === 'schedule') {
       return snap.upcomingCount > 0
-        ? `יש לך ${snap.upcomingCount} עבודות משובצות בלוז הקרוב.`
-        : 'הלוז הקרוב נקי כרגע.';
+        ? `יש ${snap.upcomingCount} עבודות משובצות בלוז הקרוב.`
+        : 'הלוז הקרוב פנוי כרגע.';
     }
-    return `תמונת מצב מהירה: יש לך ${snap.openCount} קריאות פתוחות, מתוכן ${snap.urgentCount} דחופות. היום נסגרו ${snap.closedTodayCount}, ובסבב יושבות ${snap.routeCount} תחנות.`;
+    return `תמונת מצב: ${snap.openCount} קריאות פתוחות, מתוכן ${snap.urgentCount} דחופות. היום נסגרו ${snap.closedTodayCount}, ובסבב יש ${snap.routeCount} תחנות.`;
   }
 
   // ==================== MASTER PARSE FUNCTION ====================
@@ -797,7 +789,7 @@ window.BorisOfflineEngine = (function () {
           intent: 'answer_question',
           reply,
           mood: '📊',
-          breath: 'sigh',
+          breath: 'none',
           answerDetails: {
             title: en ? `Assignee for ${gTitle}` : `אחראי על ${gTitle}`,
             bullets: [assignee ? (en ? `Assigned to: ${assignee}` : `משויך ל: ${assignee}`) : (en ? 'Unassigned' : 'לא משויך')],
@@ -819,8 +811,8 @@ window.BorisOfflineEngine = (function () {
             cleaned,
             intent: 'answer_question',
             reply,
-            mood: '😮‍💨',
-            breath: 'sigh',
+            mood: '📊',
+            breath: 'none',
             answerDetails: {
               title: en ? `Open match at ${gTitle}` : `סטטוס ב${gTitle}`,
               bullets: ranked.slice(0, 4).map(r => `${r.ticket.title} — ${r.ticket.status}${r.ticket.priority === 'דחופה' ? ' 🔴' : ''}`),
@@ -836,8 +828,8 @@ window.BorisOfflineEngine = (function () {
           cleaned,
           intent: 'answer_question',
           reply,
-          mood: '😮‍💨',
-          breath: 'sigh',
+          mood: '✅',
+          breath: 'none',
           answerDetails: {
             title: en ? `${gTitle} — Clear` : `${gTitle} — לא נמצאה פתוחה`,
             bullets: openList.length
@@ -855,14 +847,14 @@ window.BorisOfflineEngine = (function () {
             : `ב${gTitle} יש כרגע ${openList.length} קריאות פתוחות. הראשונה היא ${openList[0].title}.`)
         : (en
             ? `${gTitle} is completely clean right now. Zero open tickets.`
-            : `${gTitle} נקי לגמרי כרגע, אפס קריאות פתוחות. לפחות מקום אחד שקט.`);
+            : `${gTitle} נקי כרגע — אין קריאות פתוחות.`);
       return {
         raw: original,
         cleaned,
         intent: 'answer_question',
         reply,
-        mood: openList.length ? '😮‍💨' : '😏',
-        breath: 'sigh',
+        mood: openList.length ? '📊' : '✅',
+        breath: 'none',
         answerDetails: {
           title: en ? `${gTitle} (${openList.length} open)` : `${gTitle} (${openList.length} פתוחות)`,
           bullets: openList.length
