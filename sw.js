@@ -1,5 +1,5 @@
 // MultiOrder Service Worker v2.0 (Atomic Core + Cache-First Versioned JS + Lie-Fi Timeout + Offline CDN Support)
-const CACHE_VERSION = 'v48';
+const CACHE_VERSION = 'v49';
 const SHELL_CACHE = `multiorder-shell-${CACHE_VERSION}`;
 const CDN_CACHE = `multiorder-cdn-${CACHE_VERSION}`;
 
@@ -150,10 +150,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3) HTML documents -> Network-First with 3s Lie-Fi timeout
+  // 3) HTML documents -> Network-First (revalidate HTTP cache) with 3s Lie-Fi timeout
   if (isHtmlNavigation) {
+    const freshHtmlReq = new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' });
     event.respondWith(
-      fetchWithTimeout(req, 3000)
+      fetchWithTimeout(freshHtmlReq, 3000)
         .then((res) => {
           if (res && res.status === 200 && res.type === 'basic') {
             const copy = res.clone();

@@ -8,6 +8,14 @@ window.BillingEngine = (function () {
     badge_en: 'Launch Offer • 50% OFF'
   };
 
+  // גישה פתוחה זמנית לבדיקת האפליקציה — תאריך הסיום פנימי בלבד (שעון שרת) ואינו מוצג למשתמשים.
+  // לכיבוי מיידי בכל עת, שנה את enabled ל-false.
+  const BETA_OPEN_ACCESS = {
+    enabled: true,
+    endsAtIso: '2027-02-24T23:59:59Z',
+    borisDailyLimit: 8
+  };
+
   const PLAN_RANK = { free: 0, starter: 1, business: 2, enterprise: 3 };
 
   const PLANS = {
@@ -291,6 +299,12 @@ window.BillingEngine = (function () {
     return Date.now() + serverClockOffsetMs;
   }
 
+  function isBetaOpenAccessActive() {
+    if (!BETA_OPEN_ACCESS || !BETA_OPEN_ACCESS.enabled) return false;
+    const endMs = new Date(BETA_OPEN_ACCESS.endsAtIso).getTime();
+    return isFinite(endMs) && getNowMs() < endMs;
+  }
+
   function getActiveOrgSafe() {
     return (window.TenantEngine && window.TenantEngine.getActiveOrg) ? window.TenantEngine.getActiveOrg() : null;
   }
@@ -348,10 +362,14 @@ window.BillingEngine = (function () {
     const org = getActiveOrgSafe();
     const usage = getUsageStats();
     if (!org) {
+      const betaNoOrg = isBetaOpenAccessActive();
+      const noOrgPlan = betaNoOrg ? PLANS.enterprise : PLANS.free;
       return {
-        planId: 'free',
-        plan: PLANS.free,
-        isFree: true,
+        planId: noOrgPlan.id,
+        plan: noOrgPlan,
+        isFree: !betaNoOrg,
+        isBetaOpen: betaNoOrg,
+        isRealPaidEnterprise: false,
         isTrial: false,
         isPaid: false,
         isExpired: false,
@@ -406,25 +424,30 @@ window.BillingEngine = (function () {
       }
     }
 
-    // If a paid subscription expired, fall back to Free tier limits (read-only if over Free quota)
-    const effectivePlanId = isExpired ? 'free' : rawPlan;
+    const isRealPaidEnterprise = (rawPlan === 'enterprise' && isPaid && !isExpired);
+    const isBetaOpen = isBetaOpenAccessActive() && !isRealPaidEnterprise;
+
+    // During temporary open testing access, unlock full Premium capabilities for everyone (without revealing end date)
+    const effectivePlanId = isBetaOpen ? 'enterprise' : (isExpired ? 'free' : rawPlan);
     const planObj = PLANS[effectivePlanId] || PLANS.free;
 
     const overQuotaReasons = [];
-    if (isFinite(planObj.maxSites) && usage.sitesCount > planObj.maxSites) {
-      overQuotaReasons.push(isEn()
-        ? `Sites: ${usage.sitesCount} / ${planObj.maxSites} allowed on ${planObj.name_en}`
-        : `אתרים: ${usage.sitesCount} מתוך ${planObj.maxSites} מותרים בחבילת ${planObj.name_he}`);
-    }
-    if (isFinite(planObj.maxStaff) && usage.staffCount > planObj.maxStaff) {
-      overQuotaReasons.push(isEn()
-        ? `Team members: ${usage.staffCount} / ${planObj.maxStaff} allowed`
-        : `אנשי צוות: ${usage.staffCount} מתוך ${planObj.maxStaff} מותרים`);
-    }
-    if (isFinite(planObj.maxRegions) && usage.regionsCount > planObj.maxRegions) {
-      overQuotaReasons.push(isEn()
-        ? `Regions: ${usage.regionsCount} / ${planObj.maxRegions} allowed`
-        : `אזורים: ${usage.regionsCount} מתוך ${planObj.maxRegions} מותרים`);
+    if (!isBetaOpen) {
+      if (isFinite(planObj.maxSites) && usage.sitesCount > planObj.maxSites) {
+        overQuotaReasons.push(isEn()
+          ? `Sites: ${usage.sitesCount} / ${planObj.maxSites} allowed on ${planObj.name_en}`
+          : `אתרים: ${usage.sitesCount} מתוך ${planObj.maxSites} מותרים בחבילת ${planObj.name_he}`);
+      }
+      if (isFinite(planObj.maxStaff) && usage.staffCount > planObj.maxStaff) {
+        overQuotaReasons.push(isEn()
+          ? `Team members: ${usage.staffCount} / ${planObj.maxStaff} allowed`
+          : `אנשי צוות: ${usage.staffCount} מתוך ${planObj.maxStaff} מותרים`);
+      }
+      if (isFinite(planObj.maxRegions) && usage.regionsCount > planObj.maxRegions) {
+        overQuotaReasons.push(isEn()
+          ? `Regions: ${usage.regionsCount} / ${planObj.maxRegions} allowed`
+          : `אזורים: ${usage.regionsCount} מתוך ${planObj.maxRegions} מותרים`);
+      }
     }
 
     const isOverQuota = overQuotaReasons.length > 0;
@@ -433,15 +456,17 @@ window.BillingEngine = (function () {
     return {
       planId: planObj.id,
       plan: planObj,
-      isFree: planObj.id === 'free',
-      isTrial: isTrial && !isExpired,
+      isFree: !isBetaOpen && planObj.id === 'free',
+      isBetaOpen,
+      isRealPaidEnterprise,
+      isTrial: !isBetaOpen && isTrial && !isExpired,
       isPaid: isPaid && !isExpired,
-      isExpired,
+      isExpired: isBetaOpen ? false : isExpired,
       isOverQuota,
       isReadOnly,
-      daysLeft,
-      hoursLeft,
-      endDateIso: (endMs && isFinite(endMs)) ? new Date(endMs).toISOString() : '',
+      daysLeft: isBetaOpen ? Infinity : daysLeft,
+      hoursLeft: isBetaOpen ? Infinity : hoursLeft,
+      endDateIso: (!isBetaOpen && endMs && isFinite(endMs)) ? new Date(endMs).toISOString() : '',
       usage,
       overQuotaReasons
     };
@@ -790,9 +815,48 @@ window.BillingEngine = (function () {
       : 'לכל חשבון מוגדרת סביבת עבודה אחת מרכזית. שדרג את החבילה שלך כדי לפתוח אתרים, אזורים וצוותים ללא הגבלה.');
   }
 
+  function renderWelcomeBetaBanner() {
+    const betaActive = isBetaOpenAccessActive();
+    const en = isEn();
+    const box = document.getElementById('gateBetaOpenBanner');
+    const sub = document.getElementById('gateWelcomeSubtitle');
+
+    if (box) {
+      if (betaActive) {
+        box.className = 'bg-gradient-to-l from-indigo-50 via-white to-teal-50 border-2 border-indigo-200 rounded-2xl p-3 text-center space-y-1 shadow-2xs';
+        box.innerHTML = `
+          <div class="text-xs font-extrabold text-indigo-950">
+            🧪 ${en ? 'App Testing Release — Temporarily Free' : 'גרסת בדיקה והרצה — פתוח בחינם באופן זמני'}
+          </div>
+          <p class="text-[11px] font-semibold text-indigo-900/90 leading-snug">
+            ${en
+              ? 'All plans &amp; Premium features are currently unlocked at no cost for testing the app.'
+              : 'כל החבילות ופיצ׳רי הפרימיום פתוחים כרגע ללא תשלום לצורך בדיקת האפליקציה.'}
+          </p>
+        `;
+      } else {
+        box.className = 'hidden';
+        box.innerHTML = '';
+      }
+    }
+
+    if (sub) {
+      if (betaActive) {
+        sub.textContent = en
+          ? 'All plans & tools are temporarily unlocked for free — start immediately, no signup or card required'
+          : 'כל החבילות והכלים פתוחים כרגע בחינם באופן זמני — מתחילים לעבוד מיד, בלי הרשמה ובלי אשראי';
+      } else {
+        sub.textContent = en
+          ? 'Up to 10 sites & daily schedule free forever — start immediately, no signup or card required'
+          : 'עד 10 אתרים ולו״ז יומי בחינם לתמיד — מתחילים לעבוד מיד, בלי הרשמה ובלי אשראי';
+      }
+    }
+  }
+
   function showGateWelcomePanel() {
     document.getElementById('gateWelcomePanel')?.classList.remove('hidden');
     document.getElementById('gateLoginPanel')?.classList.add('hidden');
+    renderWelcomeBetaBanner();
     const resumeHint = document.getElementById('gateResumeGuestHint');
     if (resumeHint) {
       const hasSaved = Boolean(window.TenantEngine && window.TenantEngine.hasSavedGuestWorkspace && window.TenantEngine.hasSavedGuestWorkspace());
@@ -1536,6 +1600,16 @@ window.BillingEngine = (function () {
     const plan = PLANS[planId];
     if (!plan) return;
     const st = getStatus();
+    if (st.isBetaOpen) {
+      const enNow = isEn();
+      showBillingInlineFeedback(
+        enNow
+          ? '🧪 All plans & features are currently unlocked for free temporarily for app testing — no purchase is needed right now.'
+          : '🧪 כל החבילות והפיצ׳רים פתוחים כרגע בחינם באופן זמני לצורך בדיקת האפליקציה — אין צורך ברכישה כרגע.',
+        'info'
+      );
+      return;
+    }
     if (st.isPaid && (PLAN_RANK[planId] || 0) <= (PLAN_RANK[st.planId] || 0)) {
       return;
     }
@@ -1855,10 +1929,17 @@ window.BillingEngine = (function () {
     const curSubEl = document.getElementById('billingCurrentPlanSub');
     const usageGrid = document.getElementById('billingUsageMeters');
     if (curPlanEl) {
-      curPlanEl.textContent = en ? st.plan.name_en : st.plan.name_he;
+      curPlanEl.textContent = st.isBetaOpen
+        ? (en ? 'Temporary Open Access (App Testing)' : 'גישה פתוחה זמנית (לבדיקת האפליקציה)')
+        : (en ? st.plan.name_en : st.plan.name_he);
     }
     if (curSubEl) {
-      if (st.isOverQuota) {
+      if (st.isBetaOpen) {
+        curSubEl.textContent = en
+          ? '🧪 All plans & Premium tools are temporarily free while testing the app. Regular plan pricing will apply later.'
+          : '🧪 כל החבילות ופיצ׳רי הפרימיום פתוחים כרגע בחינם באופן זמני לצורך בדיקת האפליקציה. בהמשך יחולו מחירי החבילות שלהלן.';
+        curSubEl.className = 'text-xs font-extrabold text-indigo-800 mt-0.5';
+      } else if (st.isOverQuota) {
         curSubEl.textContent = en
           ? '⚠️ Over plan limit — upgrade below to resume editing.'
           : '⚠️ חריגה ממכסת החבילה — שדרג חבילה למטה כדי להמשיך לערוך.';
@@ -1987,7 +2068,21 @@ window.BillingEngine = (function () {
 
       const inPlayApp = isRunningInPlayTwa();
       const hasLivePlayPrices = inPlayApp && Object.keys(playSkuDetailsMap).length > 0;
-      const promoBannerHtml = (LAUNCH_PROMO.enabled && !hasLivePlayPrices)
+      const betaBannerHtml = st.isBetaOpen
+        ? `
+          <div class="md:col-span-3 bg-gradient-to-l from-indigo-700 via-teal-700 to-emerald-700 text-white rounded-2xl px-4 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-xs sm:text-sm font-extrabold">
+              <span class="text-base">🧪</span>
+              <span>${en ? 'Temporary Free Testing Access — All Plans Unlocked' : 'גרסת בדיקה והרצה — כל החבילות פתוחות כרגע בחינם באופן זמני'}</span>
+            </div>
+            <span class="text-[11px] font-bold bg-black/20 px-2.5 py-1 rounded-xl">
+              ${en ? 'For app testing • Temporary access' : 'לצורך בדיקת האפליקציה • זמני בלבד'}
+            </span>
+          </div>
+        `
+        : '';
+
+      const promoBannerHtml = betaBannerHtml + ((LAUNCH_PROMO.enabled && !hasLivePlayPrices && !st.isBetaOpen)
         ? `
           <div class="md:col-span-3 bg-gradient-to-l from-rose-600 via-orange-500 to-amber-500 text-white rounded-2xl px-4 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2 text-xs sm:text-sm font-extrabold">
@@ -1999,14 +2094,14 @@ window.BillingEngine = (function () {
             </span>
           </div>
         `
-        : '';
+        : '');
 
       const billingCfgNow = getBillingConfig();
       const currentPlanRank = st.isPaid ? (PLAN_RANK[st.planId] || 0) : 0;
       const cardsHtml = tiers.map(({ plan, highlight, bullets_he, bullets_en }) => {
         const isCurrent = st.isPaid && st.planId === plan.id;
         const isLowerTier = st.isPaid && (PLAN_RANK[plan.id] || 0) < currentPlanRank;
-        const isBtnDisabled = isCurrent || isLowerTier;
+        const isBtnDisabled = st.isBetaOpen || isCurrent || isLowerTier;
         const pr = getPlanPricing(plan, billingCycleUi, en);
         const skuKey = `${plan.id}_${billingCycleUi}`;
         const playItem = inPlayApp && billingCfgNow.GOOGLE_PLAY_SKUS[skuKey]
@@ -2058,20 +2153,24 @@ window.BillingEngine = (function () {
           : (isLowerTier
               ? 'border-slate-200 bg-slate-50/80 opacity-85'
               : (highlight ? 'border-teal-600 bg-teal-50/40 shadow-sm' : 'border-slate-200 bg-white'));
-        const btnCls = isCurrent
-          ? 'bg-emerald-100 text-emerald-800 cursor-default'
-          : (isLowerTier
-              ? 'bg-slate-200/80 text-slate-600 cursor-default'
-              : (highlight ? 'bg-teal-700 hover:bg-teal-800 text-white shadow-sm' : 'bg-slate-900 hover:bg-slate-800 text-white'));
+        const btnCls = st.isBetaOpen
+          ? 'bg-indigo-100 text-indigo-900 border border-indigo-200 cursor-default'
+          : (isCurrent
+              ? 'bg-emerald-100 text-emerald-800 cursor-default'
+              : (isLowerTier
+                  ? 'bg-slate-200/80 text-slate-600 cursor-default'
+                  : (highlight ? 'bg-teal-700 hover:bg-teal-800 text-white shadow-sm' : 'bg-slate-900 hover:bg-slate-800 text-white')));
         const trialDaysNum = billingCfgNow.TRIAL_DAYS || 30;
         const showTrialCta = !st.isPaid && !isCurrent && !isLowerTier;
-        const btnLabel = isCurrent
-          ? (en ? '✓ Current Plan' : '✓ החבילה הפעילה שלך')
-          : (isLowerTier
-              ? (en ? '✓ Included in Your Plan' : '✓ כלול בחבילה הפעילה שלך')
-              : (showTrialCta
-                  ? (en ? `Start ${trialDaysNum}-Day Free Trial` : `התחל ${trialDaysNum} יום ניסיון חינם`)
-                  : (en ? `Upgrade to ${plan.name_en}` : `שדרג לחבילת ${plan.name_he}`)));
+        const btnLabel = st.isBetaOpen
+          ? (en ? '✓ Free Temporarily (Testing)' : '✓ פתוח בחינם זמנית (לבדיקה)')
+          : (isCurrent
+              ? (en ? '✓ Current Plan' : '✓ החבילה הפעילה שלך')
+              : (isLowerTier
+                  ? (en ? '✓ Included in Your Plan' : '✓ כלול בחבילה הפעילה שלך')
+                  : (showTrialCta
+                      ? (en ? `Start ${trialDaysNum}-Day Free Trial` : `התחל ${trialDaysNum} יום ניסיון חינם`)
+                      : (en ? `Upgrade to ${plan.name_en}` : `שדרג לחבילת ${plan.name_he}`))));
 
         return `
           <div class="rounded-2xl p-3.5 border-2 flex flex-col justify-between gap-3 ${cardBorderCls}">
@@ -2150,6 +2249,24 @@ window.BillingEngine = (function () {
         <div class="bg-emerald-700 text-white rounded-2xl p-3 flex items-center justify-between gap-2.5 shadow-md border border-emerald-400/50">
           <div class="text-xs font-extrabold leading-snug">🎉 ${escHtml(checkoutSuccessBannerMsg)}</div>
           <button type="button" onclick="BillingEngine.dismissCheckoutSuccessBanner()" class="shrink-0 bg-white/20 hover:bg-white/30 text-white text-xs font-extrabold px-2.5 py-1 rounded-xl transition">✕</button>
+        </div>
+      `;
+      return;
+    }
+
+    if (st.isBetaOpen) {
+      el.classList.remove('hidden');
+      el.innerHTML = `
+        <div class="bg-gradient-to-l from-indigo-50 via-white to-teal-50 border border-indigo-200 rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2 shadow-2xs">
+          <div class="text-[11px] sm:text-xs font-bold text-indigo-950 flex items-center gap-1.5 min-w-0">
+            <span class="shrink-0">🧪</span>
+            <span class="leading-snug">${en
+              ? '<b>App Testing Access</b> — All plans &amp; features are temporarily unlocked for free'
+              : '<b>גרסת בדיקה והרצה</b> — כל החבילות והפיצ׳רים פתוחים כרגע בחינם באופן זמני'}</span>
+          </div>
+          <button type="button" onclick="BillingEngine.openBillingModal()" class="shrink-0 bg-indigo-700 hover:bg-indigo-800 text-white text-[11px] font-extrabold px-2.5 py-1 rounded-xl shadow-xs transition">
+            ${en ? 'Plans' : 'חבילות'}
+          </button>
         </div>
       `;
       return;
@@ -2262,7 +2379,10 @@ window.BillingEngine = (function () {
     const menuPlanBadge = document.getElementById('menuBillingPlanBadge');
     if (menuPlanBadge) {
       const st = getStatus();
-      if (st.isOverQuota) {
+      if (st.isBetaOpen) {
+        menuPlanBadge.textContent = en ? '🧪 Beta • Free' : '🧪 בדיקה • פתוח';
+        menuPlanBadge.className = 'shrink-0 bg-indigo-600 text-white text-[9.5px] px-1.5 py-0.5 rounded-full';
+      } else if (st.isOverQuota) {
         menuPlanBadge.textContent = en ? 'Limit' : 'חריגה';
         menuPlanBadge.className = 'shrink-0 bg-rose-600 text-white text-[10px] px-1.5 py-0.5 rounded-full';
       } else if (st.isFree) {
@@ -2283,6 +2403,13 @@ window.BillingEngine = (function () {
   function hasFeature(featureKey) {
     const st = getStatus();
     return Boolean(st.plan && st.plan.features && st.plan.features[featureKey]);
+  }
+
+  function getBetaBorisDailyLimit() {
+    const st = getStatus();
+    if (!st.isBetaOpen) return Infinity;
+    const lim = Number(BETA_OPEN_ACCESS.borisDailyLimit);
+    return (isFinite(lim) && lim > 0) ? lim : Infinity;
   }
 
   function syncAppVersionLabels() {
@@ -2589,6 +2716,7 @@ window.BillingEngine = (function () {
   }
 
   function refreshUi() {
+    renderWelcomeBetaBanner();
     renderTopBanner();
     renderOwnerAccountBadges();
     applyPlanUiAdaptation();
@@ -2718,6 +2846,8 @@ window.BillingEngine = (function () {
     getScheduleDaysLimit,
     getMaxScheduleIsoDate,
     canScheduleDate,
-    formatScheduleLimitLabel
+    formatScheduleLimitLabel,
+    isBetaOpenAccessActive,
+    getBetaBorisDailyLimit
   };
 })();
