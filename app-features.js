@@ -6099,7 +6099,7 @@ async function submitAppFeedbackForm(e) {
   }
 
   const verEl = document.querySelector('[data-app-version]');
-  const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v52)';
+  const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v53)';
   const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent.slice(0, 180) : '';
   const screenTxt = (typeof window !== 'undefined') ? `${window.innerWidth}x${window.innerHeight}` : '';
 
@@ -6179,7 +6179,7 @@ async function submitAppFeedbackForm(e) {
       sentCount++;
 
       const verEl = document.querySelector('[data-app-version]');
-      const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v52)';
+      const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v53)';
       const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent.slice(0, 180) : '';
       const screenTxt = `${window.innerWidth}x${window.innerHeight}`;
 
@@ -6283,10 +6283,9 @@ function renderSmartGuidePromptBanner() {
   const mBadge = document.getElementById('menuSmartGuideBadge');
   if (mLbl) mLbl.textContent = en ? 'Features Guide & Live Tour' : 'מדריך פיצ׳רים וסיור מודרך';
   if (mBadge) mBadge.textContent = en ? '🎯 16 tools' : '🎯 16 כלים';
-  const advLbl = document.getElementById('menuAdvancedSummaryLabel');
-  if (advLbl) advLbl.textContent = en ? 'Backup, Access PINs & Cloud' : 'גיבוי, קודי גישה ומצב ענן';
-  const helpHdr = document.getElementById('menuHelpSectionTitle');
-  if (helpHdr) helpHdr.textContent = en ? 'Help & Share' : 'עזרה ושיתוף';
+  if (typeof syncAppMenuAccordionSummaries === 'function') {
+    syncAppMenuAccordionSummaries();
+  }
 
   const host = document.getElementById('smartGuidePromptHost');
   if (!host) return;
@@ -6331,4 +6330,74 @@ function renderSmartGuidePromptBanner() {
       </div>
     </div>
   `;
+}
+
+
+// ==================== COLLAPSED ACCORDION APP MENU HELPERS (v53) ====================
+function handleAppMenuAccordionToggle(el) {
+  if (!el || !el.open) return;
+  const all = document.querySelectorAll('#appMenuModal details.mo-menu-acc');
+  all.forEach((d) => {
+    if (d !== el && d.open) d.open = false;
+  });
+}
+
+function resetAppMenuAccordions() {
+  document.querySelectorAll('#appMenuModal details.mo-menu-acc').forEach((d) => {
+    d.open = false;
+  });
+  syncAppMenuAccordionSummaries();
+}
+
+function syncAppMenuAccordionSummaries() {
+  const en = isEnUi();
+  const isTeacher = (typeof editMode !== 'undefined' && editMode === 'teacher');
+
+  const setTxt = (id, text) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+
+  setTxt('menuAccToolsTitle', en ? 'Field Tools' : 'כלי עבודה');
+  setTxt(
+    'menuAccToolsSub',
+    isTeacher
+      ? (en ? 'Schedule, scanner & WhatsApp hub' : 'לו״ז קרוב, סריקת רשימה ומרכז וואטסאפ')
+      : (en ? 'Route, schedule, supplies, scanner & WhatsApp' : 'מסלול, לו״ז, הצטיידות, סריקה, וואטסאפ')
+  );
+
+  // Aggregate live counter badge on collapsed Field Tools header
+  const toolsBadge = document.getElementById('menuAccToolsBadge');
+  if (toolsBadge) {
+    const routeCnt = (!isTeacher && typeof dailyRoute !== 'undefined' && Array.isArray(dailyRoute.gardenIds)) ? dailyRoute.gardenIds.length : 0;
+    const shopCnt = (!isTeacher && typeof shoppingItems !== 'undefined' && Array.isArray(shoppingItems))
+      ? shoppingItems.filter((it) => it && it.status !== 'bought').length
+      : 0;
+    const todayIso = (typeof getTodayIsoDateKey === 'function') ? getTodayIsoDateKey() : new Date().toISOString().slice(0, 10);
+    const schedCnt = (typeof upcomingSchedule !== 'undefined' && Array.isArray(upcomingSchedule))
+      ? upcomingSchedule.filter((it) => it && !it.done && (!it.date || it.date >= todayIso)).length
+      : 0;
+    const total = routeCnt + shopCnt + schedCnt;
+    if (total > 0) {
+      toolsBadge.textContent = String(total);
+      toolsBadge.classList.remove('hidden');
+    } else {
+      toolsBadge.classList.add('hidden');
+    }
+  }
+
+  setTxt('menuAccBizTitle', en ? 'Business & Settings' : 'ניהול עסק והגדרות');
+  setTxt('menuAccBizSub', en ? 'Plans, branding, sites, cloud, backup & PINs' : 'מנוי, מיתוג, אתרים, ענן, גיבוי וקודים');
+
+  setTxt('menuAccHomeTitle', en ? 'Home Region & Alerts' : 'אזור בית והתראות');
+  const regVal = (typeof homeRegion !== 'undefined' && homeRegion) ? homeRegion : '';
+  setTxt(
+    'menuAccHomeSub',
+    regVal
+      ? (en ? `Home: ${regVal} • Manager alerts` : `אזור בית: ${regVal} • התראות למנהל`)
+      : (en ? 'Default region filter & manager alerts' : 'סינון ברירת מחדל והתראות למנהל')
+  );
+
+  setTxt('menuAccHelpTitle', en ? 'Guide, Feedback & Share' : 'מדריך, משוב ושיתוף');
+  setTxt('menuAccHelpSub', en ? '16-tool guide, live tour, feedback & install' : 'הדרכת 16 פיצ׳רים, סיור, משוב והתקנה');
 }

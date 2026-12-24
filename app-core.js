@@ -9848,6 +9848,9 @@ function openAppMenuModal() {
   if (window.BillingEngine && window.BillingEngine.refreshUi) {
     window.BillingEngine.refreshUi();
   }
+  if (typeof resetAppMenuAccordions === 'function') {
+    resetAppMenuAccordions();
+  }
   document.getElementById('appMenuModal')?.classList.remove('hidden');
 }
 
