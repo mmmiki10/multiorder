@@ -6099,7 +6099,7 @@ async function submitAppFeedbackForm(e) {
   }
 
   const verEl = document.querySelector('[data-app-version]');
-  const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v50)';
+  const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v51)';
   const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent.slice(0, 180) : '';
   const screenTxt = (typeof window !== 'undefined') ? `${window.innerWidth}x${window.innerHeight}` : '';
 
@@ -6179,7 +6179,7 @@ async function submitAppFeedbackForm(e) {
       sentCount++;
 
       const verEl = document.querySelector('[data-app-version]');
-      const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v50)';
+      const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v51)';
       const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent.slice(0, 180) : '';
       const screenTxt = `${window.innerWidth}x${window.innerHeight}`;
 
@@ -6283,6 +6283,10 @@ function renderSmartGuidePromptBanner() {
   const mBadge = document.getElementById('menuSmartGuideBadge');
   if (mLbl) mLbl.textContent = en ? 'Features Guide & Live Tour' : 'מדריך פיצ׳רים וסיור מודרך';
   if (mBadge) mBadge.textContent = en ? '🎯 16 tools' : '🎯 16 כלים';
+  const advLbl = document.getElementById('menuAdvancedSummaryLabel');
+  if (advLbl) advLbl.textContent = en ? 'Backup, Access PINs & Cloud' : 'גיבוי, קודי גישה ומצב ענן';
+  const helpHdr = document.getElementById('menuHelpSectionTitle');
+  if (helpHdr) helpHdr.textContent = en ? 'Help & Share' : 'עזרה ושיתוף';
 
   const host = document.getElementById('smartGuidePromptHost');
   if (!host) return;
