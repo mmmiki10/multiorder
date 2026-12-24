@@ -1,5 +1,5 @@
 // MultiOrder Service Worker v2.0 (Atomic Core + Cache-First Versioned JS + Lie-Fi Timeout + Offline CDN Support)
-const CACHE_VERSION = 'v49';
+const CACHE_VERSION = 'v50';
 const SHELL_CACHE = `multiorder-shell-${CACHE_VERSION}`;
 const CDN_CACHE = `multiorder-cdn-${CACHE_VERSION}`;
 
@@ -23,6 +23,7 @@ const OPTIONAL_ASSETS = [
   './mod-scanner.js',
   './mod-cards.js',
   './mod-map.js',
+  './mod-guide.js',
   './icon.svg',
   './icon-192.png',
   './icon-512.png',

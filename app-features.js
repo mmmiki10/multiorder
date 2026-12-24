@@ -2060,6 +2060,9 @@ function renderAll() {
   if (typeof renderSampleDataBanner === 'function') {
     renderSampleDataBanner();
   }
+  if (typeof renderSmartGuidePromptBanner === 'function') {
+    renderSmartGuidePromptBanner();
+  }
   if (typeof renderUpcomingScheduleTopBanner === 'function') {
     renderUpcomingScheduleTopBanner();
   }
@@ -2371,17 +2374,19 @@ function renderGroupedTickets(ticketList, isLeadMode = false, sortMode = 'priori
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="text-xs sm:text-sm font-extrabold text-slate-900">📍 ${escapeHtml(tNode.town)}</span>
                   <span class="text-[11px] font-bold text-slate-500">(${tNode.gardens.size} ${escapeHtml(moLbl('sites', 'יעדים'))})</span>
-                  ${townUrgentCount > 0 ? `<span class="text-[10px] bg-rose-100 text-rose-700 border border-rose-200 px-1.5 py-0.5 rounded-full font-extrabold">🔴 ${townUrgentCount} דחופות</span>` : ''}
+                  ${townUrgentCount > 0 ? `<span class="text-[10px] bg-rose-100 text-rose-700 border border-rose-200 px-1.5 py-0.5 rounded-full font-extrabold">🔴 ${townUrgentCount} ${isEnUi() ? 'urgent' : 'דחופות'}</span>` : ''}
                 </div>
                 <div class="flex items-center gap-2 text-xs font-bold text-teal-800 shrink-0">
-                  <span>${tNode.active} לטיפול</span>
-                  <span>${tCollapsed ? '◀' : '▼'}</span>
+                  <span>${tNode.active} ${isEnUi() ? 'active' : 'לטיפול'}</span>
+                  <span>${tCollapsed ? (isEnUi() ? '▶' : '◀') : '▼'}</span>
                 </div>
               </div>
               ${tNode.active >= 2 ? `
                 <div class="bg-amber-50 border border-amber-200/90 text-amber-950 text-[11px] font-bold px-2.5 py-1 rounded-lg flex items-center gap-1.5">
                   <span>⚡</span>
-                  <span>ריכוז בנסיעה אחת: <b>${tNode.active} ${escapeHtml(moLbl('tasks', 'משימות'))} פעילות</b> ב-${gardensWithActive} ${escapeHtml(moLbl('sites', 'יעדים'))} ביישוב ${escapeHtml(tNode.town)}</span>
+                  <span>${isEnUi()
+                    ? `Single-trip batch: <b>${tNode.active} active ${escapeHtml(moLbl('tasks', 'Work Orders'))}</b> across ${gardensWithActive} ${escapeHtml(moLbl('sites', 'Sites'))} in ${escapeHtml(tNode.town)}`
+                    : `ריכוז בנסיעה אחת: <b>${tNode.active} ${escapeHtml(moLbl('tasks', 'משימות'))} פעילות</b> ב-${gardensWithActive} ${escapeHtml(moLbl('sites', 'יעדים'))} ביישוב ${escapeHtml(tNode.town)}`}</span>
                 </div>
               ` : ''}
             </div>
@@ -5416,11 +5421,16 @@ function renderSampleDataBanner() {
             <div class="text-[11px] font-semibold text-amber-900 leading-snug mt-0.5">${escapeHtml(summaryTxt)}</div>
           </div>
         </div>
-        ${isManagerMode() ? `
-          <button type="button" onclick="clearSampleDemoData()" class="shrink-0 bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 text-xs font-extrabold px-3.5 py-2 rounded-xl shadow-xs transition">
-            🧹 ${en ? 'Clear Samples & Start Clean' : 'נקה דוגמאות והתחל נקי'}
+        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+          <button type="button" onclick="startSmartSpotlightTour()" class="bg-teal-700 hover:bg-teal-800 active:scale-95 text-white text-xs font-extrabold px-3 py-2 rounded-xl shadow-xs transition">
+            🎯 ${en ? '30s Tour' : 'סיור מודרך'}
           </button>
-        ` : ''}
+          ${isManagerMode() ? `
+            <button type="button" onclick="clearSampleDemoData()" class="bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 text-xs font-extrabold px-3 py-2 rounded-xl shadow-xs transition">
+              🧹 ${en ? 'Clear Samples' : 'נקה דוגמאות'}
+            </button>
+          ` : ''}
+        </div>
       </div>
     `;
     return;
@@ -5451,8 +5461,11 @@ function renderSampleDataBanner() {
           <button type="button" onclick="loadSampleDemoData()" class="bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-950 text-xs sm:text-sm font-extrabold px-4 py-2.5 rounded-xl shadow transition">
             🚀 ${en ? 'Load Sample Data' : 'טען נתוני דוגמה להמחשה'}
           </button>
-          <button type="button" onclick="dismissSampleDataPrompt()" class="bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl border border-white/20 transition">
-            ${en ? 'Start Empty' : 'אתחיל מאפס לבד'}
+          <button type="button" onclick="openSmartGuideModal('features')" class="bg-white text-teal-950 hover:bg-teal-50 active:scale-95 text-xs sm:text-sm font-extrabold px-3.5 py-2.5 rounded-xl shadow-xs transition">
+            📖 ${en ? 'Features Guide & Tour' : 'מדריך וסיור (30 שניות)'}
+          </button>
+          <button type="button" onclick="dismissSampleDataPrompt()" class="bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-3 py-2.5 rounded-xl border border-white/20 transition">
+            ${en ? 'Start Empty' : 'אתחיל לבד'}
           </button>
         </div>
       </div>
@@ -5886,8 +5899,8 @@ function updateFeedbackFabUi() {
   const mapFull = Boolean(typeof isAdminMapFullscreen === 'function' && isAdminMapFullscreen());
 
   // Mirror Boris FAB: Hebrew -> right corner (Boris is on left); English -> left corner (Boris is on right)
-  const sideCls = en ? 'left-3.5' : 'right-3.5';
-  btn.className = `fixed bottom-20 ${sideCls} z-40 rounded-full px-3.5 py-2 shadow-xl border-2 border-white bg-gradient-to-l from-amber-500 via-amber-400 to-yellow-400 hover:brightness-105 text-slate-950 flex items-center gap-1.5 active:scale-95 transition${(!isVisibleShell || mapFull) ? ' hidden' : ''}`;
+  const sideCls = en ? 'left-3' : 'right-3';
+  btn.className = `fixed bottom-20 ${sideCls} z-40 rounded-full px-3 py-1.5 shadow-lg border-2 border-white bg-gradient-to-l from-amber-500 via-amber-400 to-yellow-400 hover:brightness-105 text-slate-950 flex items-center gap-1 active:scale-95 transition${(!isVisibleShell || mapFull) ? ' hidden' : ''}`;
   btn.title = en ? 'Send feedback / Report issue' : 'שלח משוב / דווח על תקלה';
   const lbl = document.getElementById('feedbackFabLabel');
   if (lbl) lbl.textContent = en ? 'Feedback' : 'משוב';
@@ -6086,7 +6099,7 @@ async function submitAppFeedbackForm(e) {
   }
 
   const verEl = document.querySelector('[data-app-version]');
-  const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v44)';
+  const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v50)';
   const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent.slice(0, 180) : '';
   const screenTxt = (typeof window !== 'undefined') ? `${window.innerWidth}x${window.innerHeight}` : '';
 
@@ -6166,7 +6179,7 @@ async function submitAppFeedbackForm(e) {
       sentCount++;
 
       const verEl = document.querySelector('[data-app-version]');
-      const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v44)';
+      const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v50)';
       const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent.slice(0, 180) : '';
       const screenTxt = `${window.innerWidth}x${window.innerHeight}`;
 
@@ -6223,3 +6236,95 @@ async function submitAppFeedbackForm(e) {
     } catch (_) {}
   });
 })();
+
+
+// ==================== LAZY LOADER SHIM: SMART INTERACTIVE GUIDE & TOUR (mod-guide.js v50) ====================
+let _modGuideLoaded = false;
+async function ensureGuideModuleLoaded() {
+  if (_modGuideLoaded && window.MultiOrderGuide) return true;
+  await loadExternalScriptOnce('./mod-guide.js?v=multiorder-v50');
+  _modGuideLoaded = Boolean(window.MultiOrderGuide);
+  return _modGuideLoaded;
+}
+
+function openSmartGuideModal(initialTab = 'features') {
+  ensureGuideModuleLoaded()
+    .then(() => {
+      if (window.MultiOrderGuide && window.MultiOrderGuide.openHub) {
+        window.MultiOrderGuide.openHub(initialTab);
+      }
+    })
+    .catch((err) => alert((err && err.message) || (isEnUi() ? 'Could not load guide module.' : 'שגיאה בטעינת המדריך.')));
+}
+
+function startSmartSpotlightTour() {
+  ensureGuideModuleLoaded()
+    .then(() => {
+      if (window.MultiOrderGuide && window.MultiOrderGuide.startSpotlightTour) {
+        window.MultiOrderGuide.startSpotlightTour();
+      }
+    })
+    .catch((err) => alert((err && err.message) || (isEnUi() ? 'Could not load tour module.' : 'שגיאה בטעינת הסיור.')));
+}
+
+function dismissSmartGuidePromptBanner() {
+  try { localStorage.setItem('mo_guide_prompt_dismissed_v1', '1'); } catch (e) {}
+  const host = document.getElementById('smartGuidePromptHost');
+  if (host) {
+    host.classList.add('hidden');
+    host.innerHTML = '';
+  }
+}
+
+function renderSmartGuidePromptBanner() {
+  const en = isEnUi();
+  // Keep Menu button label localized cleanly
+  const mLbl = document.getElementById('menuSmartGuideLabel');
+  const mBadge = document.getElementById('menuSmartGuideBadge');
+  if (mLbl) mLbl.textContent = en ? 'Features Guide & Live Tour' : 'מדריך פיצ׳רים וסיור מודרך';
+  if (mBadge) mBadge.textContent = en ? '🎯 16 tools' : '🎯 16 כלים';
+
+  const host = document.getElementById('smartGuidePromptHost');
+  if (!host) return;
+
+  if (!isAuthenticatedSession) {
+    host.classList.add('hidden');
+    return;
+  }
+
+  let dismissed = false;
+  try {
+    dismissed = localStorage.getItem('mo_guide_prompt_dismissed_v1') === '1' || localStorage.getItem('mo_guide_tour_done_v1') === '1';
+  } catch (e) {}
+
+  // Never stack on top of the big sample/empty onboarding card — show only when that card is hidden
+  const sampleHost = document.getElementById('sampleDataBannerHost');
+  const sampleVisible = Boolean(sampleHost && !sampleHost.classList.contains('hidden') && sampleHost.innerHTML.trim());
+  if (dismissed || sampleVisible) {
+    host.classList.add('hidden');
+    return;
+  }
+
+  host.classList.remove('hidden');
+  host.innerHTML = `
+    <div class="bg-white border border-teal-200 rounded-2xl px-3.5 py-2.5 shadow-2xs flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0 flex-1">
+        <span class="text-base shrink-0">📖</span>
+        <div class="text-[11px] sm:text-xs font-bold text-slate-800 leading-snug">
+          ${en
+            ? '<b>New to MultiOrder?</b> Take a 30-second live tour or browse all 16 tools.'
+            : '<b>רוצה להכיר את כל הכלים?</b> הפעל סיור מודרך של 30 שניות או פתח את מדריך הפיצ׳רים.'}
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" onclick="startSmartSpotlightTour()" class="bg-teal-700 hover:bg-teal-800 active:scale-95 text-white text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl transition">
+          🎯 ${en ? '30s Tour' : 'סיור 30 שנ׳'}
+        </button>
+        <button type="button" onclick="openSmartGuideModal('features')" class="bg-teal-50 hover:bg-teal-100 border border-teal-300 text-teal-900 text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl transition">
+          📚 ${en ? 'Guide' : 'מדריך'}
+        </button>
+        <button type="button" onclick="dismissSmartGuidePromptBanner()" title="${en ? 'Dismiss' : 'סגור'}" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 text-xs font-extrabold flex items-center justify-center transition">✕</button>
+      </div>
+    </div>
+  `;
+}

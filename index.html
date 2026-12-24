@@ -631,6 +631,9 @@
     <!-- ==================== SAMPLE DATA MODE BANNER & ONBOARDING CARD ==================== -->
     <div id="sampleDataBannerHost" class="hidden mb-3.5"></div>
 
+    <!-- ==================== SMART INTERACTIVE GUIDE PROMPT STRIP (ONE-TIME DISMISSIBLE) ==================== -->
+    <div id="smartGuidePromptHost" data-no-i18n class="hidden mb-3"></div>
+
     <!-- ==================== UPCOMING SCHEDULE TOP BANNER (TECH & AREA MANAGER ONLY) ==================== -->
     <div id="upcomingScheduleTopBanner" class="hidden mb-3.5"></div>
 
@@ -2791,8 +2794,17 @@
         </button>
       </div>
 
-      <!-- Section 3: Feedback, Share, Device & Account Actions -->
+      <!-- Section 3: Guide, Feedback, Share, Device & Account Actions -->
       <div class="space-y-1.5 pt-2 border-t border-slate-100">
+        <!-- Smart Interactive Guide & Spotlight Tour (All Roles) -->
+        <button type="button" id="menuSmartGuideBtn" data-no-i18n onclick="closeAppMenuModal(); openSmartGuideModal('features');" class="w-full bg-teal-50 hover:bg-teal-100 active:scale-[0.99] border border-teal-300 text-teal-950 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs font-extrabold shadow-2xs transition">
+          <span class="flex items-center gap-2 min-w-0">
+            <span class="text-sm shrink-0">📖</span>
+            <span id="menuSmartGuideLabel" class="truncate">מדריך פיצ׳רים וסיור מודרך</span>
+          </span>
+          <span id="menuSmartGuideBadge" class="shrink-0 bg-teal-700 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full">🎯 16 כלים</span>
+        </button>
+
         <!-- In-App Feedback / Bug Report Button (All Roles) -->
         <button type="button" id="menuFeedbackBtn" onclick="closeAppMenuModal(); openAppFeedbackModal();" class="w-full bg-amber-50 hover:bg-amber-100 active:scale-[0.99] border border-amber-300 text-amber-950 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs font-extrabold shadow-2xs transition">
           <span class="flex items-center gap-2 min-w-0">
@@ -3014,7 +3026,7 @@
         <span class="text-lg leading-none">➕</span>
         <span class="text-[11px] font-extrabold mt-0.5">חדש</span>
       </button>
-      <button type="button" onclick="openShoppingModal()" class="relative flex flex-col items-center justify-center py-1 rounded-xl text-slate-700 hover:bg-purple-50 active:scale-95 transition">
+      <button id="bottomShoppingBtn" type="button" onclick="openShoppingModal()" class="relative flex flex-col items-center justify-center py-1 rounded-xl text-slate-700 hover:bg-purple-50 active:scale-95 transition">
         <span class="text-lg leading-none">🛒</span>
         <span data-lbl-shopping-short class="text-[11px] font-extrabold mt-0.5">ציוד</span>
         <span id="bottomShoppingBadge" class="hidden absolute top-0.5 left-3 sm:left-10 bg-purple-700 text-white text-[10px] font-extrabold px-1.5 rounded-full">0</span>
@@ -3919,7 +3931,7 @@
   <script src="tenant-engine.js?v=multiorder-v36"></script>
   <script src="billing-engine.js?v=multiorder-v49"></script>
   <script src="app-core.js?v=multiorder-v45"></script>
-  <script src="app-features.js?v=multiorder-v45"></script>
+  <script src="app-features.js?v=multiorder-v50"></script>
   <script src="boris.js?v=multiorder-v48"></script>
 
   <!-- ==================== FLOATING DOUBLE-SWIPE / BACK EXIT TOAST ==================== -->
