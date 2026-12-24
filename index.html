@@ -2668,20 +2668,14 @@
   <div id="appMenuModal" onclick="if(event.target===this) closeAppMenuModal()" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-100 w-full max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[90vh] flex flex-col overflow-hidden border border-slate-200/80">
       <!-- Sticky Compact Header -->
-      <div class="bg-white px-4 pt-2.5 pb-3 border-b border-slate-200/80 shrink-0">
-        <div class="w-10 h-1 rounded-full bg-slate-200 mx-auto mb-2 sm:hidden"></div>
-        <div class="flex items-start justify-between gap-2">
-          <div class="flex items-start gap-2.5 min-w-0 flex-1">
-            <div class="w-9 h-9 shrink-0 rounded-xl bg-slate-50 border border-slate-200 p-1 flex items-center justify-center mt-0.5">
-              <img data-brand-logo src="./icon.svg" alt="MultiOrder" class="w-full h-full object-contain rounded-lg" />
-            </div>
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <h3 class="text-[15px] font-extrabold text-slate-900 leading-tight">תפריט</h3>
-                <span class="text-[10px] font-bold text-slate-500 bg-slate-100 border border-slate-200/80 px-1.5 py-0.5 rounded-md leading-none" dir="ltr">v<span data-app-version>1.4.0</span></span>
-              </div>
-              <p class="text-[11px] font-medium text-slate-500 leading-snug break-words mt-0.5"><span data-brand-full-title>MultiOrder</span></p>
-            </div>
+      <div class="bg-white px-4 pt-2.5 pb-3 border-b border-slate-200/80 shrink-0 space-y-2.5">
+        <div class="w-10 h-1 rounded-full bg-slate-200 mx-auto sm:hidden"></div>
+
+        <!-- Row 1: Clean Modal Title + Controls -->
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <h3 class="text-base font-extrabold text-slate-900 leading-none">תפריט</h3>
+            <span class="text-[10px] font-bold text-slate-500 bg-slate-100 border border-slate-200/80 px-1.5 py-0.5 rounded-md leading-none" dir="ltr">v<span data-app-version>1.4.0</span></span>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <select data-lang-select data-no-i18n onchange="I18n.setLang(this.value, { saveToOrg: false })" title="שפה / Language" class="bg-slate-100 hover:bg-slate-200/80 border border-slate-200 rounded-xl px-2 py-1.5 text-[11px] font-extrabold text-slate-700 outline-none cursor-pointer transition">
@@ -2690,6 +2684,14 @@
             </select>
             <button type="button" onclick="closeAppMenuModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold flex items-center justify-center transition">✕</button>
           </div>
+        </div>
+
+        <!-- Row 2: Full-Width Organization Identity Strip (Logo + Org Title) -->
+        <div class="flex items-center gap-3 bg-slate-50 border border-slate-200/75 rounded-2xl px-2.5 py-2">
+          <div class="w-9 h-9 shrink-0 rounded-xl bg-white border border-slate-200/80 p-1 flex items-center justify-center shadow-2xs">
+            <img data-brand-logo src="./icon.svg" alt="MultiOrder" class="w-full h-full object-contain rounded-lg" />
+          </div>
+          <p class="text-xs font-bold text-slate-700 leading-snug break-words min-w-0 flex-1"><span data-brand-full-title>MultiOrder</span></p>
         </div>
       </div>
 
