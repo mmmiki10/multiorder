@@ -5,7 +5,7 @@ window.BorisAssistant = (function () {
   const HISTORY_STORAGE_KEY = 'mo_boris_history_v1';
   const VOICE_STORAGE_KEY = 'mo_boris_voice_v1';
   const CLOUD_VOICE_OK_KEY = 'mo_boris_cloud_voice_ok_v1';
-  const AUDIO_IDB_NAME = 'mo_boris_audio_cache_v5';
+  const AUDIO_IDB_NAME = 'mo_boris_audio_cache_v6';
   const AUDIO_IDB_STORE = 'clips';
   const BETA_QUOTA_KEY = 'mo_boris_beta_quota_v1';
   const MAX_HISTORY = 6;
@@ -1106,10 +1106,10 @@ window.BorisAssistant = (function () {
     if (window.BorisOfflineEngine && typeof window.BorisOfflineEngine.parseCommand === 'function') return true;
     if (offlineParserLoading) return offlineParserLoading;
     const loader = (typeof window.loadScriptSafeOnce === 'function')
-      ? window.loadScriptSafeOnce('./boris-offline.js?v=multiorder-v48')
+      ? window.loadScriptSafeOnce('./boris-offline.js?v=multiorder-v52')
       : new Promise((resolve, reject) => {
           const s = document.createElement('script');
-          s.src = './boris-offline.js?v=multiorder-v48';
+          s.src = './boris-offline.js?v=multiorder-v52';
           s.async = true;
           s.onload = () => resolve(true);
           s.onerror = () => reject(new Error('OFFLINE_PARSER_LOAD_ERR'));
@@ -1877,7 +1877,7 @@ window.BorisAssistant = (function () {
       showExecutionSuccess(isEn()
         ? `Updated "${updated.title}": ${changes.join(', ')}`
         : `עדכנתי את "${updated.title}": ${changes.join(' • ')}`);
-      speakBoris(isEn() ? 'Ticket updated.' : `סגור, עדכנתי את הקריאה.`, { breath: 'sigh', fatigueDelta: 8 });
+      speakBoris(isEn() ? 'Ticket updated.' : 'בוצע, הקריאה עודכנה.', { mood: '✅' });
     }
     return true;
   }
@@ -1906,7 +1906,7 @@ window.BorisAssistant = (function () {
         showExecutionSuccess(isEn()
           ? `Transferred "${res.ticket.title}" to ${res.displayName}`
           : `העברתי את "${res.ticket.title}" אל ${res.displayName}`);
-        speakBoris(isEn() ? `Transferred to ${res.displayName}.` : `סגור, העברתי ל${res.displayName}.`, { breath: 'sigh', fatigueDelta: 8 });
+        speakBoris(isEn() ? `Transferred to ${res.displayName}.` : `הקריאה הועברה אל ${res.displayName}.`, { mood: '✅' });
       }
       return true;
     }
@@ -2022,7 +2022,7 @@ window.BorisAssistant = (function () {
       pushCommandHistory(d.raw);
       if (!silentSuccess) {
         showExecutionSuccess(en ? `Added new site: ${siteName}` : `הוספתי אתר חדש: ${siteName}${town !== 'כללי' ? ' (' + town + ')' : ''}`);
-        speakBoris(en ? `Added ${siteName}.` : `סגור, הוספתי את ${siteName} לרשימת האתרים.`, { breath: 'sigh', fatigueDelta: 9 });
+        speakBoris(en ? `Added ${siteName}.` : `האתר ${siteName} נוסף לרשימה.`, { mood: '✅' });
       }
       return true;
     }
@@ -2077,7 +2077,7 @@ window.BorisAssistant = (function () {
       pushCommandHistory(d.raw);
       if (!silentSuccess) {
         showExecutionSuccess(en ? `Updated site details for ${getSiteTitle(oldG)}.` : `עדכנתי את פרטי ${getSiteTitle(oldG)}.`);
-        speakBoris(en ? `Updated ${getSiteTitle(oldG)}.` : `סגור, עדכנתי את הפרטים של ${getSiteTitle(oldG)}.`, { breath: 'sigh', fatigueDelta: 7 });
+        speakBoris(en ? `Updated ${getSiteTitle(oldG)}.` : `פרטי ${getSiteTitle(oldG)} עודכנו.`, { mood: '✅' });
       }
       return true;
     }
@@ -2576,7 +2576,7 @@ window.BorisAssistant = (function () {
   function openBorisAudioDb() {
     if (borisAudioDbPromise) return borisAudioDbPromise;
     if (typeof indexedDB === 'undefined') return Promise.resolve(null);
-    try { indexedDB.deleteDatabase('mo_boris_audio_cache_v1'); indexedDB.deleteDatabase('mo_boris_audio_cache_v2'); indexedDB.deleteDatabase('mo_boris_audio_cache_v3'); indexedDB.deleteDatabase('mo_boris_audio_cache_v4'); } catch (e) {}
+    try { indexedDB.deleteDatabase('mo_boris_audio_cache_v1'); indexedDB.deleteDatabase('mo_boris_audio_cache_v2'); indexedDB.deleteDatabase('mo_boris_audio_cache_v3'); indexedDB.deleteDatabase('mo_boris_audio_cache_v4'); indexedDB.deleteDatabase('mo_boris_audio_cache_v5'); } catch (e) {}
     borisAudioDbPromise = new Promise((resolve) => {
       try {
         const req = indexedDB.open(AUDIO_IDB_NAME, 1);

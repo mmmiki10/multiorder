@@ -4536,7 +4536,7 @@ function shouldCurrentDeviceReceiveUrgentAlert(ticketRegion) {
 
 function syncMyDeviceManagerSelectors() {
   const optsHtml =
-    `<option value="">🏠 אוטומטי לפי אזור הבית שלי${homeRegion ? ' (' + escapeHtml(homeRegion) + ')' : ''}</option>` +
+    `<option value="">${isEnUi() ? '🏠 Auto (Home Region)' : '🏠 אוטומטי (אזור הבית)'}${homeRegion ? ' • ' + escapeHtml(homeRegion) : ''}</option>` +
     areaManagersList.map(m => {
       const regTxt = m.region === 'ALL' ? 'ארצי - כל האזורים' : `אזור ${m.region}`;
       return `<option value="${escapeAttr(m.id)}">👔 ${escapeHtml(m.name)} (${escapeHtml(regTxt)})</option>`;
@@ -5289,7 +5289,7 @@ function syncDirectoryControls() {
   techRegSel.value = (prevTechReg === 'ALL' || regions.includes(prevTechReg)) ? prevTechReg : 'ALL';
 
   const mgrSel = document.getElementById('leadManagerSelector');
-  mgrSel.innerHTML = `<option value="ALL">כל ה${moLbl('managers', 'מנהלים')} (${areaManagersList.length})</option>` +
+  mgrSel.innerHTML = `<option value="ALL">${isEnUi() ? `All ${moLbl('managers', 'Regional Managers')}` : `כל ה${moLbl('managers', 'מנהלים')}`} (${areaManagersList.length})</option>` +
     areaManagersList.map(m => {
       const teamCnt = (m.staff || []).length;
       const teamTxt = teamCnt > 0 ? ` • ${teamCnt} בשטח` : '';
@@ -11588,7 +11588,6 @@ function closeTopmostSubModalIfOpen() {
   const subModalClosers = [
     { id: 'imageModal', close: () => { if (typeof closeLightbox === 'function') closeLightbox(); else document.getElementById('imageModal')?.classList.add('hidden'); } },
     { id: 'borisAssistantModal', close: () => { if (window.BorisAssistant && window.BorisAssistant.closeModal) window.BorisAssistant.closeModal(); } },
-    { id: 'appFeedbackModal', close: () => { if (typeof closeAppFeedbackModal === 'function') closeAppFeedbackModal(); else document.getElementById('appFeedbackModal')?.classList.add('hidden'); } },
     { id: 'quickJoinTeamModal', close: () => { if (window.TenantEngine && window.TenantEngine.closeQuickJoinModal) window.TenantEngine.closeQuickJoinModal(); } },
     { id: 'customIndustryModal', close: () => { if (window.TenantEngine && window.TenantEngine.closeCustomIndustryModal) window.TenantEngine.closeCustomIndustryModal(); } },
     { id: 'ownerAuthModal', close: () => { if (window.BillingEngine && window.BillingEngine.closeOwnerAuthModal) window.BillingEngine.closeOwnerAuthModal(); } },
@@ -13166,14 +13165,18 @@ function renderUpcomingScheduleTopBanner() {
 
   const ctx = getRelevantUpcomingScheduleContext(false);
 
+  const en = isEnUi();
+
   // If there are upcoming items in the system, but user has not selected their name or region yet -> prompt them cleanly without leaking other regions
   if (ctx.needsIdentity) {
     banner.innerHTML = `
       <div class="bg-indigo-50 border border-indigo-300 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 shadow-2xs">
         <div class="text-xs font-extrabold text-indigo-950 leading-snug">
-          📅 קיים לו״ז מעודכן לימים הקרובים — בחר את שמך ב״סינון איש שטח״ או את האזור שלך כדי לראות את הלו״ז הרלוונטי אליך.
+          ${en
+            ? '📅 Upcoming schedule available — select your name or Home Region to see items assigned to you.'
+            : '📅 קיים לו״ז מעודכן לימים הקרובים — בחר את שמך ב״סינון איש שטח״ או את האזור שלך כדי לראות את הלו״ז הרלוונטי אליך.'}
         </div>
-        <button type="button" onclick="openAppMenuModal()" class="shrink-0 bg-indigo-700 hover:bg-indigo-800 text-white text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl transition">🏠 בחר אזור</button>
+        <button type="button" onclick="openAppMenuModal()" class="shrink-0 bg-indigo-700 hover:bg-indigo-800 text-white text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl transition">${en ? '🏠 Select Region' : '🏠 בחר אזור'}</button>
       </div>
     `;
     banner.classList.remove('hidden');
@@ -13198,11 +13201,14 @@ function renderUpcomingScheduleTopBanner() {
   if (!scheduleBannerCollapsed) {
     byDate.forEach((dayItems, dateKey) => {
       const isToday = dateKey === today;
+      const countLbl = en
+        ? `${dayItems.length} ${dayItems.length === 1 ? 'task' : 'tasks'}`
+        : `${dayItems.length} ${dayItems.length === 1 ? 'משימה' : 'משימות'}`;
       bodyHtml += `
         <div class="space-y-1.5">
           <div class="flex items-center justify-between px-2.5 py-1 rounded-lg text-[11px] font-extrabold ${isToday ? 'bg-indigo-600 text-white' : 'bg-indigo-100/90 text-indigo-950'}">
             <span>📆 ${escapeHtml(formatHebrewScheduleDayHeader(dateKey))}</span>
-            <span>${dayItems.length} ${dayItems.length === 1 ? 'משימה' : 'משימות'}</span>
+            <span>${countLbl}</span>
           </div>
           <div class="space-y-1.5">
             ${dayItems.map(it => buildScheduleItemCardHtml(it, { canEdit: false, compact: true })).join('')}
@@ -13216,14 +13222,14 @@ function renderUpcomingScheduleTopBanner() {
     <div class="bg-gradient-to-l from-indigo-50 via-white to-teal-50/60 border-2 border-indigo-300 rounded-2xl overflow-hidden card-shadow">
       <div onclick="toggleUpcomingScheduleBannerCollapse()" class="bg-gradient-to-l from-indigo-800 to-teal-800 text-white px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer select-none">
         <div class="flex items-center gap-1.5 flex-wrap min-w-0">
-          <span class="text-sm font-extrabold">📅 הלו״ז לימים הקרובים</span>
+          <span class="text-sm font-extrabold">${en ? '📅 Upcoming Schedule' : '📅 הלו״ז לימים הקרובים'}</span>
           ${ctx.scopeLabel ? `<span class="text-[10px] font-extrabold bg-white/15 border border-white/20 px-2 py-0.5 rounded-full truncate">${escapeHtml(ctx.scopeLabel)}</span>` : ''}
-          <span class="text-[10px] font-extrabold bg-amber-300 text-slate-950 px-2 py-0.5 rounded-full">${pendingCount} לביצוע</span>
+          <span class="text-[10px] font-extrabold bg-amber-300 text-slate-950 px-2 py-0.5 rounded-full">${pendingCount} ${en ? 'pending' : 'לביצוע'}</span>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <button type="button" onclick="event.stopPropagation(); openUpcomingScheduleModal(false);" class="bg-white/15 hover:bg-white/25 text-white text-[11px] font-extrabold px-2 py-1 rounded-lg transition">פתח</button>
-          ${isManagerMode() ? `<button type="button" onclick="event.stopPropagation(); openUpcomingScheduleEditFlow();" title="עריכת לו״ז" class="bg-amber-300 hover:bg-amber-200 text-slate-950 text-[11px] font-extrabold px-2 py-1 rounded-lg transition">✏️ ערוך</button>` : ''}
-          <span class="text-xs font-extrabold mr-0.5">${scheduleBannerCollapsed ? '◀' : '▼'}</span>
+          <button type="button" onclick="event.stopPropagation(); openUpcomingScheduleModal(false);" class="bg-white/15 hover:bg-white/25 text-white text-[11px] font-extrabold px-2 py-1 rounded-lg transition">${en ? 'Open' : 'פתח'}</button>
+          ${isManagerMode() ? `<button type="button" onclick="event.stopPropagation(); openUpcomingScheduleEditFlow();" title="${en ? 'Edit schedule' : 'עריכת לו״ז'}" class="bg-amber-300 hover:bg-amber-200 text-slate-950 text-[11px] font-extrabold px-2 py-1 rounded-lg transition">${en ? '✏️ Edit' : '✏️ ערוך'}</button>` : ''}
+          <span class="text-xs font-extrabold mr-0.5">${scheduleBannerCollapsed ? (en ? '▶' : '◀') : '▼'}</span>
         </div>
       </div>
       ${!scheduleBannerCollapsed ? `<div class="p-3 space-y-2.5">${bodyHtml}</div>` : ''}

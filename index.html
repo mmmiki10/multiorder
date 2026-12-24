@@ -144,7 +144,7 @@
       justify-content: center !important;
       padding: 0 !important;
     }
-    /* Clean Grouped Settings Menu (v51) */
+    /* Clean Grouped Settings Menu (v52) */
     .mo-menu-card > :not(.hidden) ~ :not(.hidden) {
       border-top: 1px solid #f1f5f9;
     }
@@ -2654,7 +2654,18 @@
           🖼️ כרטיס ממותג
         </button>
         <button type="button" id="wmrSendBtn" onclick="sendMultiWhatsAppReport()" class="flex-1 min-w-[140px] bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm py-3 px-3.5 rounded-xl shadow transition">
-          💬  <div id="appMenuModal" onclick="if(event.target===this) closeAppMenuModal()" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
+          💬 שלח טקסט לוואטסאפ
+        </button>
+        <button type="button" id="wmrCopyBtn" onclick="copyMultiWhatsAppReport()" class="bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-xs py-3 px-3 rounded-xl transition">
+          📋 העתק
+        </button>
+        <button type="button" onclick="closeMultiWhatsAppReportModal()" class="px-3.5 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">סגור</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ORGANIZED APP MENU ==================== -->
+  <div id="appMenuModal" onclick="if(event.target===this) closeAppMenuModal()" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-100 w-full max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[91vh] flex flex-col overflow-hidden border border-slate-200/80">
       <!-- Sticky Top Header -->
       <div class="bg-white px-4 pt-2.5 pb-3 border-b border-slate-200/80 shrink-0">
@@ -2929,18 +2940,6 @@
           </div>
         </div>
 
-      </div>
-    </div>
-  </div>
-
->תמחור</a>
-          <span data-web-only-billing>•</span>
-          <a href="./terms.html" target="_blank" rel="noopener" class="hover:text-teal-800 hover:underline">תנאי שימוש</a>
-          <span>•</span>
-          <a href="./privacy.html" target="_blank" rel="noopener" class="hover:text-teal-800 hover:underline">מדיניות פרטיות</a>
-          <span>•</span>
-          <a href="./refund.html" target="_blank" rel="noopener" class="hover:text-teal-800 hover:underline">מדיניות החזרים</a>
-        </div>
       </div>
     </div>
   </div>
@@ -4021,10 +4020,10 @@
   <script src="app-config.js?v=multiorder-v36"></script>
   <script src="i18n.js?v=multiorder-v36"></script>
   <script src="tenant-engine.js?v=multiorder-v36"></script>
-  <script src="billing-engine.js?v=multiorder-v49"></script>
-  <script src="app-core.js?v=multiorder-v45"></script>
-  <script src="app-features.js?v=multiorder-v51"></script>
-  <script src="boris.js?v=multiorder-v48"></script>
+  <script src="billing-engine.js?v=multiorder-v52"></script>
+  <script src="app-core.js?v=multiorder-v52"></script>
+  <script src="app-features.js?v=multiorder-v52"></script>
+  <script src="boris.js?v=multiorder-v52"></script>
 
   <!-- ==================== FLOATING DOUBLE-SWIPE / BACK EXIT TOAST ==================== -->
   <div id="exitAppToastBar" class="hidden fixed bottom-24 left-4 right-4 z-[80] max-w-sm mx-auto pointer-events-none">

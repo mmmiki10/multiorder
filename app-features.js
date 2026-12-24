@@ -6099,7 +6099,7 @@ async function submitAppFeedbackForm(e) {
   }
 
   const verEl = document.querySelector('[data-app-version]');
-  const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v51)';
+  const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v52)';
   const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent.slice(0, 180) : '';
   const screenTxt = (typeof window !== 'undefined') ? `${window.innerWidth}x${window.innerHeight}` : '';
 
@@ -6179,7 +6179,7 @@ async function submitAppFeedbackForm(e) {
       sentCount++;
 
       const verEl = document.querySelector('[data-app-version]');
-      const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v51)';
+      const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v52)';
       const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent.slice(0, 180) : '';
       const screenTxt = `${window.innerWidth}x${window.innerHeight}`;
 
@@ -6242,7 +6242,7 @@ async function submitAppFeedbackForm(e) {
 let _modGuideLoaded = false;
 async function ensureGuideModuleLoaded() {
   if (_modGuideLoaded && window.MultiOrderGuide) return true;
-  await loadExternalScriptOnce('./mod-guide.js?v=multiorder-v50');
+  await loadExternalScriptOnce('./mod-guide.js?v=multiorder-v52');
   _modGuideLoaded = Boolean(window.MultiOrderGuide);
   return _modGuideLoaded;
 }

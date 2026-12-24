@@ -1,5 +1,5 @@
 // MultiOrder Service Worker v2.0 (Atomic Core + Cache-First Versioned JS + Lie-Fi Timeout + Offline CDN Support)
-const CACHE_VERSION = 'v50';
+const CACHE_VERSION = 'v52';
 const SHELL_CACHE = `multiorder-shell-${CACHE_VERSION}`;
 const CDN_CACHE = `multiorder-cdn-${CACHE_VERSION}`;
 
