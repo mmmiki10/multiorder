@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>מחולל קריינות לסרטון הדרכה • MultiOrder</title>
+  <script src="./app-config.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; padding: 16px; }
+    .wrap { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; padding-bottom: 40px; }
+    .hero { background: linear-gradient(135deg, #0f766e, #115e59); color: #fff; border-radius: 20px; padding: 20px; box-shadow: 0 8px 24px rgba(15, 118, 110, 0.2); }
+    .hero h1 { margin: 0 0 6px; font-size: 20px; font-weight: 800; }
+    .hero p { margin: 0; font-size: 13.5px; opacity: 0.92; line-height: 1.5; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 18px; padding: 16px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04); }
+    .step-title { font-size: 14px; font-weight: 800; color: #0f766e; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+    .btn { border: none; border-radius: 14px; padding: 13px 16px; font-size: 14px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: opacity .15s, transform .1s; width: 100%; }
+    .btn:active { transform: scale(0.99); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: #0f766e; color: #fff; }
+    .btn-dark { background: #0f172a; color: #fff; }
+    .btn-amber { background: #f59e0b; color: #0f172a; }
+    .btn-light { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; width: auto; padding: 8px 12px; font-size: 12.5px; border-radius: 10px; }
+    .status-bar { margin-top: 10px; padding: 10px 12px; border-radius: 12px; font-size: 13px; font-weight: 700; display: none; line-height: 1.45; }
+    .status-info { background: #eff6ff; color: #1e3a8a; border: 1px solid #bfdbfe; display: block; }
+    .status-ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; display: block; }
+    .status-err { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; display: block; }
+    .scene-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+    .scene-name { font-size: 14.5px; font-weight: 800; color: #0f172a; }
+    .scene-badge { font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: #e2e8f0; color: #475569; }
+    .scene-badge.done { background: #dcfce7; color: #166534; }
+    .scene-badge.busy { background: #fef3c7; color: #92400e; }
+    .scene-badge.err { background: #fee2e2; color: #991b1b; }
+    .scene-desc { font-size: 12px; color: #64748b; margin-bottom: 8px; }
+    textarea { width: 100%; border: 1px solid #cbd5e1; border-radius: 12px; padding: 10px 12px; font-size: 14px; line-height: 1.55; resize: vertical; min-height: 82px; color: #0f172a; background: #f8fafc; }
+    textarea:focus { outline: none; border-color: #0f766e; background: #fff; }
+    .scene-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    audio { width: 100%; margin-top: 10px; height: 40px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 560px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
+    .hint { font-size: 12px; color: #64748b; margin-top: 8px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <h1>🎙️ הכנת 6 קבצי קריינות לסרטון הדרכה</h1>
+      <p>לחיצה אחת יוצרת את כל 6 הסצנות בקול אנושי עמוק ונקי בעברית, מאפשרת לך להקשיב לכל סצנה, ואז להוריד קובץ ZIP אחד מוכן לשליחה למיוז.</p>
+    </div>
+
+    <!-- שלב 1: יצירה -->
+    <div class="card">
+      <div class="step-title"><span>1️⃣</span><span>צור את כל קבצי הקול בלחיצה אחת</span></div>
+      <button id="btnGenerateAll" class="btn btn-primary" onclick="generateAllScenes()">
+        🎙️ צור את 6 קבצי הקריינות עכשיו
+      </button>
+      <div id="globalStatus" class="status-bar"></div>
+      <div class="hint">טיפ: הקבצים נוצרים אחד אחרי השני עם הפסקה קטנה ביניהם כדי שלא תהיה עומס בשרת (לוקח כחצי דקה בסך הכל).</div>
+    </div>
+
+    <!-- שלב 2: הורדה והעתקת הוראה למיוז -->
+    <div class="card">
+      <div class="step-title"><span>2️⃣</span><span>הורד ושלח למיוז</span></div>
+      <div class="grid-2">
+        <button id="btnDownloadZip" class="btn btn-dark" onclick="downloadAllAsZip()" disabled>
+          📦 הורד את כל הקבצים (ZIP אחד)
+        </button>
+        <button id="btnCopyMusePrompt" class="btn btn-amber" onclick="copyMusePrompt()">
+          📋 העתק הודעה מוכנה למיוז
+        </button>
+      </div>
+      <div id="copyFeedback" class="hint"></div>
+    </div>
+
+    <!-- 6 כרטיסיות הסצנות -->
+    <div id="scenesHost" style="display:flex; flex-direction:column; gap:12px;"></div>
+  </div>
+
+  <script>
+    const SCENES = [
+      {
+        id: 'scene1',
+        title: 'סצנה 1 — סדר במקום בלגן',
+        visual: 'מסך ראשי עם נתוני הדגמה, פתיחת אתר אחד וחיפוש קצר',
+        text: 'כשקְריאות תחזוקה מפוזרות בוואטסאפ ובטלפונים — תַּקָּלות נופלות בין הכיסאות. במולטי אוֹרְדֶר כל האתרים מסודרים לפי אזור, יישוב ומִבנה, ברשימה נקייה וממוזערת. חיפוש קצר, ורואים מיד מה דחוף ומה ממתין לטיפול.'
+      },
+      {
+        id: 'scene2',
+        title: 'סצנה 2 — פתיחת קריאה ותיעוד מהשטח',
+        visual: 'פתיחת קריאה חדשה, בחירת אתר, דחיפות ותמונות לפני/אחרי',
+        text: 'פתיחת קריאה מהשטח לוקחת כמה שניות. בוחרים אתר, רושמים בקצרה את התקלה, מצרפים תמונות לפני ואחרי ישר מהמצלמה — והמשימה כבר משויכת לאיש השטח של האזור, עם תיעוד מלא מהרגע הראשון.'
+      },
+      {
+        id: 'scene3',
+        title: 'סצנה 3 — מסלול יומי והעמסה לרכב',
+        visual: 'פתיחת "המסלול" בסרגל התחתון ומעבר לצ׳ק-ליסט העמסה',
+        text: 'לפני שיוצאים לרכב, בונים את המסלול היומי. כל התחנות של היום מסודרות במקום אחד, עם ניווט ישיר בווֵייז — וצ׳ק-ליסט העמסה אוטומטי שמרכז את כל החלקים שצריך להביא לשטח, בלי נסיעות כפולות.'
+      },
+      {
+        id: 'scene4',
+        title: 'סצנה 4 — חלקים חסרים והצטיידות',
+        visual: 'פתיחת "ציוד" בסרגל התחתון וכפתור השליחה לוואטסאפ',
+        text: 'חסר חלק באתר? ברגע שמסמנים "ממתין לחלק", הפריט עובר אוטומטית לרשימת ההצטיידות ומקושר בדיוק למִבנה הנכון. לחיצה אחת, וההזמנה יוצאת מסודרת בוואטסאפ ישירות לספק או לטמבורייה.'
+      },
+      {
+        id: 'scene5',
+        title: 'סצנה 5 — בוריס, עוזר תפעול בקול',
+        visual: 'לחיצה על הבועה של בוריס והצגת טיוטה לאישור',
+        text: 'אין ידיים פנויות להקליד? מדברים עם בוריס, עוזר התפעול המובנה. מבקשים ממנו לפתוח קריאה, לעדכן סְבָב או להוציא דוח יומי — והוא תמיד מציג טְיוּטָה ברורה לאישור לפני שמירה, כדי שהשליטה תישאר אצלכם.'
+      },
+      {
+        id: 'scene6',
+        title: 'סצנה 6 — שליטה ניהולית, אופליין וסיום',
+        visual: 'מעבר ל"תמונת מצב" והמפה, ופתיחת התפריט הממוזער',
+        text: 'במסך תמונת המצב מקבלים שליטה חיה על כל האזורים, מפת אתרים, סורק דוחות בטיחות וכרטיסי סגירה ממותגים ללקוח. הכל עובד גם אוֹפְלַיין בלי קליטה, ומסתנכרן לבד כשהרשת חוזרת. מולטי אוֹרְדֶר — תפעול שטח בשליטה.'
+      }
+    ];
+
+    const generatedFiles = {}; // id -> { bytes: Uint8Array, mime: string, ext: string, url: string, provider: string }
+    let isRunningBatch = false;
+
+    function getEndpointAndHeaders() {
+      const cfg = window.MULTIORDER_CONFIG || {};
+      const sbBase = String(cfg.SUPABASE_URL || '').replace(/\/+$/, '');
+      const endpoint = cfg.BORIS_API_ENDPOINT
+        ? String(cfg.BORIS_API_ENDPOINT).trim()
+        : (sbBase ? `${sbBase}/functions/v1/boris-brain` : '');
+      const anonKey = String(cfg.SUPABASE_ANON_KEY || '').trim();
+      const headers = { 'Content-Type': 'application/json' };
+      if (anonKey) {
+        headers['apikey'] = anonKey;
+        headers['Authorization'] = `Bearer ${anonKey}`;
+      }
+      return { endpoint, headers };
+    }
+
+    function detectOrgKey() {
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i) || '';
+          if (k.includes('active_org') || k.includes('activeOrg')) {
+            const v = String(localStorage.getItem(k) || '').trim();
+            if (v && v.length >= 4 && !v.startsWith('{') && !v.startsWith('[')) return v;
+          }
+        }
+      } catch (e) {}
+      return 'default';
+    }
+
+    function base64ToUint8(b64) {
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+
+    function setGlobalStatus(msg, type) {
+      const el = document.getElementById('globalStatus');
+      if (!el) return;
+      el.className = 'status-bar ' + (type === 'ok' ? 'status-ok' : type === 'err' ? 'status-err' : 'status-info');
+      el.textContent = msg;
+    }
+
+    function setSceneBadge(id, text, cls) {
+      const el = document.getElementById('badge-' + id);
+      if (!el) return;
+      el.className = 'scene-badge ' + (cls || '');
+      el.textContent = text;
+    }
+
+    function updateZipButton() {
+      const readyCount = Object.keys(generatedFiles).length;
+      const btn = document.getElementById('btnDownloadZip');
+      if (!btn) return;
+      btn.disabled = readyCount === 0;
+      btn.textContent = readyCount === SCENES.length
+        ? '📦 הורד את כל 6 הקבצים (ZIP אחד למיוז)'
+        : (readyCount > 0 ? `📦 הורד ${readyCount} קבצים מוכנים (ZIP)` : '📦 הורד את כל הקבצים (ZIP אחד)');
+    }
+
+    function renderScenes() {
+      const host = document.getElementById('scenesHost');
+      host.innerHTML = SCENES.map((s) => `
+        <div class="card" id="card-${s.id}">
+          <div class="scene-head">
+            <div class="scene-name">${s.title}</div>
+            <span class="scene-badge" id="badge-${s.id}">ממתין</span>
+          </div>
+          <div class="scene-desc">מה רואים על המסך: ${s.visual}</div>
+          <textarea id="txt-${s.id}">${s.text}</textarea>
+          <div class="scene-actions">
+            <button type="button" class="btn btn-light" id="gen-${s.id}" onclick="generateSingleScene('${s.id}')">🎙️ צור סצנה זו</button>
+            <button type="button" class="btn btn-light" id="dl-${s.id}" onclick="downloadSingleScene('${s.id}')" disabled>⬇️ הורד קובץ</button>
+          </div>
+          <div id="audio-wrap-${s.id}"></div>
+        </div>
+      `).join('');
+    }
+
+    async function sleep(ms) {
+      return new Promise((r) => setTimeout(r, ms));
+    }
+
+    async function callVoiceServer(text) {
+      const { endpoint, headers } = getEndpointAndHeaders();
+      if (!endpoint) {
+        throw new Error('לא נמצא חיבור לשרת הקול. ודא שהקובץ voiceover.html הועלה ל-GitHub באותה תיקייה של index.html ונפתח משם.');
+      }
+
+      const orgKey = detectOrgKey();
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const resp = await fetch(endpoint, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            mode: 'tts_only',
+            orgKey,
+            text: String(text || '').trim(),
+            lang: 'he',
+            persona: 'pro_manager',
+            fatigue: 0
+          })
+        });
+
+        let data = null;
+        try { data = await resp.json(); } catch (_) {}
+
+        if (resp.ok && data && data.ok && data.audioBase64) {
+          return {
+            audioBase64: data.audioBase64,
+            audioMime: data.audioMime || 'audio/wav',
+            voiceProvider: data.voiceProvider || 'cloud'
+          };
+        }
+
+        const errMsg = (data && (data.error || data.ttsError)) || ('HTTP_' + resp.status);
+        if ((resp.status === 429 || String(errMsg).includes('429') || String(errMsg).includes('TIMEOUT')) && attempt === 0) {
+          await sleep(5000);
+          continue;
+        }
+        throw new Error(errMsg);
+      }
+      throw new Error('השרת לא החזיר קובץ קול');
+    }
+
+    async function generateSingleScene(id) {
+      const txtEl = document.getElementById('txt-' + id);
+      const text = txtEl ? txtEl.value.trim() : '';
+      if (!text) return false;
+
+      const genBtn = document.getElementById('gen-' + id);
+      if (genBtn) genBtn.disabled = true;
+      setSceneBadge(id, 'מייצר קול...', 'busy');
+
+      try {
+        const res = await callVoiceServer(text);
+        const bytes = base64ToUint8(res.audioBase64);
+        const isMp3 = String(res.audioMime || '').toLowerCase().includes('mpeg') || String(res.audioMime || '').toLowerCase().includes('mp3');
+        const ext = isMp3 ? 'mp3' : 'wav';
+        const blob = new Blob([bytes], { type: res.audioMime || (isMp3 ? 'audio/mpeg' : 'audio/wav') });
+
+        if (generatedFiles[id] && generatedFiles[id].url) {
+          URL.revokeObjectURL(generatedFiles[id].url);
+        }
+        const url = URL.createObjectURL(blob);
+        generatedFiles[id] = { bytes, mime: blob.type, ext, url, provider: res.voiceProvider };
+
+        const wrap = document.getElementById('audio-wrap-' + id);
+        if (wrap) {
+          wrap.innerHTML = `<audio controls src="${url}"></audio>`;
+        }
+        const dlBtn = document.getElementById('dl-' + id);
+        if (dlBtn) dlBtn.disabled = false;
+
+        setSceneBadge(id, '✅ מוכן להשמעה', 'done');
+        updateZipButton();
+        return true;
+      } catch (err) {
+        setSceneBadge(id, 'שגיאה', 'err');
+        setGlobalStatus('שגיאה ביצירת ' + id + ': ' + (err && err.message ? err.message : err), 'err');
+        return false;
+      } finally {
+        if (genBtn) genBtn.disabled = false;
+      }
+    }
+
+    async function generateAllScenes() {
+      if (isRunningBatch) return;
+      isRunningBatch = true;
+      const btnAll = document.getElementById('btnGenerateAll');
+      if (btnAll) btnAll.disabled = true;
+
+      let okCount = 0;
+      for (let i = 0; i < SCENES.length; i++) {
+        const s = SCENES[i];
+        setGlobalStatus(`🎙️ מייצר ${s.title} (${i + 1} מתוך ${SCENES.length})...`, 'info');
+        const ok = await generateSingleScene(s.id);
+        if (ok) okCount++;
+        if (i < SCENES.length - 1) {
+          setGlobalStatus(`⏳ ממתין 3 שניות לפני הסצנה הבאה (${i + 1}/${SCENES.length} הושלמו)...`, 'info');
+          await sleep(3000);
+        }
+      }
+
+      if (okCount === SCENES.length) {
+        setGlobalStatus('✅ כל 6 קבצי הקריינות מוכנים! אפשר להקשיב לכל אחד, ואז ללחוץ על "הורד את כל 6 הקבצים (ZIP אחד למיוז)".', 'ok');
+      } else {
+        setGlobalStatus(`נוצרו ${okCount} מתוך ${SCENES.length} סצנות. אפשר ללחוץ "צור סצנה זו" רק על מה שחסר.`, 'err');
+      }
+
+      if (btnAll) btnAll.disabled = false;
+      isRunningBatch = false;
+    }
+
+    function downloadBlob(blob, filename) {
+      const a = document.createElement('a');
+      const u = URL.createObjectURL(blob);
+      a.href = u;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        a.remove();
+        URL.revokeObjectURL(u);
+      }, 1500);
+    }
+
+    function downloadSingleScene(id) {
+      const item = generatedFiles[id];
+      if (!item) return;
+      downloadBlob(new Blob([item.bytes], { type: item.mime }), `${id}.${item.ext}`);
+    }
+
+    // ==================== PURE-JS STANDARD ZIP BUILDER (ZERO DEPENDENCIES) ====================
+    const CRC_TABLE = (() => {
+      const t = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        t[i] = c >>> 0;
+      }
+      return t;
+    })();
+
+    function crc32(bytes) {
+      let c = 0xFFFFFFFF;
+      for (let i = 0; i < bytes.length; i++) {
+        c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+      }
+      return (c ^ 0xFFFFFFFF) >>> 0;
+    }
+
+    function buildZipBlob(entries) {
+      const enc = new TextEncoder();
+      const localParts = [];
+      const centralParts = [];
+      let offset = 0;
+
+      for (const entry of entries) {
+        const nameBytes = enc.encode(entry.name);
+        const data = entry.bytes;
+        const crc = crc32(data);
+        const size = data.length;
+
+        const lh = new ArrayBuffer(30 + nameBytes.length);
+        const lv = new DataView(lh);
+        lv.setUint32(0, 0x04034b50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint16(6, 0, true);
+        lv.setUint16(8, 0, true); // store
+        lv.setUint16(10, 0, true);
+        lv.setUint16(12, 0, true);
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, size, true);
+        lv.setUint32(22, size, true);
+        lv.setUint16(26, nameBytes.length, true);
+        lv.setUint16(28, 0, true);
+        new Uint8Array(lh, 30).set(nameBytes);
+
+        localParts.push(new Uint8Array(lh), data);
+
+        const ch = new ArrayBuffer(46 + nameBytes.length);
+        const cv = new DataView(ch);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint16(8, 0, true);
+        cv.setUint16(10, 0, true);
+        cv.setUint16(12, 0, true);
+        cv.setUint16(14, 0, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, size, true);
+        cv.setUint32(24, size, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint16(30, 0, true);
+        cv.setUint16(32, 0, true);
+        cv.setUint16(34, 0, true);
+        cv.setUint16(36, 0, true);
+        cv.setUint32(38, 0, true);
+        cv.setUint32(42, offset, true);
+        new Uint8Array(ch, 46).set(nameBytes);
+
+        centralParts.push(new Uint8Array(ch));
+        offset += 30 + nameBytes.length + size;
+      }
+
+      let centralSize = 0;
+      for (const c of centralParts) centralSize += c.length;
+
+      const eocd = new ArrayBuffer(22);
+      const ev = new DataView(eocd);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(4, 0, true);
+      ev.setUint16(6, 0, true);
+      ev.setUint16(8, entries.length, true);
+      ev.setUint16(10, entries.length, true);
+      ev.setUint32(12, centralSize, true);
+      ev.setUint32(16, offset, true);
+      ev.setUint16(20, 0, true);
+
+      return new Blob([...localParts, ...centralParts, new Uint8Array(eocd)], { type: 'application/zip' });
+    }
+
+    function downloadAllAsZip() {
+      const entries = [];
+      for (const s of SCENES) {
+        const item = generatedFiles[s.id];
+        if (item) {
+          entries.push({ name: `${s.id}.${item.ext}`, bytes: item.bytes });
+        }
+      }
+      if (!entries.length) return;
+      const zipBlob = buildZipBlob(entries);
+      downloadBlob(zipBlob, 'multiorder-voiceover-6-scenes.zip');
+    }
+
+    function copyMusePrompt() {
+      const promptText = `אל תייצר קריינות בעצמך — השתמש אך ורק ב-6 קבצי הקול שצירפתי בקובץ ה-ZIP (scene1 עד scene6).
+
+הפק סרטון הדרכה מקצועי, נקי ורציני בעברית לאפליקציית MultiOrder בכתובת:
+https://mmmiki10.github.io/multiorder/
+
+חוקי ביצוע חובה:
+1. צלם את האפליקציה האמיתית בדפדפן בתצוגת מובייל אנכית 9:16 (רוחב 390x844, תוצר סופי 1080x1920 ב-30fps). אל תמציא מסכים מזויפים ואל תצלם בתצוגת מחשב.
+2. לפני תחילת הצילום: לחץ "התחל בחינם ללא הרשמה" ואז "טען נתוני דוגמה להמחשה" כדי שיהיו אתרים, קריאות, מסלול וציוד על המסך. סגור הודעות קופצות מיותרות.
+3. מדוד את האורך המדויק בשניות של כל אחד מ-6 קבצי הקול (scene1 עד scene6), וצלם כל סצנה בדיוק לפי האורך של קובץ הקול שלה + 0.6 שניות נשימה בסוף:
+   - scene1: מסך ראשי, פתיחת מבנה עם הקריאה הדחופה וחיפוש קצר.
+   - scene2: פתיחת קריאה חדשה, בחירת אתר, כותרת, דחיפות ואזור צירוף תמונות לפני ואחרי.
+   - scene3: פתיחת "המסלול" בסרגל התחתון ומעבר ללשונית צ'ק-ליסט העמסה לרכב.
+   - scene4: פתיחת "ציוד" בסרגל התחתון והצגת הפריטים המקושרים לאתרים וכפתור הוואטסאפ.
+   - scene5: לחיצה על הבועה של בוריס והצגת הממשק והפקודות הקוליות.
+   - scene6: מעבר קצר ללשונית "תמונת מצב" והמפה, ואז פתיחת התפריט הממוזער.
+4. עריכה בוגרת ומינימליסטית בלבד: בלי אפקטים ילדותיים, בלי אימוג'ים קופצים ובלי מעברים צבעוניים — רק עיגול לחיצה עדין על האלמנט שלוחצים עליו, חיתוכים נקיים (או fade קצר של 0.25 שניות), ומוזיקת רקע עסקית שקטה מאוד (כ-10% עוצמה).
+5. כתוביות בעברית תקינה (dir="rtl" ופונט Heebo דרך HTML/CSS, לא FFmpeg drawtext שהופך עברית).
+6. לפני המסירה בדוק פריים אחד מכל סצנה שהעברית לא הפוכה ושאין מסך מוקטן או חתוך.`;
+
+      const fb = document.getElementById('copyFeedback');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(promptText).then(() => {
+          fb.textContent = '✅ ההודעה הועתקה! עכשיו פשוט תדביק אותה למיוז יחד עם קובץ ה-ZIP.';
+          fb.style.color = '#065f46';
+        }).catch(() => fallbackCopy(promptText, fb));
+      } else {
+        fallbackCopy(promptText, fb);
+      }
+    }
+
+    function fallbackCopy(text, fb) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        fb.textContent = '✅ ההודעה הועתקה! עכשיו פשוט תדביק אותה למיוז יחד עם קובץ ה-ZIP.';
+        fb.style.color = '#065f46';
+      } catch (e) {
+        fb.textContent = 'לא ניתן להעתיק אוטומטית בדפדפן הזה.';
+      }
+      ta.remove();
+    }
+
+    renderScenes();
+  </script>
+</body>
+</html>
