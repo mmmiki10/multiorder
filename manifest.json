@@ -2,7 +2,7 @@
   "id": "./index.html?v=multiorder-v1",
   "name": "MultiOrder • ניהול תחזוקת מבנים וצוותי שטח",
   "short_name": "MultiOrder",
-  "description": "מערכת חכמה לניהול תחזוקת מבנים, קריאות שירות, טכנאי שטח, סבב יומי וכרטיסי סגירה ממותגים",
+  "description": "מערכת חכמה לניהול תחזוקת מבנים, קריאות שירות, איש שטח, סבב יומי וכרטיסי סגירה ממותגים",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

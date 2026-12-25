@@ -159,7 +159,7 @@ window.BillingEngine = (function () {
 
   const FEATURE_NAMES = {
     cloud_sync: { he: 'סנכרון ענן וגיבוי אוטומטי בין מכשירים', en: 'Cloud Sync & Multi-Device Backup', minPlan: 'starter' },
-    requester_portal: { he: 'פורטל אחראי אתרים ולקוחות', en: 'Site Contact / Client Portal', minPlan: 'business' },
+    requester_portal: { he: 'פורטל אחראי מבנים ולקוחות', en: 'Site Contact / Client Portal', minPlan: 'business' },
     branding: { he: 'מיתוג אישי (לוגו וצבעי מותג) וחיבור צוות', en: 'Custom Branding (Logo & Colors) & Team Invite', minPlan: 'business' },
     completion_cards: { he: 'כרטיסי סגירה ממותגים לוואטסאפ', en: 'Branded WhatsApp Completion Cards', minPlan: 'business' },
     daily_route: { he: 'סבב יומי וצ׳ק-ליסט העמסה לרכב', en: 'Daily Service Route & Load Checklist', minPlan: 'business' },
@@ -436,7 +436,7 @@ window.BillingEngine = (function () {
       if (isFinite(planObj.maxSites) && usage.sitesCount > planObj.maxSites) {
         overQuotaReasons.push(isEn()
           ? `Sites: ${usage.sitesCount} / ${planObj.maxSites} allowed on ${planObj.name_en}`
-          : `אתרים: ${usage.sitesCount} מתוך ${planObj.maxSites} מותרים בחבילת ${planObj.name_he}`);
+          : `מבנים: ${usage.sitesCount} מתוך ${planObj.maxSites} מותרים בחבילת ${planObj.name_he}`);
       }
       if (isFinite(planObj.maxStaff) && usage.staffCount > planObj.maxStaff) {
         overQuotaReasons.push(isEn()
@@ -574,7 +574,7 @@ window.BillingEngine = (function () {
     if (!canWrite()) return false;
     const st = getStatus();
     const limitMap = {
-      sites: { max: st.plan.maxSites, he: 'אתרים / יעדים', en: 'sites / locations' },
+      sites: { max: st.plan.maxSites, he: 'מבנים / יעדים', en: 'sites / locations' },
       staff: { max: st.plan.maxStaff, he: 'אנשי צוות', en: 'team members' },
       regions: { max: st.plan.maxRegions, he: 'אזורים', en: 'regions' },
       departments: { max: st.plan.maxDepartments, he: 'מחלקות / תחומים', en: 'departments / industries' }
@@ -602,7 +602,7 @@ window.BillingEngine = (function () {
         ok: false,
         message: en
           ? 'The Site Contact Portal is included in Business & Teams or Premium plans. Ask your manager to upgrade.'
-          : 'פורטל אחראי אתרים פתוח החל מחבילת "עסקים וצוותים". פנה למנהל לשדרוג.'
+          : 'פורטל אחראי מבנים פתוח החל מחבילת "עסקים וצוותים". פנה למנהל לשדרוג.'
       };
     }
 
@@ -611,7 +611,7 @@ window.BillingEngine = (function () {
         ok: false,
         message: en
           ? `The ${st.plan.name_en} plan is for 1 owner only. Upgrade to Business & Teams to connect field technicians.`
-          : `חבילת ${st.plan.name_he} מיועדת למשתמש אחד (בעל העסק). שדרג לחבילת "עסקים וצוותים" כדי לחבר טכנאים וצוות.`
+          : `חבילת ${st.plan.name_he} מיועדת למשתמש אחד (בעל העסק). שדרג לחבילת "עסקים וצוותים" כדי לחבר אנשי שטח וצוות.`
       };
     }
 
@@ -812,7 +812,7 @@ window.BillingEngine = (function () {
     const en = isEn();
     openBillingModal(en
       ? 'Each account manages one unified workspace. Upgrade your plan to unlock unlimited sites, regions, and field teams.'
-      : 'לכל חשבון מוגדרת סביבת עבודה אחת מרכזית. שדרג את החבילה שלך כדי לפתוח אתרים, אזורים וצוותים ללא הגבלה.');
+      : 'לכל חשבון מוגדרת סביבת עבודה אחת מרכזית. שדרג את החבילה שלך כדי לפתוח מבנים, אזורים וצוותים ללא הגבלה.');
   }
 
   function renderWelcomeBetaBanner() {
@@ -848,7 +848,7 @@ window.BillingEngine = (function () {
       } else {
         sub.textContent = en
           ? 'Up to 10 sites & daily schedule free forever — start immediately, no signup or card required'
-          : 'עד 10 אתרים ולו״ז יומי בחינם לתמיד — מתחילים לעבוד מיד, בלי הרשמה ובלי אשראי';
+          : 'עד 10 מבנים ולו״ז יומי בחינם לתמיד — מתחילים לעבוד מיד, בלי הרשמה ובלי אשראי';
       }
     }
   }
@@ -865,7 +865,7 @@ window.BillingEngine = (function () {
         const en = isEn();
         resumeHint.textContent = en
           ? `💾 Saved on this device: ${stats.sitesCount} sites • ${stats.ticketsCount} work orders`
-          : `💾 שמור במכשיר זה: ${stats.sitesCount} אתרים • ${stats.ticketsCount} קריאות — ממשיכים מאיפה שהפסקת`;
+          : `💾 שמור במכשיר זה: ${stats.sitesCount} מבנים • ${stats.ticketsCount} קריאות — ממשיכים מאיפה שהפסקת`;
         resumeHint.classList.remove('hidden');
       } else {
         resumeHint.classList.add('hidden');
@@ -923,7 +923,7 @@ window.BillingEngine = (function () {
       if (hasGuestData) {
         checkoutSuccessBannerMsg = en
           ? `Signed into your existing workspace "${owned[0].company_name}". Your previous guest data (${guestStats.sitesCount} sites, ${guestStats.ticketsCount} jobs) was kept safely in local storage on this device.`
-          : `התחברת לעסק הקיים שלך "${owned[0].company_name}". הנתונים שהזנת במצב האורח (${guestStats.sitesCount} אתרים, ${guestStats.ticketsCount} קריאות) נשמרו ולא נמחקו במכשיר.`;
+          : `התחברת לעסק הקיים שלך "${owned[0].company_name}". הנתונים שהזנת במצב האורח (${guestStats.sitesCount} מבנים, ${guestStats.ticketsCount} קריאות) נשמרו ולא נמחקו במכשיר.`;
       }
       return true;
     }
@@ -956,7 +956,7 @@ window.BillingEngine = (function () {
       if (hasGuestData) {
         checkoutSuccessBannerMsg = en
           ? `Account created! Your ${guestStats.sitesCount} sites & ${guestStats.ticketsCount} work orders were transferred. Upgrade to Basic or above for continuous automatic cloud sync.`
-          : `החשבון נוצר בהצלחה! ${guestStats.sitesCount} האתרים ו-${guestStats.ticketsCount} הקריאות שלך הועברו לחשבון. לסנכרון ענן רציף בין מכשירים ניתן לשדרג לחבילת בסיס ומעלה.`;
+          : `החשבון נוצר בהצלחה! ${guestStats.sitesCount} המבנים ו-${guestStats.ticketsCount} הקריאות שלך הועברו לחשבון. לסנכרון ענן רציף בין מכשירים ניתן לשדרג לחבילת בסיס ומעלה.`;
       }
       return true;
     }
@@ -1142,10 +1142,10 @@ window.BillingEngine = (function () {
           guestNotice.textContent = forUpgrade
             ? (en
                 ? '☁️ Create a quick account (Google or Email) to activate your subscription & back up all your local data to the cloud automatically.'
-                : '☁️ כדי להפעיל מנוי ולגבות את הנתונים שלך בענן, צור חשבון קצר (Google או אימייל) — כל האתרים והקריאות שכבר הזנת במכשיר יועלו אוטומטית!')
+                : '☁️ כדי להפעיל מנוי ולגבות את הנתונים שלך בענן, צור חשבון קצר (Google או אימייל) — כל המבנים והקריאות שכבר הזנת במכשיר יועלו אוטומטית!')
             : (en
                 ? '☁️ Sign up or sign in to back up all your local sites & work orders to the cloud and access them from any device.'
-                : '☁️ הירשם או התחבר כדי לגבות אוטומטית לענן את כל האתרים והקריאות שכבר הזנת במכשיר זה ולגשת מכל מכשיר.');
+                : '☁️ הירשם או התחבר כדי לגבות אוטומטית לענן את כל המבנים והקריאות שכבר הזנת במכשיר זה ולגשת מכל מכשיר.');
           guestNotice.classList.remove('hidden');
         } else if (forUpgrade) {
           guestNotice.textContent = en
@@ -1947,7 +1947,7 @@ window.BillingEngine = (function () {
       } else if (st.isFree) {
         curSubEl.textContent = en
           ? '✨ Active Free Plan (10 sites • 1-day schedule) — upgrade anytime to unlock more sites, team & pro tools'
-          : '✨ חבילה חינמית פעילה (עד 10 אתרים • לו״ז ליום אחד) — שדרג בכל עת לפתיחת עוד אתרים, צוות וכלים מתקדמים';
+          : '✨ חבילה חינמית פעילה (עד 10 מבנים • לו״ז ליום אחד) — שדרג בכל עת לפתיחת עוד מבנים, צוות וכלים מתקדמים';
         curSubEl.className = 'text-xs font-bold text-teal-800 mt-0.5';
       } else if (st.isTrial) {
         const endStr = st.endDateIso ? new Date(st.endDateIso).toLocaleDateString(en ? 'en-US' : 'he-IL') : '';
@@ -1996,7 +1996,7 @@ window.BillingEngine = (function () {
         </div>
       `;
       usageGrid.innerHTML =
-        meter(en ? 'Sites' : 'אתרים', st.usage.sitesCount, st.plan.maxSites) +
+        meter(en ? 'Sites' : 'מבנים', st.usage.sitesCount, st.plan.maxSites) +
         meter(en ? 'Team' : 'צוות', st.usage.staffCount, st.plan.maxStaff) +
         meter(en ? 'Regions' : 'אזורים', st.usage.regionsCount, st.plan.maxRegions) +
         schedMeter;
@@ -2020,7 +2020,7 @@ window.BillingEngine = (function () {
           plan: PLANS.starter,
           bullets_he: [
             '👤 משתמש אחד (בעל העסק)',
-            '📍 עד 30 אתרים / מבנים • אזור 1',
+            '📍 עד 30 מבנים • אזור 1',
             '📅 תכנון לו״ז עד 3 ימים קדימה',
             '🛠️ ניהול קריאות תחזוקה, תמונות וניווט'
           ],
@@ -2035,8 +2035,8 @@ window.BillingEngine = (function () {
           plan: PLANS.business,
           highlight: true,
           bullets_he: [
-            '👥 עד 8 טכנאים ואנשי צוות + פורטל אחראי אתרים',
-            '📍 עד 100 אתרים / מבנים • עד 5 אזורים',
+            '👥 עד 8 אנשי שטח וצוות + פורטל אחראי מבנים',
+            '📍 עד 100 מבנים • עד 5 אזורים',
             '📅 תכנון לו״ז עד שבוע קדימה (7 ימים)',
             '🎨 מיתוג אישי, כרטיסי וואטסאפ, סבב יומי, מפה, סורק דוחות ו-CSV'
           ],
@@ -2050,7 +2050,7 @@ window.BillingEngine = (function () {
         {
           plan: PLANS.enterprise,
           bullets_he: [
-            '♾️ ללא הגבלת אתרים, מבנים, טכנאים ואזורים',
+            '♾️ ללא הגבלת מבנים, אנשי שטח ואזורים',
             '📅 תכנון לו״ז ללא הגבלת ימים קדימה',
             '🗺️ מפת שליטה ארצית מלאה ומנהלי אזורים',
             '👷 העוזר האישי בוריס (פקודות קול וטקסט בשטח — שם מותאם אישית)',
@@ -2297,7 +2297,7 @@ window.BillingEngine = (function () {
               <span class="shrink-0">💾</span>
               <span class="truncate">${en
                 ? `<b>Free Local Mode</b> (this device only) • ${st.usage.sitesCount}/10 sites • 1-day schedule`
-                : `<b>חינמי ללא הרשמה</b> (שמור במכשיר זה בלבד) • ${st.usage.sitesCount}/10 אתרים • לו״ז ליום 1`}</span>
+                : `<b>חינמי ללא הרשמה</b> (שמור במכשיר זה בלבד) • ${st.usage.sitesCount}/10 מבנים • לו״ז ליום 1`}</span>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <button type="button" onclick="BillingEngine.openBillingModal(I18n.isEn() ? 'Cloud Sync & automatic multi-device backup start from the Basic plan ($6/mo).' : 'סנכרון ענן וגיבוי אוטומטי בין מכשירים נפתחים החל מחבילת בסיס (25 ₪ לחודש).')" class="bg-white hover:bg-sky-50 border border-sky-300 text-sky-900 text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl transition">
@@ -2316,7 +2316,7 @@ window.BillingEngine = (function () {
               <span class="shrink-0">💾</span>
               <span class="truncate">${en
                 ? `<b>Free Plan</b> (saved on device) • ${st.usage.sitesCount}/10 sites • 1-day schedule — upgrade for Cloud Sync &amp; teams`
-                : `<b>גרסה חינמית</b> (שמור במכשיר בלבד) • ${st.usage.sitesCount}/10 אתרים • לו״ז ליום 1 — שדרג לסנכרון ענן וצוות`}</span>
+                : `<b>גרסה חינמית</b> (שמור במכשיר בלבד) • ${st.usage.sitesCount}/10 מבנים • לו״ז ליום 1 — שדרג לסנכרון ענן וצוות`}</span>
             </div>
             <button type="button" onclick="BillingEngine.openBillingModal()" class="shrink-0 bg-gradient-to-l from-amber-400 to-amber-300 hover:brightness-95 active:scale-95 text-slate-950 text-[11px] font-extrabold px-3 py-1.5 rounded-xl shadow-xs transition">
               👑 ${en ? 'Upgrade (50% OFF)' : 'שדרג חבילה (50% הנחה)'}
@@ -2335,7 +2335,7 @@ window.BillingEngine = (function () {
             <span>⚡</span>
             <span class="truncate">${en
               ? `Basic Plan (${st.usage.sitesCount}/30 sites • 3-day schedule) — upgrade for team, routes &amp; branded cards`
-              : `חבילת בסיס (${st.usage.sitesCount}/30 אתרים • לו״ז 3 ימים) — שדרג לעסקים לצוות, מסלול יומי ומיתוג`}</span>
+              : `חבילת בסיס (${st.usage.sitesCount}/30 מבנים • לו״ז 3 ימים) — שדרג לעסקים לצוות, מסלול יומי ומיתוג`}</span>
           </div>
           <button type="button" onclick="BillingEngine.openBillingModal()" class="shrink-0 bg-white hover:bg-slate-50 text-teal-900 border border-teal-300 text-[11px] font-extrabold px-2.5 py-1 rounded-xl transition">
             👑 ${en ? 'Upgrade' : 'שדרוג'}
@@ -2452,8 +2452,8 @@ window.BillingEngine = (function () {
         const hint = document.getElementById('gateRoleHint');
         if (hint) {
           hint.textContent = st.isFree
-            ? (en ? 'Free Plan — enter your PIN to access your workspace' : 'חבילה חינמית — הזן קוד כניסה לניהול הקריאות והאתרים שלך')
-            : (en ? 'Basic Solo Plan — enter your PIN to access your workspace' : 'חבילת בסיס (עצמאי) — הזן קוד כניסה לניהול הקריאות והאתרים שלך');
+            ? (en ? 'Free Plan — enter your PIN to access your workspace' : 'חבילה חינמית — הזן קוד כניסה לניהול הקריאות והמבנים שלך')
+            : (en ? 'Basic Solo Plan — enter your PIN to access your workspace' : 'חבילת בסיס (עצמאי) — הזן קוד כניסה לניהול הקריאות והמבנים שלך');
         }
       }
     }
@@ -2661,8 +2661,8 @@ window.BillingEngine = (function () {
     const brTrashDesc = document.getElementById('brTrashDesc');
     if (brTrashDesc) {
       brTrashDesc.textContent = allowCloud
-        ? (en ? 'Deleted items are kept safely here (last 50 in cloud & device) and can be restored in one tap.' : 'כל משימה שנמחקת נשמרת כאן אוטומטית (עד 50 אחרונות בענן ובמכשיר) וניתנת לשחזור מלא בלחיצת כפתור — גם אחרי שעברו 5 שניות.')
-        : (en ? 'Deleted items are kept locally on this device (last 50) and can be restored anytime. Upgrade for cloud backup.' : 'כל משימה שנמחקת נשמרת כאן אוטומטית במכשיר (עד 50 אחרונות) וניתנת לשחזור בלחיצת כפתור. לגיבוי אוטומטי בענן נדרש מנוי.');
+        ? (en ? 'Deleted items are kept safely here (last 50 in cloud & device) and can be restored in one tap.' : 'כל קריאה שנמחקת נשמרת כאן אוטומטית (עד 50 אחרונות בענן ובמכשיר) וניתנת לשחזור מלא בלחיצת כפתור — גם אחרי שעברו 5 שניות.')
+        : (en ? 'Deleted items are kept locally on this device (last 50) and can be restored anytime. Upgrade for cloud backup.' : 'כל קריאה שנמחקת נשמרת כאן אוטומטית במכשיר (עד 50 אחרונות) וניתנת לשחזור בלחיצת כפתור. לגיבוי אוטומטי בענן נדרש מנוי.');
     }
     const brCpTitle = document.getElementById('brCheckpointTitle');
     if (brCpTitle) {
@@ -2674,7 +2674,7 @@ window.BillingEngine = (function () {
     if (brTimeDesc) {
       brTimeDesc.textContent = allowCloud
         ? (en ? 'Every list edit saves an automatic rollback point (up to 20 versions in cloud & device). Your highest-count snapshot is always protected.' : 'כל שינוי ברשימת היעדים שומר אוטומטית נקודת חזרה לאחור (עד 20 גרסאות בענן ובמכשיר). הנקודה עם המספר הגבוה ביותר נשמרת מוגנת תמיד.')
-        : (en ? 'Every list edit saves an automatic rollback point on this device (up to 20 versions). Upgrade for cloud sync & backup.' : 'כל שינוי ברשימת האתרים שומר אוטומטית נקודת חזרה לאחור במכשיר (עד 20 גרסאות). לגיבוי ענן אוטומטי נדרש מנוי.');
+        : (en ? 'Every list edit saves an automatic rollback point on this device (up to 20 versions). Upgrade for cloud sync & backup.' : 'כל שינוי ברשימת המבנים שומר אוטומטית נקודת חזרה לאחור במכשיר (עד 20 גרסאות). לגיבוי ענן אוטומטי נדרש מנוי.');
     }
 
     // 13. Guest Free Mode Menu Polish (clear Sign-In / Cloud Backup CTA, hide PINs)

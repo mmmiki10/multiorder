@@ -1,5 +1,5 @@
 // MultiOrder Service Worker v2.0 (Atomic Core + Cache-First Versioned JS + Lie-Fi Timeout + Offline CDN Support)
-const CACHE_VERSION = 'v57';
+const CACHE_VERSION = 'v58';
 const SHELL_CACHE = `multiorder-shell-${CACHE_VERSION}`;
 const CDN_CACHE = `multiorder-cdn-${CACHE_VERSION}`;
 
@@ -14,7 +14,8 @@ const CORE_SHELL_ASSETS = [
   './billing-engine.js',
   './app-core.js',
   './app-features.js',
-  './boris.js'
+  './boris.js',
+  './muse-upgrade.js'
 ];
 
 // Secondary pages & icons: best-effort precache (won't block install if one fails)

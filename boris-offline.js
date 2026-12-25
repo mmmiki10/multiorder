@@ -602,7 +602,7 @@ window.BorisOfflineEngine = (function () {
         `אני ${name}, עוזר התפעול החכם שלך ב-MultiOrder. אני מטפל בקריאות, סבבים, דוחות, הצטיידות ושליפת נתונים מהשטח.`
       ],
       help: [
-        'אפשר לבקש ממני לפתוח או לסגור קריאות, להכניס אתרים לסבב או ללוז, להוסיף לרשימת הצטיידות, לבדוק סטטוס באתר או להכין דוח מרוכז.'
+        'אפשר לבקש ממני לפתוח או לסגור קריאות, להכניס מבנים לסבב או ללוז, להוסיף לרשימת הצטיידות, לבדוק סטטוס במבנה או להכין דוח מרוכז.'
       ],
       time_date: [
         `השעה עכשיו ${timeStr}, ${dayStr}.`
@@ -660,7 +660,7 @@ window.BorisOfflineEngine = (function () {
     if (topic === 'route') {
       return snap.routeCount > 0
         ? `יש כרגע ${snap.routeCount} תחנות בסבב של היום.`
-        : 'הסבב של היום ריק כרגע. תגיד אילו אתרים להוסיף.';
+        : 'הסבב של היום ריק כרגע. תגיד אילו מבנים להוסיף.';
     }
     if (topic === 'shopping') {
       return snap.shopToBuy > 0
@@ -834,7 +834,7 @@ window.BorisOfflineEngine = (function () {
             title: en ? `${gTitle} — Clear` : `${gTitle} — לא נמצאה פתוחה`,
             bullets: openList.length
               ? openList.slice(0, 4).map(t => `${t.title} (${t.status})`)
-              : [en ? 'Zero open tickets at this site.' : 'אין בכלל קריאות פתוחות באתר הזה.'],
+              : [en ? 'Zero open tickets at this site.' : 'אין בכלל קריאות פתוחות במבנה הזה.'],
             siteId: g.id
           }
         };
@@ -859,7 +859,7 @@ window.BorisOfflineEngine = (function () {
           title: en ? `${gTitle} (${openList.length} open)` : `${gTitle} (${openList.length} פתוחות)`,
           bullets: openList.length
             ? openList.slice(0, 6).map(t => `${t.title} — ${t.status}${t.priority === 'דחופה' ? ' 🔴' : ''}`)
-            : [en ? 'No active defects at this site.' : 'נקי — אין תקלות פתוחות באתר הזה.'],
+            : [en ? 'No active defects at this site.' : 'נקי — אין תקלות פתוחות במבנה הזה.'],
           siteId: g.id
         }
       };
@@ -1063,7 +1063,7 @@ window.BorisOfflineEngine = (function () {
 
     if (intent === 'transfer_ticket') {
       if (role === 'teacher') {
-        return { raw: original, cleaned, intent, blockedByRole: true, roleMessage: isEn() ? 'Transferring tickets is for Techs and Managers.' : 'העברת קריאה בין אתרים זמינה לטכנאים ומנהלים בלבד.' };
+        return { raw: original, cleaned, intent, blockedByRole: true, roleMessage: isEn() ? 'Transferring tickets is for Techs and Managers.' : 'העברת קריאה בין מבנים זמינה לאנשי שטח ומנהלים בלבד.' };
       }
       const matchedSites = findMultipleSitesInText(cleaned, sitesPool);
       const srcGarden = matchedSites[0] || null;
@@ -1103,7 +1103,7 @@ window.BorisOfflineEngine = (function () {
       const fin = normHeFinals(low);
       if (hasAnyPhrase(low, fin, ['תוסיף אתר', 'הוסף אתר', 'תוסיף גן', 'הוסף גן', 'תוסיף מבנה', 'add new site', 'add site'])) {
         if (role !== 'manager') {
-          return { raw: original, cleaned, intent, blockedByRole: true, roleMessage: isEn() ? 'Only Managers can add sites.' : 'הוספת אתרים זמינה למנהלי אזור בלבד.' };
+          return { raw: original, cleaned, intent, blockedByRole: true, roleMessage: isEn() ? 'Only Managers can add sites.' : 'הוספת מבנים זמינה למנהלי אזור בלבד.' };
         }
         const stripped = cleaned.replace(/^(?:תוסיף|הוסף|תפתח|צור)\s+(?:לי\s+)?(?:אתר|גן|מבנה|מוסד)\s+(?:חדש\s+)?(?:בשם\s+)?/i, '').trim();
         const geo = findRegionOrTownInText(stripped);

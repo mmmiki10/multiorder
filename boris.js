@@ -1106,10 +1106,10 @@ window.BorisAssistant = (function () {
     if (window.BorisOfflineEngine && typeof window.BorisOfflineEngine.parseCommand === 'function') return true;
     if (offlineParserLoading) return offlineParserLoading;
     const loader = (typeof window.loadScriptSafeOnce === 'function')
-      ? window.loadScriptSafeOnce('./boris-offline.js?v=multiorder-v52')
+      ? window.loadScriptSafeOnce('./boris-offline.js?v=multiorder-v58')
       : new Promise((resolve, reject) => {
           const s = document.createElement('script');
-          s.src = './boris-offline.js?v=multiorder-v52';
+          s.src = './boris-offline.js?v=multiorder-v58';
           s.async = true;
           s.onload = () => resolve(true);
           s.onerror = () => reject(new Error('OFFLINE_PARSER_LOAD_ERR'));
@@ -1221,7 +1221,7 @@ window.BorisAssistant = (function () {
 
     const g = getAllSitesPool().find(x => x.id === gId);
     if (!g) {
-      alert(isEn() ? 'Please select a site first.' : 'בחר קודם את האתר לפני שפותחים קריאה.');
+      alert(isEn() ? 'Please select a site first.' : 'בחר קודם את המבנה לפני שפותחים קריאה.');
       if (gSel) gSel.focus();
       return;
     }
@@ -1395,7 +1395,7 @@ window.BorisAssistant = (function () {
       .filter(Boolean);
 
     if (!selectedGardens.length) {
-      if (!silentSuccess) alert(en ? 'Please add at least one site.' : 'בחר לפחות אתר אחד להכניס לסבב.');
+      if (!silentSuccess) alert(en ? 'Please add at least one site.' : 'בחר לפחות מבנה אחד להכניס לסבב.');
       return false;
     }
 
@@ -1894,7 +1894,7 @@ window.BorisAssistant = (function () {
       : Boolean(d.updateAssignee);
 
     if (!tid || !targetGId) {
-      if (!silentSuccess) alert(isEn() ? 'Select both a ticket and destination site.' : 'בחר גם קריאה וגם אתר יעד להעברה.');
+      if (!silentSuccess) alert(isEn() ? 'Select both a ticket and destination site.' : 'בחר גם קריאה וגם מבנה יעד להעברה.');
       return false;
     }
 
@@ -1950,7 +1950,7 @@ window.BorisAssistant = (function () {
       const gId = (document.getElementById('borisSiteTargetSel')?.value || d.gardenId || '').trim();
       const g = pool.find(x => x.id === gId);
       if (!g) {
-        if (!silentSuccess) alert(en ? 'Select a site to navigate to.' : 'בחר אתר לניווט.');
+        if (!silentSuccess) alert(en ? 'Select a site to navigate to.' : 'בחר מבנה לניווט.');
         return false;
       }
       const nav = typeof buildNavigationInfo === 'function' ? buildNavigationInfo(g, getSiteTitle(g), g.town) : null;
@@ -2001,11 +2001,11 @@ window.BorisAssistant = (function () {
       const gateCode = (document.getElementById('borisSiteGateInp')?.value ?? d.gateCode ?? '').trim();
       const buildingNotes = (document.getElementById('borisSiteNotesInp')?.value ?? d.buildingNotes ?? '').trim();
       if (!siteName) {
-        if (!silentSuccess) alert(en ? 'Enter site name.' : 'הזן שם אתר.');
+        if (!silentSuccess) alert(en ? 'Enter site name.' : 'הזן שם מבנה.');
         return false;
       }
       if (typeof flushPreviousUndoIfPending === 'function') await flushPreviousUndoIfPending();
-      const snap = typeof cloneStateSnapshot === 'function' ? cloneStateSnapshot(`נוסף אתר: ${siteName}`) : null;
+      const snap = typeof cloneStateSnapshot === 'function' ? cloneStateSnapshot(`נוסף מבנה: ${siteName}`) : null;
       const newId = typeof makeId === 'function' ? makeId('g') : ('g-' + Date.now());
       const directCoords = typeof parseDirectCoordsFromAddress === 'function' ? parseDirectCoordsFromAddress(address) : null;
       if (typeof gardensList !== 'undefined' && Array.isArray(gardensList)) {
@@ -2017,12 +2017,12 @@ window.BorisAssistant = (function () {
           gate_code: gateCode, building_notes: buildingNotes
         });
       }
-      if (typeof persistDirectoryState === 'function') await persistDirectoryState(snap, `🛠️ ${getAssistantName()}: נוסף אתר ${siteName}`);
+      if (typeof persistDirectoryState === 'function') await persistDirectoryState(snap, `🛠️ ${getAssistantName()}: נוסף מבנה ${siteName}`);
       if (address && !directCoords && typeof autoGeocodeGardensInBackground === 'function') autoGeocodeGardensInBackground([newId]);
       pushCommandHistory(d.raw);
       if (!silentSuccess) {
-        showExecutionSuccess(en ? `Added new site: ${siteName}` : `הוספתי אתר חדש: ${siteName}${town !== 'כללי' ? ' (' + town + ')' : ''}`);
-        speakBoris(en ? `Added ${siteName}.` : `האתר ${siteName} נוסף לרשימה.`, { mood: '✅' });
+        showExecutionSuccess(en ? `Added new site: ${siteName}` : `הוספתי מבנה חדש: ${siteName}${town !== 'כללי' ? ' (' + town + ')' : ''}`);
+        speakBoris(en ? `Added ${siteName}.` : `המבנה ${siteName} נוסף לרשימה.`, { mood: '✅' });
       }
       return true;
     }
@@ -2032,12 +2032,12 @@ window.BorisAssistant = (function () {
       const gId = (document.getElementById('borisSiteTargetSel')?.value || d.gardenId || '').trim();
       const idx = (typeof gardensList !== 'undefined' && Array.isArray(gardensList)) ? gardensList.findIndex(x => x.id === gId) : -1;
       if (idx < 0) {
-        if (!silentSuccess) alert(en ? 'Select a site to update.' : 'בחר אתר לעדכון.');
+        if (!silentSuccess) alert(en ? 'Select a site to update.' : 'בחר מבנה לעדכון.');
         return false;
       }
       if (typeof flushPreviousUndoIfPending === 'function') await flushPreviousUndoIfPending();
       const oldG = gardensList[idx];
-      const snap = typeof cloneStateSnapshot === 'function' ? cloneStateSnapshot(`עודכן אתר: ${getSiteTitle(oldG)}`) : null;
+      const snap = typeof cloneStateSnapshot === 'function' ? cloneStateSnapshot(`עודכן מבנה: ${getSiteTitle(oldG)}`) : null;
       const nextAddr = (document.getElementById('borisSiteAddrInp')?.value ?? d.address ?? '').trim();
       const nextPhone = (document.getElementById('borisSitePhoneInp')?.value ?? d.contactPhone ?? '').trim();
       const nextContact = (document.getElementById('borisSiteContactInp')?.value ?? d.contactName ?? '').trim();
@@ -2299,7 +2299,7 @@ window.BorisAssistant = (function () {
         }
       } else if (subDraft.intent === 'manage_site') {
         const ok = await executeManageSite(subDraft, true);
-        if (ok) completed.push('עודכן אתר');
+        if (ok) completed.push('עודכן מבנה');
       } else if (subDraft.intent === 'app_action') {
         const ok = await executeAppAction(subDraft, true);
         if (ok) completed.push('בוצעה פעולת מערכת');
@@ -3558,10 +3558,10 @@ window.BorisAssistant = (function () {
       lastTtsDiagnostic = '';
     } else if (opts.skipCloudTtsFetch && !isTrulyOffline) {
       // Server already attempted Gemini TTS and failed (e.g., 429 rate limit) — do NOT break character with robotic browser voice!
-      const errTag = serverErrCode ? ` (${serverErrCode})` : '';
+      // v58: never show raw technical codes (e.g. NO_AUDIO_RETURNED) to the user
       lastTtsDiagnostic = isEn()
-        ? `Voice service temporarily busy${errTag} — tap 🔊 in a few seconds.`
-        : `שירות הקול עמוס לרגע${errTag} — לחץ 🔊 בעוד כמה שניות.`;
+        ? 'Voice is busy for a moment — tap 🔊 again in a few seconds, or just type.'
+        : 'הקול עמוס לרגע — לחץ 🔊 שוב בעוד כמה שניות, או פשוט תקליד.';
     } else if (preferCloudVoice) {
       lastTtsDiagnostic = '';
     }
@@ -3620,10 +3620,9 @@ window.BorisAssistant = (function () {
           else setBorisSpeakingUi(false);
           return;
         }
-        const errTag = lastCloudTtsError ? ` (${lastCloudTtsError})` : '';
         lastTtsDiagnostic = isEn()
-          ? `Voice service temporarily busy${errTag} — tap 🔊 in a few seconds.`
-          : `שירות הקול עמוס לרגע${errTag} — לחץ 🔊 בעוד כמה שניות.`;
+          ? 'Voice is busy for a moment — tap 🔊 again in a few seconds, or just type.'
+          : 'הקול עמוס לרגע — לחץ 🔊 שוב בעוד כמה שניות, או פשוט תקליד.';
         setBorisSpeakingUi(false);
         updateSpeechBubbleUi(lastBorisLine, lastBorisMood, false);
       });
@@ -3650,7 +3649,7 @@ window.BorisAssistant = (function () {
 
   function speakBorisScenario(scenario, vars = {}) {
     const en = isEn();
-    const site = vars.site || (en ? 'that site' : 'האתר הזה');
+    const site = vars.site || (en ? 'that site' : 'המבנה הזה');
     const count = typeof vars.count === 'number' ? vars.count : 0;
     const date = vars.date || '';
     const item = vars.item || '';
@@ -3663,7 +3662,7 @@ window.BorisAssistant = (function () {
       draft_open_ticket: vars.site ? [
         'הכנתי טיוטה לקריאה. בדוק את הפרטים ואשר.'
       ] : [
-        'לא זיהיתי את האתר — בחר מהרשימה ונפתח את הקריאה.'
+        'לא זיהיתי את המבנה — בחר מהרשימה ונפתח את הקריאה.'
       ],
       exec_open_ticket: [
         'בוצע, הקריאה נפתחה במערכת.'
@@ -3962,7 +3961,7 @@ window.BorisAssistant = (function () {
     fab.id = 'borisFabBtn';
     fab.type = 'button';
     fab.setAttribute('onclick', 'BorisAssistant.openModal()');
-    fab.className = 'hidden fixed bottom-20 left-3.5 z-40 rounded-full pl-3.5 pr-1.5 py-1.5 shadow-xl border-2 flex items-center gap-2 active:scale-95 transition';
+    fab.className = 'hidden fixed bottom-24 left-3.5 z-40 rounded-full pl-3.5 pr-1.5 py-1.5 shadow-xl border-2 flex items-center gap-2 active:scale-95 transition';
     document.body.appendChild(fab);
 
     const modal = document.createElement('div');
@@ -4044,10 +4043,10 @@ window.BorisAssistant = (function () {
       const sideCls = en ? 'right-3.5' : 'left-3.5';
       const padCls = en ? 'pr-3.5 pl-1.5' : 'pl-3.5 pr-1.5';
       if (premium) {
-        fab.className = `fixed bottom-20 ${sideCls} z-40 rounded-full ${padCls} py-1.5 shadow-xl border-2 border-amber-500 bg-gradient-to-l from-stone-900 via-stone-800 to-slate-900 text-white flex items-center gap-2 active:scale-95 transition${(!isAuth || mapFull) ? ' hidden' : ''}`;
+        fab.className = `fixed bottom-24 ${sideCls} z-40 rounded-full ${padCls} py-1.5 shadow-xl border-2 border-amber-500 bg-gradient-to-l from-stone-900 via-stone-800 to-slate-900 text-white flex items-center gap-2 active:scale-95 transition${(!isAuth || mapFull) ? ' hidden' : ''}`;
         fab.innerHTML = `<span class="relative">${getBorisAvatarSvg(34)}<span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-stone-900"></span></span><span class="text-xs font-extrabold tracking-tight text-amber-100">${esc(name)}</span>`;
       } else {
-        fab.className = `fixed bottom-20 ${sideCls} z-40 rounded-full ${padCls} py-1.5 shadow-lg border-2 border-amber-400/90 bg-stone-900/95 text-white flex items-center gap-1.5 active:scale-95 transition${(!isAuth || mapFull) ? ' hidden' : ''}`;
+        fab.className = `fixed bottom-24 ${sideCls} z-40 rounded-full ${padCls} py-1.5 shadow-lg border-2 border-amber-400/90 bg-stone-900/95 text-white flex items-center gap-1.5 active:scale-95 transition${(!isAuth || mapFull) ? ' hidden' : ''}`;
         fab.innerHTML = `<span>${getBorisAvatarSvg(30)}</span><span class="text-xs font-extrabold text-stone-100">${esc(name)}</span><span class="bg-amber-400 text-slate-950 text-[9px] font-extrabold px-1.5 py-0.5 rounded-full">👑</span>`;
       }
     }
@@ -4097,8 +4096,8 @@ window.BorisAssistant = (function () {
     }
     if (inp) {
       inp.placeholder = en
-        ? `${name}, summary of what I closed today / open ticket...`
-        : `${name}, דוח של מה שטיפלתי היום / פתח קריאה ב...`;
+        ? `${name}, what do you need?`
+        : `${name}, מה צריך? למשל: דוח של היום`;
     }
     if (runBtn) runBtn.textContent = en ? '⚡ Go' : '⚡ הרץ';
   }
@@ -4175,7 +4174,7 @@ window.BorisAssistant = (function () {
       shopping: en ? 'Opening the supplies list.' : 'פותח לך את רשימת הקניות.',
       schedule: en ? 'Opening the upcoming schedule.' : 'פותח לך את הלוז הקרוב.',
       map: en ? 'Opening the regional map.' : 'פותח לך את המפה.',
-      sites: en ? 'Opening sites management.' : 'פותח לך את רשימת האתרים.',
+      sites: en ? 'Opening sites management.' : 'פותח לך את רשימת המבנים.',
       regions: en ? 'Opening regions management.' : 'פותח ניהול אזורים.',
       managers: en ? 'Opening managers settings.' : 'פותח ניהול מנהלים.',
       staff: en ? 'Opening team management.' : 'פותח ניהול צוות ועובדים.',
@@ -4188,7 +4187,7 @@ window.BorisAssistant = (function () {
       pins: en ? 'Opening PIN settings.' : 'פותח ניהול קודי גישה.',
       cloud_status: en ? 'Opening cloud status.' : 'פותח סטטוס סנכרון וענן.',
       new_ticket: en ? 'Opening new work order form.' : 'פותח טופס קריאה חדשה.',
-      my_sites: en ? 'Opening pinned sites.' : 'פותח את האתרים המוצמדים שלך.',
+      my_sites: en ? 'Opening pinned sites.' : 'פותח את המבנים המוצמדים שלך.',
       menu: en ? 'Opening app menu.' : 'פותח את התפריט הראשי.'
     };
     speakBoris(lines[target] || (en ? 'Opening it now.' : 'פותח לך עכשיו.'), { breath: 'sigh', fatigueDelta: 5 });
@@ -4325,7 +4324,7 @@ window.BorisAssistant = (function () {
       return;
     }
     if (d.intent === 'transfer_ticket') {
-      speakBoris(isEn() ? 'Ready to transfer the ticket. Confirm the destination site.' : 'הכנתי לך העברת קריאה לאתר אחר. תאשר יעד ונבצע.', { breath: 'sigh', mood: '🔄', fatigueDelta: 6, delayMs });
+      speakBoris(isEn() ? 'Ready to transfer the ticket. Confirm the destination site.' : 'הכנתי לך העברת קריאה למבנה אחר. תאשר יעד ונבצע.', { breath: 'sigh', mood: '🔄', fatigueDelta: 6, delayMs });
       return;
     }
     if (d.intent === 'delete_ticket') {
@@ -4334,8 +4333,8 @@ window.BorisAssistant = (function () {
     }
     if (d.intent === 'manage_site') {
       speakBoris(d.siteAction === 'add'
-        ? (isEn() ? 'Prepared the new site card. Review and save.' : 'הכנתי לך טיוטה להוספת אתר חדש. תבדוק ותשמור.')
-        : (isEn() ? 'Prepared the site update. Review and save.' : 'הכנתי לך עדכון לפרטי האתר. תבדוק ותשמור.'), { breath: 'sigh', mood: '📍', fatigueDelta: 6, delayMs });
+        ? (isEn() ? 'Prepared the new site card. Review and save.' : 'הכנתי לך טיוטה להוספת מבנה חדש. תבדוק ותשמור.')
+        : (isEn() ? 'Prepared the site update. Review and save.' : 'הכנתי לך עדכון לפרטי המבנה. תבדוק ותשמור.'), { breath: 'sigh', mood: '📍', fatigueDelta: 6, delayMs });
       return;
     }
     if (d.intent === 'app_action') {
@@ -4543,7 +4542,7 @@ window.BorisAssistant = (function () {
   function buildSiteOptionsHtml(selectedId = '', allowEmpty = true) {
     const pool = getAllSitesPool().slice().sort((a, b) => getSiteTitle(a).localeCompare(getSiteTitle(b), 'he'));
     const emptyOpt = allowEmpty
-      ? `<option value="">${isEn() ? '-- Select site --' : '-- בחר אתר / מבנה --'}</option>`
+      ? `<option value="">${isEn() ? '-- Select site --' : '-- בחר מבנה --'}</option>`
       : '';
     return emptyOpt + pool.map(g => {
       const lbl = typeof gardenNameWithAddressText === 'function' ? gardenNameWithAddressText(g) : getSiteTitle(g);
@@ -4559,7 +4558,7 @@ window.BorisAssistant = (function () {
       ? getTownsForRegion('ALL').filter(t => t && t !== 'כללי' && t !== 'ללא יישוב').sort((a, b) => a.localeCompare(b, 'he'))
       : [];
 
-    let html = `<option value="__ALL__" ${selectedVal === '__ALL__' ? 'selected' : ''}>🌍 ${en ? 'All Sites' : 'כל האתרים והמבנים'}</option>`;
+    let html = `<option value="__ALL__" ${selectedVal === '__ALL__' ? 'selected' : ''}>🌍 ${en ? 'All Sites' : 'כל המבנים'}</option>`;
 
     if (regions.length > 1) {
       html += `<optgroup label="${en ? 'By Region' : 'לפי אזור'}">` +
@@ -4572,7 +4571,7 @@ window.BorisAssistant = (function () {
         `</optgroup>`;
     }
     if (pool.length) {
-      html += `<optgroup label="${en ? 'Specific Site' : 'אתר ספציפי'}">` +
+      html += `<optgroup label="${en ? 'Specific Site' : 'מבנה ספציפי'}">` +
         pool.map(g => {
           const lbl = typeof gardenNameWithAddressText === 'function' ? gardenNameWithAddressText(g) : getSiteTitle(g);
           return `<option value="${escA(g.id)}" ${selectedVal === g.id ? 'selected' : ''}>🏢 ${esc(lbl)}</option>`;
@@ -4629,7 +4628,7 @@ window.BorisAssistant = (function () {
           ${siteObj ? `
             <div class="flex flex-wrap gap-1.5 pt-0.5">
               <button type="button" onclick="BorisAssistant.runSampleCommand('${escA(en ? 'Open ticket at ' + getSiteTitle(siteObj) : 'תפתח קריאה ב' + getSiteTitle(siteObj))}')" class="bg-stone-900 hover:bg-stone-800 text-amber-300 text-[11px] font-extrabold px-3 py-1.5 rounded-xl transition">➕ ${en ? 'Open Ticket Here' : 'פתח קריאה כאן'}</button>
-              <button type="button" onclick="BorisAssistant.runSampleCommand('${escA(en ? 'Defect report for ' + getSiteTitle(siteObj) : 'דוח ליקויים ב' + getSiteTitle(siteObj))}')" class="bg-stone-100 hover:bg-stone-200 border border-stone-300 text-stone-900 text-[11px] font-extrabold px-3 py-1.5 rounded-xl transition">📊 ${en ? 'Site Report' : 'דוח לאתר'}</button>
+              <button type="button" onclick="BorisAssistant.runSampleCommand('${escA(en ? 'Defect report for ' + getSiteTitle(siteObj) : 'דוח ליקויים ב' + getSiteTitle(siteObj))}')" class="bg-stone-100 hover:bg-stone-200 border border-stone-300 text-stone-900 text-[11px] font-extrabold px-3 py-1.5 rounded-xl transition">📊 ${en ? 'Site Report' : 'דוח למבנה'}</button>
             </div>
           ` : ''}
         </div>
@@ -4676,7 +4675,7 @@ window.BorisAssistant = (function () {
         <div class="bg-white border-2 border-amber-500 rounded-2xl p-3.5 space-y-3 shadow-sm">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-extrabold text-stone-900">📊 ${en ? 'Live Field Snapshot' : 'תמונת מצב חיה מהשטח'}</span>
-            <span class="text-[10px] font-extrabold bg-stone-900 text-amber-300 px-2 py-0.5 rounded-full">${s.sitesCount} ${en ? 'sites' : 'אתרים'}</span>
+            <span class="text-[10px] font-extrabold bg-stone-900 text-amber-300 px-2 py-0.5 rounded-full">${s.sitesCount} ${en ? 'sites' : 'מבנים'}</span>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
             <div class="bg-stone-50 border border-stone-200 rounded-xl p-2">
@@ -4742,12 +4741,12 @@ window.BorisAssistant = (function () {
         <div class="bg-white border-2 border-amber-500 rounded-2xl p-3.5 space-y-3 shadow-sm">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-extrabold text-stone-900">🛠️ ${en ? 'Open New Work Order' : 'הבנתי: פתיחת קריאה חדשה'}</span>
-            ${g ? `<span class="text-[10px] font-extrabold bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded-full">✓ ${en ? 'Site matched' : 'אתר זוהה'}</span>` : `<span class="text-[10px] font-extrabold bg-amber-200 text-amber-950 px-2 py-0.5 rounded-full">⚠️ ${d.unmatchedSiteHint ? (en ? 'Not found: ' + esc(d.unmatchedSiteHint) : 'לא נמצא: ' + esc(d.unmatchedSiteHint)) : (en ? 'Select site' : 'בחר אתר')}</span>`}
+            ${g ? `<span class="text-[10px] font-extrabold bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded-full">✓ ${en ? 'Site matched' : 'מבנה זוהה'}</span>` : `<span class="text-[10px] font-extrabold bg-amber-200 text-amber-950 px-2 py-0.5 rounded-full">⚠️ ${d.unmatchedSiteHint ? (en ? 'Not found: ' + esc(d.unmatchedSiteHint) : 'לא נמצא: ' + esc(d.unmatchedSiteHint)) : (en ? 'Select site' : 'בחר מבנה')}</span>`}
           </div>
 
           <div class="space-y-2">
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">📍 ${en ? 'Site:' : 'אתר / מבנה:'}</label>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">📍 ${en ? 'Site:' : 'מבנה:'}</label>
               <select id="borisOpenGardenSel" onchange="BorisAssistant.updateDraftField('gardenId', this.value)" class="w-full bg-stone-50 border ${g ? 'border-stone-300' : 'border-amber-500'} rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none">
                 ${buildSiteOptionsHtml(d.gardenId, true)}
               </select>
@@ -4799,7 +4798,7 @@ window.BorisAssistant = (function () {
         const rmNames = (d.gardenIds || []).map(id => { const g = pool.find(x => x.id === id); return g ? getSiteTitle(g) : ''; }).filter(Boolean).join(', ');
         const lblMap = {
           clear: en ? "Clear all stops from today's route?" : 'לנקות את כל התחנות מהסבב של היום?',
-          remove: en ? `Remove from today's route: ${rmNames || 'selected site'}` : `להוציא מהסבב של היום: ${rmNames || 'האתר שנבחר'}`,
+          remove: en ? `Remove from today's route: ${rmNames || 'selected site'}` : `להוציא מהסבב של היום: ${rmNames || 'המבנה שנבחר'}`,
           mark_schedule_done: en ? 'Mark scheduled job as completed?' : 'לסמן את העבודה בלו״ז כבוצעה?',
           delete_schedule: en ? 'Delete item from upcoming schedule?' : 'למחוק את הפריט מהלו״ז הקרוב?'
         };
@@ -4821,7 +4820,7 @@ window.BorisAssistant = (function () {
         <div class="bg-white border-2 border-teal-600 rounded-2xl p-3.5 space-y-3 shadow-sm">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-extrabold text-stone-900">🚐 ${en ? 'Add to Route / Schedule' : 'הבנתי: הכנסה לסבב / לו״ז'}</span>
-            <span class="text-[10px] font-extrabold bg-stone-900 text-amber-300 px-2 py-0.5 rounded-full">${chosenGardens.length} ${en ? 'sites' : 'אתרים'}</span>
+            <span class="text-[10px] font-extrabold bg-stone-900 text-amber-300 px-2 py-0.5 rounded-full">${chosenGardens.length} ${en ? 'sites' : 'מבנים'}</span>
           </div>
 
           <div class="grid grid-cols-2 gap-1 bg-stone-100 p-1 rounded-xl border border-stone-200 text-xs font-extrabold">
@@ -4860,7 +4859,7 @@ window.BorisAssistant = (function () {
               </div>
             ` : `
               <div class="bg-amber-50 border border-amber-300 text-amber-900 rounded-xl px-3 py-2 text-xs font-bold">
-                ⚠️ ${en ? 'No site matched — pick from the list below:' : 'לא זיהיתי את שם האתר — תבחר מהרשימה למטה:'}
+                ⚠️ ${en ? 'No site matched — pick from the list below:' : 'לא זיהיתי את שם המבנה — תבחר מהרשימה למטה:'}
               </div>
             `}
             <div class="flex gap-1.5 pt-1">
@@ -4893,9 +4892,9 @@ window.BorisAssistant = (function () {
           </div>
 
           <div>
-            <label class="block text-[11px] font-bold text-slate-600 mb-1">📍 ${en ? 'Filter by Site:' : 'סינון לפי אתר:'}</label>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">📍 ${en ? 'Filter by Site:' : 'סינון לפי מבנה:'}</label>
             <select onchange="BorisAssistant.changeCloseSite(this.value)" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none">
-              <option value="">${en ? 'All Sites (Open Tickets)' : 'כל האתרים (קריאות פתוחות)'}</option>
+              <option value="">${en ? 'All Sites (Open Tickets)' : 'כל המבנים (קריאות פתוחות)'}</option>
               ${buildSiteOptionsHtml(d.gardenId, false)}
             </select>
           </div>
@@ -4915,7 +4914,7 @@ window.BorisAssistant = (function () {
               `;
             }).join('') : `
               <div class="bg-stone-50 border border-stone-200 rounded-xl p-3 text-center text-xs font-bold text-slate-500">
-                ${en ? 'No open tickets found for this site.' : 'נקי — אין כרגע קריאות פתוחות באתר הזה.'}
+                ${en ? 'No open tickets found for this site.' : 'נקי — אין כרגע קריאות פתוחות במבנה הזה.'}
               </div>
             `}
           </div>
@@ -4977,7 +4976,7 @@ window.BorisAssistant = (function () {
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">📍 ${en ? 'For Site (optional):' : 'עבור אתר (אופציונלי):'}</label>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">📍 ${en ? 'For Site (optional):' : 'עבור מבנה (אופציונלי):'}</label>
               <select id="borisShopGardenSel" onchange="BorisAssistant.updateDraftField('gardenId', this.value, true)" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none">
                 <option value="">${en ? 'General Stock / Truck' : 'כללי / לרכב'}</option>
                 ${buildSiteOptionsHtml(d.gardenId, false)}
@@ -5033,7 +5032,7 @@ window.BorisAssistant = (function () {
               </select>
             </div>
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">${en ? 'Reassign Crew:' : 'שיוך לטכנאי:'}</label>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">${en ? 'Reassign Crew:' : 'שיוך לאיש שטח:'}</label>
               <select id="borisUpdAssignSel" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2 py-2 text-xs font-bold text-slate-900 outline-none">
                 <option value="">${en ? '(No change)' : '(ללא שינוי)'}</option>
                 ${staffArr.map(p => `<option value="${escA(p)}" ${d.assignedTo === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
@@ -5065,7 +5064,7 @@ window.BorisAssistant = (function () {
       box.innerHTML = `
         <div class="bg-white border-2 border-amber-500 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-extrabold text-amber-950">🔄 ${en ? 'Transfer Ticket to Another Site' : 'העברת קריאה לאתר אחר'}</span>
+            <span class="text-xs font-extrabold text-amber-950">🔄 ${en ? 'Transfer Ticket to Another Site' : 'העברת קריאה למבנה אחר'}</span>
             <button type="button" onclick="BorisAssistant.clearDraft()" class="text-xs text-stone-400 hover:text-stone-700 font-bold">✕</button>
           </div>
           <div>
@@ -5076,7 +5075,7 @@ window.BorisAssistant = (function () {
             </select>
           </div>
           <div>
-            <label class="block text-[11px] font-bold text-slate-600 mb-1">${en ? 'Destination Site:' : 'אתר יעד חדש:'}</label>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">${en ? 'Destination Site:' : 'מבנה יעד חדש:'}</label>
             <select id="borisTrfTargetGardenSel" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none">
               ${buildSiteOptionsHtml(d.targetGardenId || '', true)}
             </select>
@@ -5115,12 +5114,12 @@ window.BorisAssistant = (function () {
       box.innerHTML = `
         <div class="bg-white border-2 border-teal-500 rounded-2xl p-3.5 space-y-2.5 shadow-sm">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-extrabold text-teal-950">📍 ${isAdd ? (en ? 'Add New Site' : 'הוספת אתר חדש') : (en ? 'Update Site Details' : 'עדכון פרטי אתר')}</span>
+            <span class="text-xs font-extrabold text-teal-950">📍 ${isAdd ? (en ? 'Add New Site' : 'הוספת מבנה חדש') : (en ? 'Update Site Details' : 'עדכון פרטי מבנה')}</span>
             <button type="button" onclick="BorisAssistant.clearDraft()" class="text-xs text-stone-400 hover:text-stone-700 font-bold">✕</button>
           </div>
           ${isAdd ? `
             <div class="grid grid-cols-2 gap-2">
-              <input id="borisSiteNameInp" value="${escA(d.siteName || '')}" placeholder="${en ? 'Site name *' : 'שם האתר *'}" class="bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none" />
+              <input id="borisSiteNameInp" value="${escA(d.siteName || '')}" placeholder="${en ? 'Site name *' : 'שם המבנה *'}" class="bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none" />
               <input id="borisSiteTownInp" value="${escA(d.town || '')}" placeholder="${en ? 'City' : 'יישוב'}" class="bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none" />
             </div>
             <select id="borisSiteRegSel" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none">
@@ -5138,7 +5137,7 @@ window.BorisAssistant = (function () {
             <input id="borisSitePhoneInp" value="${escA(d.contactPhone || '')}" placeholder="${en ? 'Phone' : 'טלפון'}" class="bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none" />
           </div>
           <input id="borisSiteNotesInp" value="${escA(d.buildingNotes || '')}" placeholder="${en ? 'Building notes (breaker, water shutoff...)' : 'הערות קבועות למבנה (שיבר, לוח חשמל...)'}" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 outline-none" />
-          <button type="button" onclick="BorisAssistant.executeManageSite()" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-extrabold text-xs py-2.5 rounded-xl shadow transition">✅ ${isAdd ? (en ? 'Create Site' : 'הוסף אתר') : (en ? 'Save Site Details' : 'שמור פרטי אתר')}</button>
+          <button type="button" onclick="BorisAssistant.executeManageSite()" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-extrabold text-xs py-2.5 rounded-xl shadow transition">✅ ${isAdd ? (en ? 'Create Site' : 'הוסף מבנה') : (en ? 'Save Site Details' : 'שמור פרטי מבנה')}</button>
         </div>
       `;
       return;
@@ -5215,7 +5214,7 @@ window.BorisAssistant = (function () {
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">📍 ${en ? 'Scope (Site / Region / All):' : 'היקף (אתר / אזור / הכל):'}</label>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">📍 ${en ? 'Scope (Site / Region / All):' : 'היקף (מבנה / אזור / הכל):'}</label>
               <select onchange="BorisAssistant.updateDraftField('targetVal', this.value)" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-extrabold text-slate-900 outline-none">
                 ${buildReportTargetOptionsHtml(d.targetVal || '__ALL__')}
               </select>

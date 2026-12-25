@@ -942,9 +942,9 @@ async function geocodeMissingGardenAddresses() {
 
   const estSec = Math.max(3, Math.ceil(orderedTargetIds.length * 0.6));
   const badNote = badPinIds.length > 0
-    ? `\n(כולל ${badPinIds.length} ${moLbl('sites', 'אתרים')} שזוהו במיקום שגוי מחוץ ליישוב ויוחזרו ליישובם)`
+    ? `\n(כולל ${badPinIds.length} ${moLbl('sites', 'מבנים')} שזוהו במיקום שגוי מחוץ ליישוב ויוחזרו ליישובם)`
     : '';
-  if (!confirm(`לאתר קואורדינטות מדויקות ל-${orderedTargetIds.length} ${moLbl('sites', 'אתרים')} לפי כתובות הרחוב שלהם ולשמור בענן?${badNote}\n(לוקח כ-${estSec} שניות — ניתן לעצור בכל רגע)`)) {
+  if (!confirm(`לאתר קואורדינטות מדויקות ל-${orderedTargetIds.length} ${moLbl('sites', 'מבנים')} לפי כתובות הרחוב שלהם ולשמור בענן?${badNote}\n(לוקח כ-${estSec} שניות — ניתן לעצור בכל רגע)`)) {
     return;
   }
 

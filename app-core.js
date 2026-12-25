@@ -51,14 +51,14 @@ function moProfile() {
         name_he: 'תפעול ושטח',
         icon: '📋',
         labels: {
-          site: 'אתר', sites: 'אתרים', siteShort: 'אתר', siteIcon: '📍',
+          site: 'מבנה', sites: 'מבנים', siteShort: 'מבנה', siteIcon: '📍',
           task: 'משימה', tasks: 'משימות', taskShort: 'משימה', taskNew: 'פתיחת משימה חדשה',
           worker: 'איש צוות', workers: 'אנשי צוות', requester: 'מזמין עבודה',
           manager: 'מנהל', managers: 'מנהלים', items: 'ציוד ופריטים',
           issueField: 'פירוט משימה', domainAction: 'תפעול', vehicle: 'רכב',
           routeTitle: 'המסלול של היום', routeShort: 'המסלול',
           shoppingTitle: 'רשימת ציוד והצטיידות', shoppingShort: 'הצטיידות',
-          contactFileTitle: 'כרטיס אתר', regionDefault: 'אזור פעילות'
+          contactFileTitle: 'כרטיס מבנה', regionDefault: 'אזור פעילות'
         },
         statuses: {
           'פתוחה': { label: 'פתוחה', icon: '⏳', doneBtn: '' },
@@ -479,9 +479,18 @@ async function flushPreviousUndoIfPending() {
 
 async function commitOutboxNow() {
   if (!hasCloudBackend()) {
-    offlineOutbox = [];
+    // v58: NEVER silently discard queued field work. Keep the outbox on-device
+    // and show a clear "waiting to sync" state until a cloud backend returns
+    // (reconnect / subscription renewed / org loaded).
+    saveLocalCache();
     updateOfflineQueueBanner();
-    setSyncState('local');
+    if (offlineOutbox.length > 0) {
+      setSyncState('offline', isEnUi()
+        ? 'Waiting to sync — changes are saved on this device and will upload when cloud sync is available.'
+        : 'ממתין לסנכרון — השינויים שמורים במכשיר ויעלו לענן כשהסנכרון יחזור.');
+    } else {
+      setSyncState('local');
+    }
     return;
   }
   if (!offlineOutbox.length) return;
@@ -855,7 +864,7 @@ function closeBackupRestoreModal() {
 async function createManualBackupCheckpoint() {
   if (!isManagerMode()) return;
   if (!gardensList.length) {
-    alert(`אין כרגע ${moLbl('sites', 'אתרים')} לשמור בנקודת שחזור.`);
+    alert(`אין כרגע ${moLbl('sites', 'מבנים')} לשמור בנקודת שחזור.`);
     return;
   }
   const noteInp = document.getElementById('brManualCheckpointNote');
@@ -873,7 +882,7 @@ async function deleteHistorySnapshot(snapId) {
   if (!isManagerMode()) return;
   const target = gardensHistory.find(h => h.id === snapId);
   if (!target) return;
-  if (!confirm(`למחוק את נקודת השחזור "${target.label}" (${target.count} ${moLbl('sites', 'אתרים')})?`)) return;
+  if (!confirm(`למחוק את נקודת השחזור "${target.label}" (${target.count} ${moLbl('sites', 'מבנים')})?`)) return;
   gardensHistory = gardensHistory.filter(h => h.id !== snapId);
   saveGardensHistoryLocal();
   updateRestoreBackupButtonUi();
@@ -886,7 +895,7 @@ async function applyInstitutionsRestore(sourceGardens, sourceRegions, sourceMana
   if (!isManagerMode()) return;
   const normalizedSource = (Array.isArray(sourceGardens) ? sourceGardens : []).map((g, i) => normalizeGarden(g, i));
   if (!normalizedSource.length) {
-    alert(`לא נמצאו ${moLbl('sites', 'אתרים')} לשחזור במקור שנבחר.`);
+    alert(`לא נמצאו ${moLbl('sites', 'מבנים')} לשחזור במקור שנבחר.`);
     return;
   }
 
@@ -902,7 +911,7 @@ async function applyInstitutionsRestore(sourceGardens, sourceRegions, sourceMana
     });
 
     if (!toAdd.length) {
-      alert(`כל ה${moLbl('sites', 'אתרים')} מהגיבוי הזה כבר קיימים במערכת — אין חסרים להשלים.`);
+      alert(`כל ה${moLbl('sites', 'מבנים')} מהגיבוי הזה כבר קיימים במערכת — אין חסרים להשלים.`);
       return;
     }
 
@@ -1008,7 +1017,7 @@ function downloadInstitutionsDataJsFile() {
   const fileContent = [
     '// MultiOrder Organization Sites Backup File',
     `// יוצא מהאפליקציה בתאריך: ${formatDateTimeShortHe(nowIso)} (${cleanGardens.length} מוסדות, ${regionsList.length} אזורים)`,
-    '// קובץ גיבוי מקומי לשחזור רשימת האתרים והאזורים באפליקציית MultiOrder',
+    '// קובץ גיבוי מקומי לשחזור רשימת המבנים והאזורים באפליקציית MultiOrder',
     '',
     'window.PERACH_SEED_META = ' + JSON.stringify({
       exported_at: nowIso,
@@ -1466,7 +1475,7 @@ function handleBackupFileImport(event) {
       !(parsed.upcomingSchedule && parsed.upcomingSchedule.length) &&
       !(parsed.shoppingItems && parsed.shoppingItems.length)
     )) {
-      alert(`לא זוהתה רשימת ${moLbl('sites', 'אתרים')} או ${moLbl('tasks', 'משימות')} תקינה בקובץ שנבחר. נא לבחור קובץ JSON או JS שיוצא מהאפליקציה.`);
+      alert(`לא זוהתה רשימת ${moLbl('sites', 'מבנים')} או ${moLbl('tasks', 'משימות')} תקינה בקובץ שנבחר. נא לבחור קובץ JSON או JS שיוצא מהאפליקציה.`);
       return;
     }
 
@@ -1489,7 +1498,7 @@ function handleBackupFileImport(event) {
     }
     if (parsed.gardens && parsed.gardens.length > 0) {
       summaryParts.push(
-        `<b>${parsed.gardens.length} ${escapeHtml(moLbl('sites', 'אתרים'))}</b>` +
+        `<b>${parsed.gardens.length} ${escapeHtml(moLbl('sites', 'מבנים'))}</b>` +
         (missingGardens > 0 ? ` (<b class="text-emerald-700">${missingGardens} חסרים</b>)` : ' (כולם קיימים)')
       );
     }
@@ -1515,7 +1524,7 @@ function handleBackupFileImport(event) {
     if (missBtn) {
       if (totalMissing > 0) {
         const partsLbl = [];
-        if (missingGardens > 0) partsLbl.push(`${missingGardens} ${moLbl('sites', 'אתרים')}`);
+        if (missingGardens > 0) partsLbl.push(`${missingGardens} ${moLbl('sites', 'מבנים')}`);
         if (missingTickets > 0) partsLbl.push(`${missingTickets} ${moLbl('tasks', 'משימות')}`);
         missBtn.textContent = `➕ השלם חסרים (${partsLbl.join(' + ')})`;
       } else {
@@ -1591,7 +1600,7 @@ async function applyFullBackupRestore(data, mode = 'missing') {
 
     const confirmParts = [];
     if (regsToAdd.length) confirmParts.push(`${regsToAdd.length} אזורים`);
-    if (gardensToAdd.length) confirmParts.push(`${gardensToAdd.length} ${moLbl('sites', 'אתרים')}`);
+    if (gardensToAdd.length) confirmParts.push(`${gardensToAdd.length} ${moLbl('sites', 'מבנים')}`);
     if (ticketsToAdd.length) confirmParts.push(`${ticketsToAdd.length} ${moLbl('tasks', 'משימות')}`);
     if (schedToAdd.length) confirmParts.push(`${schedToAdd.length} בלו״ז`);
     if (shopToAdd.length) confirmParts.push(`${shopToAdd.length} פריטי קנייה`);
@@ -1608,7 +1617,7 @@ async function applyFullBackupRestore(data, mode = 'missing') {
     const nowIso = new Date().toISOString();
 
     if (gardensToAdd.length) {
-      recordGardensHistorySnapshot(`לפני השלמת ${gardensToAdd.length} ${moLbl('sites', 'אתרים')} מ-${sourceLabel}`, { force: true });
+      recordGardensHistorySnapshot(`לפני השלמת ${gardensToAdd.length} ${moLbl('sites', 'מבנים')} מ-${sourceLabel}`, { force: true });
       gardensList = [...gardensToAdd, ...gardensList];
     }
 
@@ -1701,7 +1710,7 @@ async function applyFullBackupRestore(data, mode = 'missing') {
   // FULL RESTORE MODE (Regions + Sites + Managers + Staff + ALL Tickets + Schedule + Shopping + Materials + Trash)
   const fullSummaryParts = [];
   if (srcRegions.length) fullSummaryParts.push(`${srcRegions.length} אזורים`);
-  if (srcGardens.length) fullSummaryParts.push(`${srcGardens.length} ${moLbl('sites', 'אתרים')}`);
+  if (srcGardens.length) fullSummaryParts.push(`${srcGardens.length} ${moLbl('sites', 'מבנים')}`);
   if (srcTickets.length) fullSummaryParts.push(`${srcTickets.length} ${moLbl('tasks', 'משימות')}`);
   if (srcManagers.length || srcStaff.length) fullSummaryParts.push(`${srcManagers.length} מנהלים / ${srcStaff.length} צוות`);
   if (srcSchedule.length) fullSummaryParts.push(`${srcSchedule.length} בלו״ז`);
@@ -1807,7 +1816,7 @@ async function applyFullBackupRestore(data, mode = 'missing') {
     queueDeletedTicketsTrashCloudSync();
   }
 
-  const doneMsg = `⏪ הועברו ${srcGardens.length ? srcGardens.length + ' ' + moLbl('sites', 'אתרים') : ''}${srcGardens.length && srcTickets.length ? ' + ' : ''}${srcTickets.length ? srcTickets.length + ' ' + moLbl('tasks', 'משימות') : ''}`;
+  const doneMsg = `⏪ הועברו ${srcGardens.length ? srcGardens.length + ' ' + moLbl('sites', 'מבנים') : ''}${srcGardens.length && srcTickets.length ? ' + ' : ''}${srcTickets.length ? srcTickets.length + ' ' + moLbl('tasks', 'משימות') : ''}`;
   if (srcGardens.length || srcRegions.length || srcManagers.length || srcStaff.length) {
     await persistDirectoryState(undoSnap, doneMsg);
   } else {
@@ -1907,7 +1916,7 @@ function renderBackupRestoreModal() {
   if (curCountEl) {
     const activeCnt = tickets.filter(t => t.status !== 'טופלה').length;
     const totalTicketsDisplay = archiveLoaded ? tickets.length : (activeCnt + archiveClosedCount);
-    curCountEl.textContent = `${gardensList.length} ${moLbl('sites', 'אתרים')} • ${totalTicketsDisplay} ${moLbl('tasks', 'משימות')}`;
+    curCountEl.textContent = `${gardensList.length} ${moLbl('sites', 'מבנים')} • ${totalTicketsDisplay} ${moLbl('tasks', 'משימות')}`;
   }
 
   renderDeletedTicketsTrashList();
@@ -1921,8 +1930,8 @@ function renderBackupRestoreModal() {
 
   if (seedInfoEl) {
     seedInfoEl.innerHTML = hasSeedData
-      ? `שמורים בקובץ <b>${seedGardens.length} ${escapeHtml(moLbl('sites', 'אתרים'))}</b>${seedDateStr ? ` (עודכן: ${escapeHtml(seedDateStr)})` : ''}${seedMissing > 0 ? ` • <b class="text-amber-800">${seedMissing} חסרים כרגע בענן!</b>` : ' • <span class="text-emerald-700 font-bold">תואם למצב הקיים</span>'}`
-      : `אין קובץ גיבוי מוטמע. לחץ <b>📦 הורד גיבוי מלא (JSON)</b> כדי לשמור עותק מלא של כל <b>${gardensList.length} ה${escapeHtml(moLbl('sites', 'אתרים'))}</b> והנתונים שלך במכשיר.`;
+      ? `שמורים בקובץ <b>${seedGardens.length} ${escapeHtml(moLbl('sites', 'מבנים'))}</b>${seedDateStr ? ` (עודכן: ${escapeHtml(seedDateStr)})` : ''}${seedMissing > 0 ? ` • <b class="text-amber-800">${seedMissing} חסרים כרגע בענן!</b>` : ' • <span class="text-emerald-700 font-bold">תואם למצב הקיים</span>'}`
+      : `אין קובץ גיבוי מוטמע. לחץ <b>📦 הורד גיבוי מלא (JSON)</b> כדי לשמור עותק מלא של כל <b>${gardensList.length} ה${escapeHtml(moLbl('sites', 'מבנים'))}</b> והנתונים שלך במכשיר.`;
   }
   if (seedMissingBtn) {
     seedMissingBtn.disabled = !hasSeedData;
@@ -1945,7 +1954,7 @@ function renderBackupRestoreModal() {
       <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center space-y-1.5">
         <div class="text-2xl">⏳</div>
         <div class="text-xs font-extrabold text-slate-700">עדיין לא נשמרו נקודות שחזור בציר הזמן</div>
-        <p class="text-[11px] text-slate-500">לחץ למעלה על <b>📌 נעל גיבוי</b> כדי לנעול את המצב הקיים, ומעכשיו כל שינוי ברשימת ה${escapeHtml(moLbl('sites', 'אתרים'))} יישמר כאן אוטומטית.</p>
+        <p class="text-[11px] text-slate-500">לחץ למעלה על <b>📌 נעל גיבוי</b> כדי לנעול את המצב הקיים, ומעכשיו כל שינוי ברשימת ה${escapeHtml(moLbl('sites', 'מבנים'))} יישמר כאן אוטומטית.</p>
       </div>
     `;
     return;
@@ -1974,7 +1983,7 @@ function renderBackupRestoreModal() {
             <div class="flex items-center gap-1.5 flex-wrap mt-1 text-[11px] font-bold text-slate-600">
               <span>🕒 ${escapeHtml(formatDateTimeShortHe(h.timestamp))}</span>
               <span>•</span>
-              <span class="text-teal-900 font-extrabold">${moSiteIcon()} ${h.count} ${escapeHtml(moLbl('sites', 'אתרים'))}</span>
+              <span class="text-teal-900 font-extrabold">${moSiteIcon()} ${h.count} ${escapeHtml(moLbl('sites', 'מבנים'))}</span>
               ${diffBadge}
             </div>
           </div>
@@ -1983,7 +1992,7 @@ function renderBackupRestoreModal() {
 
         <div class="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-slate-100">
           <button type="button" onclick="restoreFromHistorySnapshot('${escapeAttr(h.id)}', 'missing')" class="flex-1 ${missingFromSnap > 0 ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-slate-100 text-slate-500'} text-[11px] font-extrabold py-2 px-2.5 rounded-xl transition">
-            ${missingFromSnap > 0 ? `➕ השלם ${missingFromSnap} חסרים` : `✓ כל ה${escapeHtml(moLbl('sites', 'אתרים'))} קיימים`}
+            ${missingFromSnap > 0 ? `➕ השלם ${missingFromSnap} חסרים` : `✓ כל ה${escapeHtml(moLbl('sites', 'מבנים'))} קיימים`}
           </button>
           <button type="button" onclick="restoreFromHistorySnapshot('${escapeAttr(h.id)}', 'full')" class="bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-[11px] font-extrabold py-2 px-3 rounded-xl transition">
             ⏪ שחזור מלא
@@ -2056,7 +2065,7 @@ function selectGateRole(role) {
         hint.textContent = `${moLbl('worker', 'Crew')}: View active ${moLbl('tasks', 'jobs')}, update status & mark ${moStatusLbl('טופלה')}`;
       }
     } else if (role === 'manager') {
-      hint.textContent = `${moLbl('manager', 'מנהל')}: גישה מלאה לניהול אזורים, ${moLbl('sites', 'אתרים')}, צוות, דוחות ושינוי קודים`;
+      hint.textContent = `${moLbl('manager', 'מנהל')}: גישה מלאה לניהול אזורים, ${moLbl('sites', 'מבנים')}, צוות, דוחות ושינוי קודים`;
     } else if (role === 'building') {
       hint.textContent = `${moLbl('requester', 'מזמין עבודה')}: פתיחת ${moLbl('tasks', 'משימות')} חדשות ומעקב בזמן אמת אחר כל הסטטוסים`;
     } else {
@@ -3845,11 +3854,11 @@ function flushPendingSyncIfIdle() {
 
 // ==================== OFFLINE SYNC QUEUE (OUTBOX) ====================
 function enqueueOfflineOp(op) {
-  if (!hasCloudBackend()) {
-    saveLocalCache();
-    updateOfflineQueueBanner();
-    return;
-  }
+  // v58: always queue, even with no cloud backend right now (guest / free /
+  // expired plan / org not loaded yet). The op stays on-device, deduped by
+  // type+key below, and flushes when a backend becomes available. Dropping
+  // it here would silently lose field work.
+  if (!op || !op.type) return;
   offlineOutbox = offlineOutbox.filter(item => {
     if (item.type === op.type && item.key === op.key) return false;
     if (op.type === 'upsert_ticket' && item.type === 'delete_ticket' && item.key === op.key) return false;
@@ -3865,8 +3874,21 @@ function updateOfflineQueueBanner() {
   const banner = document.getElementById('offlineQueueBanner');
   const countEl = document.getElementById('offlineQueueCount');
   if (!banner || !countEl) return;
-  if (hasCloudBackend() && offlineOutbox.length > 0) {
+  if (offlineOutbox.length > 0) {
     countEl.textContent = String(offlineOutbox.length);
+    const titleEl = document.getElementById('offlineQueueTitle');
+    const descEl = document.getElementById('offlineQueueDesc');
+    const en = isEnUi();
+    if (titleEl) {
+      titleEl.firstChild.textContent = hasCloudBackend()
+        ? (en ? '📡 Offline — waiting to sync to cloud (' : '📡 מצב אופליין — ממתינים לסנכרון לענן (')
+        : (en ? '💾 Waiting to sync (' : '💾 ממתין לסנכרון (');
+    }
+    if (descEl) {
+      descEl.textContent = hasCloudBackend()
+        ? (en ? 'Data is saved on this device. Do not clear browser data until sync completes.' : 'הנתונים שמורים במכשיר. אל תנקה נתוני דפדפן עד שהקליטה תחזור והסנכרון יושלם.')
+        : (en ? 'Changes are saved on this device and will upload when cloud sync is available (connection / active plan). Nothing was deleted.' : 'השינויים שמורים במכשיר ויעלו לענן כשהסנכרון יהיה זמין (חיבור / מנוי פעיל). שום דבר לא נמחק.');
+    }
     banner.classList.remove('hidden');
   } else {
     banner.classList.add('hidden');
@@ -3926,10 +3948,11 @@ async function uploadPhotoFieldToCloudStorage(rawField, ticketId, slotPrefix) {
 async function flushOfflineOutbox() {
   if (!offlineOutbox.length) return true;
   if (!hasCloudBackend()) {
-    offlineOutbox = [];
+    // v58: keep every queued op; report "not flushed" so callers do not
+    // treat local-only work as synced. Nothing is deleted here, ever.
     saveLocalCache();
     updateOfflineQueueBanner();
-    return true;
+    return false;
   }
   const orgId = getCurrentOrgId();
   const remaining = [];
@@ -5058,7 +5081,7 @@ async function syncFromCloud(seedIfEmpty = false) {
 
     // Ensure at least one baseline snapshot exists in Time Machine (both local + cloud)
     if (gardensList.length > 0 && gardensHistory.length === 0) {
-      recordGardensHistorySnapshot(`נקודת בסיס ראשונית (${gardensList.length} ${moLbl('sites', 'אתרים')})`, { pinned: true, force: true });
+      recordGardensHistorySnapshot(`נקודת בסיס ראשונית (${gardensList.length} ${moLbl('sites', 'מבנים')})`, { pinned: true, force: true });
       upserts.push({ key: 'gardens_history', value: gardensHistory, updated_at: new Date().toISOString() });
     } else if (!gardensHistoryRow && gardensHistory.length > 0 && seedIfEmpty) {
       upserts.push({ key: 'gardens_history', value: gardensHistory, updated_at: new Date().toISOString() });
@@ -6155,7 +6178,7 @@ function populateShopSingleGardenOptions() {
   }
   list = list.slice().sort((a, b) => gardenDisplayTitle(a).localeCompare(gardenDisplayTitle(b), 'he'));
 
-  if (countEl) countEl.textContent = `${list.length} ${moLbl('sites', 'אתרים')}`;
+  if (countEl) countEl.textContent = `${list.length} ${moLbl('sites', 'מבנים')}`;
 
   sel.innerHTML = `<option value="">📦 כללי / חיפוש ${moLbl('task', 'משימה')} בכל הארץ</option>` +
     list.map(g => `<option value="${escapeAttr(g.id)}">${moSiteIcon()} ${escapeHtml(gardenNameWithAddressText(g))} (${escapeHtml(g.region)})</option>`).join('');
@@ -7381,7 +7404,7 @@ function renderShoppingRouteGardensList() {
     return true;
   }).sort((a, b) => gardenDisplayTitle(a).localeCompare(gardenDisplayTitle(b), 'he'));
 
-  if (countEl) countEl.textContent = `${filtered.length} ${moLbl('sites', 'אתרים')}`;
+  if (countEl) countEl.textContent = `${filtered.length} ${moLbl('sites', 'מבנים')}`;
 
   const generalSelected = selectedRouteShoppingGardenId === '';
   let html = '';
@@ -8011,7 +8034,7 @@ function renderDirectoryLists() {
             <button type="button" onclick="removeRegionItem(${idx})" title="${isEnUi() ? 'Delete region' : 'הסר אזור'}" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold px-2.5 py-1.5 rounded-lg transition">✕</button>
           </div>
           <div class="text-[11px] text-slate-500 flex flex-wrap justify-between gap-1 px-1">
-            <span>${moSiteIcon()} ${gCount} ${escapeHtml(moLbl('sites', 'אתרים'))}</span>
+            <span>${moSiteIcon()} ${gCount} ${escapeHtml(moLbl('sites', 'מבנים'))}</span>
             <span>👔 ${escapeHtml(mgrNames)}${regStaff.length ? ` • 👷 ${escapeHtml(regStaff.join(', '))}` : ''}</span>
           </div>
         </div>
@@ -8290,10 +8313,10 @@ async function removeRegionItem(idx) {
     const msg = remaining.length > 0
       ? (isEnUi()
           ? `Delete region "${removed}"? Its ${affectedGardens} site(s) will move to "${fallbackGardenRegion}".`
-          : `להסיר את האזור "${removed}"? ${affectedGardens} ה${moLbl('sites', 'אתרים')} שמשויכים אליו יעברו אל "${fallbackGardenRegion}".`)
+          : `להסיר את האזור "${removed}"? ${affectedGardens} ה${moLbl('sites', 'מבנים')} שמשויכים אליו יעברו אל "${fallbackGardenRegion}".`)
       : (isEnUi()
           ? `Delete the last region "${removed}"? Its ${affectedGardens} site(s) will remain without a specific region until you add a new one.`
-          : `להסיר את האזור האחרון "${removed}"? ${affectedGardens} ה${moLbl('sites', 'אתרים')} שבו יישארו ללא אזור מוגדר עד שתוסיף אזור חדש.`);
+          : `להסיר את האזור האחרון "${removed}"? ${affectedGardens} ה${moLbl('sites', 'מבנים')} שבו יישארו ללא אזור מוגדר עד שתוסיף אזור חדש.`);
     if (!confirm(msg)) return;
   }
 
@@ -8526,12 +8549,12 @@ async function applyBulkGardens(replaceAll) {
   if (window.BillingEngine && !window.BillingEngine.canAddResource('sites', baseCount, lines.length)) return;
 
   if (replaceAll && gardensList.length > 0) {
-    const ok = confirm(`⚠️ אזהרה: פעולת "החלף רשימה" תמחק את כל ${gardensList.length} ה${moLbl('sites', 'אתרים')} הקיימים ותחליף אותם ב-${lines.length} חדשים.\n\nהאם להמשיך? (תהיה לך אפשרות לבטל תוך 5 שניות)`);
+    const ok = confirm(`⚠️ אזהרה: פעולת "החלף רשימה" תמחק את כל ${gardensList.length} ה${moLbl('sites', 'מבנים')} הקיימים ותחליף אותם ב-${lines.length} חדשים.\n\nהאם להמשיך? (תהיה לך אפשרות לבטל תוך 5 שניות)`);
     if (!ok) return;
   }
 
   await flushPreviousUndoIfPending();
-  const snap = cloneStateSnapshot(replaceAll ? `הוחלפה רשימת ה${moLbl('sites', 'אתרים')} (${lines.length})` : `נוספו ${lines.length} ${moLbl('sites', 'אתרים')} לרשימה`);
+  const snap = cloneStateSnapshot(replaceAll ? `הוחלפה רשימת ה${moLbl('sites', 'מבנים')} (${lines.length})` : `נוספו ${lines.length} ${moLbl('sites', 'מבנים')} לרשימה`);
 
   const parsedNew = lines.map((line, i) => {
     let [leftPart, addrPart] = line.split('|').map(s => (s || '').trim());
@@ -8569,7 +8592,7 @@ async function applyBulkGardens(replaceAll) {
   document.getElementById('bulkGardensTextarea').value = '';
   document.getElementById('bulkPasteBox').classList.add('hidden');
   renderDirectoryLists();
-  await persistDirectoryState(snap, replaceAll ? `הוחלפה רשימת ה${moLbl('sites', 'אתרים')} (${parsedNew.length})` : `נוספו ${parsedNew.length} ${moLbl('sites', 'אתרים')}`);
+  await persistDirectoryState(snap, replaceAll ? `הוחלפה רשימת ה${moLbl('sites', 'מבנים')} (${parsedNew.length})` : `נוספו ${parsedNew.length} ${moLbl('sites', 'מבנים')}`);
   const bulkIdsToGeo = parsedNew.filter(g => g.address && typeof g.lat !== 'number').map(g => g.id);
   if (bulkIdsToGeo.length) {
     autoGeocodeGardensInBackground(bulkIdsToGeo);
@@ -8585,10 +8608,10 @@ async function clearAllGardens() {
 
   await flushPreviousUndoIfPending();
   const prevCount = gardensList.length;
-  const snap = cloneStateSnapshot(`נמחקו ${prevCount} ${moLbl('sites', 'אתרים')}`);
+  const snap = cloneStateSnapshot(`נמחקו ${prevCount} ${moLbl('sites', 'מבנים')}`);
   gardensList = [];
   renderDirectoryLists();
-  await persistDirectoryState(snap, `נמחקו ${prevCount} ${moLbl('sites', 'אתרים')} מהרשימה`);
+  await persistDirectoryState(snap, `נמחקו ${prevCount} ${moLbl('sites', 'מבנים')} מהרשימה`);
 }
 
 
@@ -9507,7 +9530,7 @@ function renderCloudStatusModal() {
       descEl.className = 'text-xs text-amber-950 bg-amber-50 border border-amber-300 rounded-xl p-3 leading-relaxed font-semibold';
       descEl.textContent = en
         ? 'On the Free plan, all sites and work orders are saved locally on this device only. Upgrade to Basic ($6/mo) or above to enable automatic Cloud Sync, photo backup, and access from PC & phone.'
-        : 'בגרסה החינמית כל האתרים והקריאות נשמרים מקומית במכשיר זה בלבד. כדי להפעיל סנכרון אוטומטי לענן, גיבוי תמונות וגישה מהמחשב ומהנייד — יש לשדרג לחבילת בסיס (25 ₪ לחודש) ומעלה.';
+        : 'בגרסה החינמית כל המבנים והקריאות נשמרים מקומית במכשיר זה בלבד. כדי להפעיל סנכרון אוטומטי לענן, גיבוי תמונות וגישה מהמחשב ומהנייד — יש לשדרג לחבילת בסיס (25 ₪ לחודש) ומעלה.';
     }
     if (syncNowBtn) syncNowBtn.classList.add('hidden');
     if (upgradeBtn) upgradeBtn.classList.remove('hidden');
@@ -9823,7 +9846,7 @@ function buildBuildingFileHtml(gardenObj, compact = false) {
     <div class="bg-amber-50/80 border border-amber-200/90 rounded-xl ${compact ? 'p-2' : 'p-2.5'} space-y-1.5 text-xs">
       <div class="flex items-center justify-between gap-2 flex-wrap">
         <div class="flex items-center gap-1.5 flex-wrap">
-          <span class="text-[11px] font-extrabold text-amber-950">🗂️ ${moLbl('contactFileTitle', 'כרטיס אתר')}</span>
+          <span class="text-[11px] font-extrabold text-amber-950">🗂️ ${moLbl('contactFileTitle', 'כרטיס מבנה')}</span>
           ${gardenObj.gate_code ? `<span class="bg-white border border-amber-300 text-amber-950 text-[11px] font-extrabold px-2 py-0.5 rounded-md">🔑 קוד כניסה: ${escapeHtml(gardenObj.gate_code)}</span>` : ''}
         </div>
         ${phoneClean ? `
@@ -10568,7 +10591,7 @@ function renderDailyRouteSearchSuggestions(forceOpen = false) {
 
   inp.placeholder = en
     ? `Type ${moLbl('site', 'site')} name, city or address to add...`
-    : `הקלד שם ${moLbl('site', 'אתר')}, יישוב או כתובת להוספה...`;
+    : `הקלד שם ${moLbl('site', 'מבנה')}, יישוב או כתובת להוספה...`;
 
   if (!forceOpen && box.classList.contains('hidden')) return;
 
@@ -10583,19 +10606,19 @@ function renderDailyRouteSearchSuggestions(forceOpen = false) {
   box.classList.remove('hidden');
 
   if (!allAvail.length) {
-    box.innerHTML = `<div class="p-3 text-center text-xs font-bold text-slate-500">${en ? "All sites are already in today's route." : 'כל האתרים כבר נמצאים בסבב של היום.'}</div>`;
+    box.innerHTML = `<div class="p-3 text-center text-xs font-bold text-slate-500">${en ? "All sites are already in today's route." : 'כל המבנים כבר נמצאים בסבב של היום.'}</div>`;
     return;
   }
 
   if (!matched.length) {
-    box.innerHTML = `<div class="p-3 text-center text-xs font-bold text-slate-500">${en ? `No matching site found for "${escapeHtml(q)}"` : `לא נמצא אתר שתואם ל-"${escapeHtml(q)}"`}</div>`;
+    box.innerHTML = `<div class="p-3 text-center text-xs font-bold text-slate-500">${en ? `No matching site found for "${escapeHtml(q)}"` : `לא נמצא מבנה שתואם ל-"${escapeHtml(q)}"`}</div>`;
     return;
   }
 
   const maxShow = q ? 25 : 14;
   const shown = matched.slice(0, maxShow);
   const headerTxt = q
-    ? (en ? `${matched.length} matching sites (tap to add)` : `נמצאו ${matched.length} תוצאות — לחץ על אתר להוספה מיידית`)
+    ? (en ? `${matched.length} matching sites (tap to add)` : `נמצאו ${matched.length} תוצאות — לחץ על מבנה להוספה מיידית`)
     : (en ? `Suggested sites (${allAvail.length} available) — start typing to filter` : `הצעות מהירות (${allAvail.length} זמינים) — התחל להקליד לצמצום`);
 
   box.innerHTML =
@@ -10630,7 +10653,7 @@ function renderDailyRouteSearchSuggestions(forceOpen = false) {
       `;
     }).join('') +
     (matched.length > maxShow
-      ? `<div class="px-3 py-2 text-center text-[10.5px] font-bold text-slate-400 bg-slate-50">${en ? `+${matched.length - maxShow} more — keep typing to narrow down` : `יש עוד ${matched.length - maxShow} אתרים — המשך להקליד כדי לצמצם`}</div>`
+      ? `<div class="px-3 py-2 text-center text-[10.5px] font-bold text-slate-400 bg-slate-50">${en ? `+${matched.length - maxShow} more — keep typing to narrow down` : `יש עוד ${matched.length - maxShow} מבנים — המשך להקליד כדי לצמצם`}</div>`
       : '');
 }
 

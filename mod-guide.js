@@ -78,9 +78,9 @@ window.MultiOrderGuide = (function () {
       short_he: 'פתיחת קריאת שירות מסודרת תוך שניות עם עד 3 תמונות לפני ו-3 אחרי.',
       short_en: 'Log a structured work order in seconds with up to 3 before & 3 after photos.',
       steps_he: [
-        'בחר אתר, כתוב בקצרה את התקלה ובחר תחום (אינסטלציה, חשמל, מיזוג וכו׳) ודחיפות.',
+        'בחר מבנה, כתוב בקצרה את התקלה ובחר תחום (אינסטלציה, חשמל, מיזוג וכו׳) ודחיפות.',
         'צרף עד 3 תמונות "לפני" מהמצלמה או מהגלריה — התמונות נדחסות אוטומטית לשמירה מהירה בשטח.',
-        'המערכת משייכת אוטומטית את איש הצוות לפי האזור של האתר.'
+        'המערכת משייכת אוטומטית את איש הצוות לפי האזור של המבנה.'
       ],
       steps_en: [
         'Select a site, describe the issue briefly, and pick category & priority.',
@@ -106,11 +106,11 @@ window.MultiOrderGuide = (function () {
       roles: ['manager', 'tech', 'teacher'],
       title_he: 'רשימה ממוזערת, חיפוש חכם וסינון מהיר',
       title_en: 'Collapsible Hierarchy, Smart Search & Filters',
-      short_he: 'כל האתרים מסודרים לפי אזור ← יישוב ← אתר, עם חיפוש מיידי וצ׳יפי סטטוס.',
+      short_he: 'כל המבנים מסודרים לפי אזור ← יישוב ← מבנה, עם חיפוש מיידי וצ׳יפי סטטוס.',
       short_en: 'Sites grouped cleanly by Region → City → Site, with instant search & status chips.',
       steps_he: [
         'הרשימה נפתחת ממוזערת ונקייה כדי שלא תגלול בלי סוף — לחץ על אזור או יישוב כדי לפתוח.',
-        'הקלד בתיבת החיפוש שם אתר, רחוב, תקלה או מספר קריאה — תוצאות מופיעות מיד.',
+        'הקלד בתיבת החיפוש שם מבנה, רחוב, תקלה או מספר קריאה — תוצאות מופיעות מיד.',
         'סנן בלחיצה אחת בין "כל הפעילות", "חדשות", "בטיפול", "ממתינות לחלק" או "סגורות".'
       ],
       steps_en: [
@@ -134,7 +134,7 @@ window.MultiOrderGuide = (function () {
       roles: ['manager', 'tech'],
       title_he: 'טיפול בקריאה, חלקים חסרים וסגירה',
       title_en: 'Ticket Execution, Missing Parts & Completion',
-      short_he: 'עדכון סטטוס מהשטח, רישום חלקים עם השלמה אוטומטית והעברת קריאה בין אתרים.',
+      short_he: 'עדכון סטטוס מהשטח, רישום חלקים עם השלמה אוטומטית והעברת קריאה בין מבנים.',
       short_en: 'Update status on site, log parts with autocomplete, and transfer tickets if needed.',
       steps_he: [
         'לחץ על "עדכן / טפל" בכל קריאה כדי לשנות סטטוס (בטיפול, ממתין לחלק או טופלה).',
@@ -165,7 +165,7 @@ window.MultiOrderGuide = (function () {
       short_he: 'בנה את מסלול התחנות של היום, נווט ב-Waze וקבל רשימת ציוד מוכנה להעמסה.',
       short_en: 'Build today\'s stop list, launch Waze, and get an auto-built truck loadout checklist.',
       steps_he: [
-        'לחץ על "המסלול" בסרגל התחתון — בחר אתרים בחיפוש מהיר או לחץ "מלא אוטומטית מקריאות פתוחות".',
+        'לחץ על "המסלול" בסרגל התחתון — בחר מבנים בחיפוש מהיר או לחץ "מלא אוטומטית מקריאות פתוחות".',
         'עבור ללשונית "צ׳ק-ליסט העמסה" כדי לראות במרוכז את כל החלקים והציוד שצריך להעמיס לרכב.',
         'לכל תחנה יש כפתור Waze / Google Maps ישיר וסימון ביצוע במקום.'
       ],
@@ -219,8 +219,8 @@ window.MultiOrderGuide = (function () {
       short_he: 'שיבוץ עבודות עתידיות לפי תאריך, שעה ואיש צוות — עם פתיחת קריאה אוטומטית.',
       short_en: 'Schedule future visits by date, time, and tech — with optional auto ticket creation.',
       steps_he: [
-        'פתח מהתפריט ← "לו״ז לימים הקרובים" ושבץ אתר, תאריך, שעה והערה.',
-        'אפשר לסמן שהשיבוץ יפתח אוטומטית גם קריאת שירות חדשה לאתר.',
+        'פתח מהתפריט ← "לו״ז לימים הקרובים" ושבץ מבנה, תאריך, שעה והערה.',
+        'אפשר לסמן שהשיבוץ יפתח אוטומטית גם קריאת שירות חדשה למבנה.',
         'הלו״ז הקרוב מופיע אוטומטית בכרטיסייה ממוזערת בראש המסך אצל איש השטח הרלוונטי.'
       ],
       steps_en: [
@@ -243,11 +243,11 @@ window.MultiOrderGuide = (function () {
       roles: ['manager', 'tech'],
       title_he: 'רשימת ציוד והצטיידות (קניות)',
       title_en: 'Supplies & Parts Shopping List',
-      short_he: 'ריכוז כל החלקים לקנייה — הדבקת רשימה שלמה, שיוך לאתרים ושליחה לטמבוריה.',
+      short_he: 'ריכוז כל החלקים לקנייה — הדבקת רשימה שלמה, שיוך למבנים ושליחה לטמבוריה.',
       short_en: 'Track parts to buy — paste whole lists at once, link to sites, and send via WhatsApp.',
       steps_he: [
         'פתח מ"ציוד" בסרגל התחתון — הוסף פריט בודד או הדבק רשימה שלמה שמתפרקת אוטומטית לשורות.',
-        'נתב כל פריט לאתר או לקריאה פתוחה, וסמן "נקנה" ← "נמסר/טופל" כשתגיע לשטח.',
+        'נתב כל פריט למבנה או לקריאה פתוחה, וסמן "נקנה" ← "נמסר/טופל" כשתגיע לשטח.',
         'קריאות בסטטוס "ממתין לחלק" מוצגות כאן אוטומטית עד שהחלק מסופק.'
       ],
       steps_en: [
@@ -282,7 +282,7 @@ window.MultiOrderGuide = (function () {
         'Try: "Open ticket at Oakwood leaking sink", "Add Oakwood to my route", or "Summary of what I closed today".',
         'Boris always shows a confirmation draft first so you stay in full control — and you can rename him.'
       ],
-      tip_he: 'אפשר לשאול את בוריס גם שאלות חיות מהנתונים, כמו "מה פתוח באתר X?" או "כמה קריאות דחופות יש?".',
+      tip_he: 'אפשר לשאול את בוריס גם שאלות חיות מהנתונים, כמו "מה פתוח במבנה X?" או "כמה קריאות דחופות יש?".',
       tip_en: 'Ask live data questions too, like "What is open at Oakwood?" or "How many urgent jobs?".',
       actionLabel_he: 'פתח את בוריס',
       actionLabel_en: 'Open Boris Assistant',
@@ -297,12 +297,12 @@ window.MultiOrderGuide = (function () {
       roles: ['manager', 'tech'],
       title_he: 'מפת שליטה ארצית ואזורי צבע',
       title_en: 'Interactive Command Map & Color Zones',
-      short_he: 'כל האתרים והקריאות על מפה חיה לפי צבעי מנהלים, עם סינון דחופות וניווט Waze.',
+      short_he: 'כל המבנים והקריאות על מפה חיה לפי צבעי מנהלים, עם סינון דחופות וניווט Waze.',
       short_en: 'See every site & open ticket on a live color-coded map with urgent filters & Waze nav.',
       steps_he: [
         'עבור ללשונית "תמונת מצב" וגלול למפת השליטה (אפשר להגדיל למסך מלא).',
-        'סנן בין "כל האתרים", "עם משימות פתוחות" או "דחופות בלבד", והחלף בין מפה בהירה/רחובות/לוויין.',
-        'לחץ על "דייק כתובות" כדי לאתר אוטומטית נ.צ. מדויקות לכל האתרים שלך.'
+        'סנן בין "כל המבנים", "עם משימות פתוחות" או "דחופות בלבד", והחלף בין מפה בהירה/רחובות/לוויין.',
+        'לחץ על "דייק כתובות" כדי לאתר אוטומטית נ.צ. מדויקות לכל המבנים שלך.'
       ],
       steps_en: [
         'Open the "Overview" tab and scroll to the Command Map (expandable to full screen).',
@@ -357,7 +357,7 @@ window.MultiOrderGuide = (function () {
       short_he: 'קליטת קריאות מהודעות וואטסאפ, קישור דיווח ישיר וכרטיס סגירה מעוצב עם תמונות ולוגו.',
       short_en: 'Parse WhatsApp messages into tickets, send direct links, and generate branded proof-of-work cards.',
       steps_he: [
-        'במרכז הוואטסאפ הדבק הודעה שנשלחה מלקוח/מנהלת — המערכת מזהה את האתר והתקלה אוטומטית.',
+        'במרכז הוואטסאפ הדבק הודעה שנשלחה מלקוח/מנהלת — המערכת מזהה את המבנה והתקלה אוטומטית.',
         'הפק קישור דיווח ישיר לכל מבנה כדי שיוכלו לדווח תקלות בקלות.',
         'בסגירת קריאה (או בכמה קריאות יחד) הפק "כרטיס סגירה ממותג" עם הלוגו שלך ותמונות לפני/אחרי לשליחה.'
       ],
@@ -407,14 +407,14 @@ window.MultiOrderGuide = (function () {
       cat: 'manage',
       icon: '🏢',
       roles: ['manager'],
-      title_he: 'ניהול אתרים, אזורים, צוות ופרטי מבנה',
+      title_he: 'ניהול מבנים, אזורים, צוות ופרטי מבנה',
       title_en: 'Sites Directory, Regions, Crew & Building Info',
       short_he: 'שמור לכל מבנה כתובת, קוד שער, טלפון איש קשר והערות קבועות (שיבר, לוח חשמל).',
       short_en: 'Store address, gate code, contact phone & permanent building notes for every site.',
       steps_he: [
-        'פתח מהתפריט ← "אזורים ואתרים" כדי לנהל אתרים, אזורים, מנהלי אזור ואנשי צוות.',
-        'הוסף לכל אתר קוד שער, טלפון איש קשר והערות מבנה שמוצגות מיד לטכנאי בשטח.',
-        'אפשר לייבא רשימה של עשרות אתרים בבת אחת (ייבוא מרוכז) בלי להקליד אחד אחד.'
+        'פתח מהתפריט ← "אזורים ומבנים" כדי לנהל מבנים, אזורים, מנהלי אזור ואנשי צוות.',
+        'הוסף לכל מבנה קוד שער, טלפון איש קשר והערות מבנה שמוצגות מיד לאיש השטח.',
+        'אפשר לייבא רשימה של עשרות מבנים בבת אחת (ייבוא מרוכז) בלי להקליד אחד אחד.'
       ],
       steps_en: [
         'Open Menu → "Crew & Sites" to manage buildings, regions, area managers, and technicians.',
@@ -423,7 +423,7 @@ window.MultiOrderGuide = (function () {
       ],
       tip_he: 'רישום חד-פעמי של מיקום שיבר המים ולוח החשמל ב"הערות מבנה" חוסך זמן יקר בכל קריאת חירום.',
       tip_en: 'Recording main shutoff valves & panel locations once saves critical time in emergencies.',
-      actionLabel_he: 'פתח ניהול אתרים וצוות',
+      actionLabel_he: 'פתח ניהול מבנים וצוות',
       actionLabel_en: 'Open Sites & Crew',
       runAction: () => {
         if (typeof openDirectoryModal === 'function') openDirectoryModal('gardens');
@@ -436,12 +436,12 @@ window.MultiOrderGuide = (function () {
       roles: ['manager'],
       title_he: '3 תפקידים, קודי גישה, מיתוג והזמנת צוות',
       title_en: '3 Roles, PIN Codes, Custom Branding & Team Invite',
-      short_he: 'הפרדת הרשאות בין מנהל, טכנאי ואחראי אתר + לוגו, צבע מותג וקישור חיבור לצוות.',
+      short_he: 'הפרדת הרשאות בין מנהל, איש שטח ואחראי/ת מבנה + לוגו, צבע מותג וקישור חיבור לצוות.',
       short_en: 'Role separation for Managers, Techs & Site Contacts + custom logo, brand color & 1-link invite.',
       steps_he: [
         'פתח מהתפריט ← "מיתוג והזמנת צוות" כדי להעלות לוגו, לבחור צבע ראשי ולקבל קישור הזמנה.',
-        'שלח את קישור ההזמנה לצוות או לאחראי אתרים — הם מתחברים בקוד תפקיד בלי לפתוח חשבון.',
-        'בתפריט ← "קודי גישה" תוכל להחליף בכל רגע את קוד המנהל, איש השטח או אחראי האתר.'
+        'שלח את קישור ההזמנה לצוות או לאחראי מבנים — הם מתחברים בקוד תפקיד בלי לפתוח חשבון.',
+        'בתפריט ← "קודי גישה" תוכל להחליף בכל רגע את קוד המנהל, איש השטח או אחראי/ת המבנה.'
       ],
       steps_en: [
         'Open Menu → "Branding & Team Invite" to set your logo, brand color, and get an invite link.',
@@ -488,7 +488,7 @@ window.MultiOrderGuide = (function () {
       cat: 'field',
       icon: '📋',
       roles: ['teacher', 'manager'],
-      title_he: 'מוקד אחראי אתר והצמדת מבנים',
+      title_he: 'מוקד אחראי/ת מבנה והצמדת מבנים',
       title_en: 'Site Contact Portal & Pinned Buildings',
       short_he: 'מסך פשוט ונקי למנהלות/אחראי מבנים לפתיחת קריאות ומעקב בזמן אמת אחרי הטיפול.',
       short_en: 'Clean, focused view for building managers to log issues and track live repair status.',
@@ -502,7 +502,7 @@ window.MultiOrderGuide = (function () {
         'Log new issues with photos from the bottom button and track live status updates.',
         'Pull a clean defect summary for your building anytime.'
       ],
-      tip_he: 'אחראי אתר רואה רק את המבנים שהצמיד ולא יכול למחוק בטעות נתונים של שאר הארגון.',
+      tip_he: 'אחראי/ת מבנה רואה רק את המבנים שהצמיד ולא יכול למחוק בטעות נתונים של שאר הארגון.',
       tip_en: 'Site contacts only see their pinned sites and cannot accidentally alter org-wide data.',
       actionLabel_he: 'פתח מבנים מוצמדים',
       actionLabel_en: 'Open Pinned Sites',
@@ -563,9 +563,9 @@ window.MultiOrderGuide = (function () {
         id: 'chk_sites',
         done: sitesCount > 0,
         icon: '🏢',
-        title: en ? 'Add your first site (or load demo)' : 'הוסף אתר ראשון (או טען דוגמה)',
-        sub: en ? `${sitesCount} sites active right now.` : `${sitesCount} אתרים פעילים כרגע במערכת.`,
-        btn: sitesCount > 0 ? (en ? 'Manage Sites' : 'ניהול אתרים') : (en ? 'Add Site' : 'הוסף אתר'),
+        title: en ? 'Add your first site (or load demo)' : 'הוסף מבנה ראשון (או טען דוגמה)',
+        sub: en ? `${sitesCount} sites active right now.` : `${sitesCount} מבנים פעילים כרגע במערכת.`,
+        btn: sitesCount > 0 ? (en ? 'Manage Sites' : 'ניהול מבנים') : (en ? 'Add Site' : 'הוסף מבנה'),
         run: () => {
           closeHub();
           if (role === 'manager' && typeof openDirectoryModal === 'function') openDirectoryModal('gardens');
@@ -594,7 +594,7 @@ window.MultiOrderGuide = (function () {
         done: shopCount > 0 || explored.has('shopping_supplies'),
         icon: '🛒',
         title: en ? 'Try the supplies shopping list' : 'הוסף פריט לרשימת ההצטיידות',
-        sub: en ? 'Link missing parts to sites & send to supplier.' : 'קשר חלקים חסרים לאתר ושלח בוואטסאפ.',
+        sub: en ? 'Link missing parts to sites & send to supplier.' : 'קשר חלקים חסרים למבנה ושלח בוואטסאפ.',
         btn: en ? 'Open Supplies' : 'פתח הצטיידות',
         run: () => { markFeatureExplored('shopping_supplies'); closeHub(); if (typeof openShoppingModal === 'function') openShoppingModal('list'); }
       },
@@ -715,7 +715,7 @@ window.MultiOrderGuide = (function () {
 
     const roleLabel = role === 'manager'
       ? (en ? 'Area Manager' : 'מנהל אזור')
-      : (role === 'teacher' ? (en ? 'Site Contact' : 'אחראי אתר') : (en ? 'Field Tech' : 'איש שטח'));
+      : (role === 'teacher' ? (en ? 'Site Contact' : 'אחראי/ת מבנה') : (en ? 'Field Tech' : 'איש שטח'));
 
     const isEmptyWorkspace = role === 'manager' &&
       (!Array.isArray(window.gardensList) ? (typeof gardensList !== 'undefined' && gardensList.length === 0) : window.gardensList.length === 0) &&
@@ -1022,7 +1022,7 @@ window.MultiOrderGuide = (function () {
           title: en ? 'Instant Search & Collapsible Tree' : 'חיפוש מהיר ורשימה ממוזערת',
           body: en
             ? 'Type any site, street, fault, or ticket ID. Sites stay collapsed by Region → City → Site so long lists stay fast.'
-            : 'הקלד שם אתר, רחוב או תקלה לסינון מיידי. הרשימה מסודרת ממוזערת לפי אזור ← יישוב ← אתר לעבודה מהירה.'
+            : 'הקלד שם מבנה, רחוב או תקלה לסינון מיידי. הרשימה מסודרת ממוזערת לפי אזור ← יישוב ← מבנה לעבודה מהירה.'
         },
         {
           selector: '#bottomRouteBtn',
@@ -1037,7 +1037,7 @@ window.MultiOrderGuide = (function () {
           title: en ? 'Supplies & Parts List' : 'רשימת ציוד והצטיידות',
           body: en
             ? 'Add single items or paste full shopping lists, link parts to sites, and share straight to WhatsApp.'
-            : 'הכנס פריט בודד או הדבק רשימת קניות שלמה, קשר לאתרים ושלח לספק בוואטסאפ.'
+            : 'הכנס פריט בודד או הדבק רשימת קניות שלמה, קשר למבנים ושלח לספק בוואטסאפ.'
         },
         {
           selector: '#borisFabBtn',
@@ -1051,7 +1051,7 @@ window.MultiOrderGuide = (function () {
           title: en ? 'All Pro Tools Inside Menu' : 'כל הכלים המתקדמים בתפריט',
           body: en
             ? 'Open Upcoming Schedule, Safety Report Scanner, WhatsApp Hub, Sites & Crew, Branding, Backup/Trash, and this Guide.'
-            : 'כאן מחכים לך לו״ז לימים הקרובים, סורק דוחות בטיחות, מרכז וואטסאפ, ניהול אתרים וצוות, מיתוג, גיבוי וסל מחזור.'
+            : 'כאן מחכים לך לו״ז לימים הקרובים, סורק דוחות בטיחות, מרכז וואטסאפ, ניהול מבנים וצוות, מיתוג, גיבוי וסל מחזור.'
         }
       );
     }

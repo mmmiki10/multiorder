@@ -38,32 +38,32 @@ window.TenantEngine = (function () {
       icon: '🛠️',
       default_color: '#0f766e',
       labels: {
-        site: 'אתר / מבנה',
-        sites: 'אתרים',
-        allSites: 'כל האתרים',
-        siteShort: 'אתר',
+        site: 'מבנה',
+        sites: 'מבנים',
+        allSites: 'כל המבנים',
+        siteShort: 'מבנה',
         siteIcon: '🏢',
         itemsIcon: '🔩',
         task: 'קריאת תחזוקה',
         tasks: 'קריאות',
         taskShort: 'קריאה',
         taskNew: 'פתיחת קריאת תחזוקה חדשה',
-        worker: 'טכנאי',
-        workers: 'טכנאים ואנשי שטח',
-        requester: 'אחראי אתר',
+        worker: 'איש שטח',
+        workers: 'אנשי שטח',
+        requester: 'אחראי/ת מבנה',
         manager: 'מנהל אזור',
         managers: 'מנהלי אזור',
         items: 'חלקים וחומרים',
         issueField: 'מהות התקלה',
         issuePlaceholder: 'לדוגמה: נזילה בברז / תיקון ציר שער / תקלה במזגן',
-        domainAction: 'תחזוקה',
+        domainAction: 'ביצוע ותחזוקה',
         vehicle: 'רכב שירות',
         routeTitle: 'הסבב של היום',
         routeShort: 'הסבב שלי',
         shoppingTitle: 'רשימת קניות והצטיידות',
         shoppingShort: 'הצטיידות',
-        contactFileTitle: 'תיק אתר / מבנה',
-        contactNameLabel: 'שם איש קשר / אחראי אתר:',
+        contactFileTitle: 'תיק מבנה',
+        contactNameLabel: 'שם איש קשר / אחראי/ת מבנה:',
         gateCodeLabel: '🔑 קוד שער / כניסה:',
         siteNotesLabel: '📝 הערות קבועות למבנה (לוח חשמל, שיבר מים, דוד וכו׳):',
         summaryNotesLabel: 'סיכום ביצוע:',
@@ -149,7 +149,7 @@ window.TenantEngine = (function () {
       requesterPresets: [
         { icon: '🚪', label: 'הכניסה פתוחה להגעה', text: 'השער פתוח — ניתן להגיע ישירות' },
         { icon: '🕐', label: 'הגעה עד 14:00', text: 'ניתן להגיע היום עד השעה 14:00' },
-        { icon: '📞', label: 'לתאם לפני הגעה', text: 'נא לתאם טלפונית לפני הגעה לאתר' },
+        { icon: '📞', label: 'לתאם לפני הגעה', text: 'נא לתאם טלפונית לפני הגעה למבנה' },
         { icon: '⚠️', label: 'התקלה החמירה', text: 'עדכון: התקלה החמירה / מצריכה תשומת לב' }
       ],
       card: {
@@ -157,14 +157,14 @@ window.TenantEngine = (function () {
         activeTitle: 'עדכון סטטוס קריאת תחזוקה',
         multiDoneTitle: 'סיכום ביצוע וסגירת עבודות',
         multiActiveTitle: 'דוח סטטוס וביצוע עבודות',
-        siteHeader: 'האתר המטופל',
+        siteHeader: 'המבנה המטופל',
         summaryLabel: 'סיכום ביצוע:',
         itemsLabel: 'חומרים וחלקים:',
         defaultDoneNote: 'התקלה טופלה ונבדקה תקינות מלאה במקום.',
         modalTitle: 'כרטיס סגירת עבודה ממותג',
         modalSub: 'תמונה מעוצבת עם הלוגו ושם החברה שלך לקריאה בודדת או לרשימת קריאות'
       },
-      csvHeaders: ['מזהה', 'אזור', 'יישוב', 'אתר/מבנה', 'כתובת', 'תחום', 'תקלה', 'דחיפות', 'סטטוס', 'טכנאי', 'תאריך פתיחה', 'ימים פתוחה', 'תאריך סגירה', 'נסגר על ידי', 'חומרים', 'הערות']
+      csvHeaders: ['מזהה', 'אזור', 'יישוב', 'מבנה', 'כתובת', 'תחום', 'תקלה', 'דחיפות', 'סטטוס', 'איש שטח', 'תאריך פתיחה', 'ימים פתוחה', 'תאריך סגירה', 'נסגר על ידי', 'חומרים', 'הערות']
     },
 
     custom: {
@@ -1542,8 +1542,8 @@ window.TenantEngine = (function () {
       const key = el.getAttribute('data-lbl');
       if (key && prof.labels[key]) el.textContent = prof.labels[key];
     });
-    document.querySelectorAll('[data-lbl-sites]').forEach(el => { el.textContent = label('sites', 'אתרים'); });
-    document.querySelectorAll('[data-lbl-site]').forEach(el => { el.textContent = label('site', 'אתר'); });
+    document.querySelectorAll('[data-lbl-sites]').forEach(el => { el.textContent = label('sites', 'מבנים'); });
+    document.querySelectorAll('[data-lbl-site]').forEach(el => { el.textContent = label('site', 'מבנה'); });
     document.querySelectorAll('[data-lbl-worker]').forEach(el => { el.textContent = label('worker', 'איש צוות'); });
     document.querySelectorAll('[data-lbl-workers]').forEach(el => { el.textContent = label('workers', 'אנשי צוות'); });
     document.querySelectorAll('[data-lbl-requester]').forEach(el => { el.textContent = label('requester', 'מזמין עבודה'); });
@@ -1596,7 +1596,7 @@ window.TenantEngine = (function () {
 
     // Contact file field labels in addressModal
     const setById = (id, val) => { const el = document.getElementById(id); if (el && val) el.textContent = val; };
-    setById('amContactFileTitle', en ? `🗂️ ${label('contactFileTitle', 'Site Card')} (saved to this ${label('siteShort', 'site')})` : `🗂️ ${label('contactFileTitle', 'כרטיס אתר')} (נשמר ל${label('siteShort', 'אתר')} זה)`);
+    setById('amContactFileTitle', en ? `🗂️ ${label('contactFileTitle', 'Site Card')} (saved to this ${label('siteShort', 'site')})` : `🗂️ ${label('contactFileTitle', 'כרטיס מבנה')} (נשמר ל${label('siteShort', 'מבנה')} זה)`);
     setById('amContactNameLabel', label('contactNameLabel', en ? 'Contact Name:' : 'שם איש קשר:'));
     setById('amGateCodeLabel', label('gateCodeLabel', en ? '🔑 Gate / Door Code:' : '🔑 קוד כניסה / שער:'));
     setById('amBuildingNotesLabel', label('siteNotesLabel', en ? '📝 Permanent Notes:' : '📝 הערות קבועות:'));
@@ -1604,7 +1604,7 @@ window.TenantEngine = (function () {
 
     // Dynamic "Show All Sites" toggle button labels
     const sIcon = label('siteIcon', '📍');
-    const allSitesLbl = label('allSites', en ? `All ${label('sites', 'Sites')}` : `כל ה${label('sites', 'אתרים')}`);
+    const allSitesLbl = label('allSites', en ? `All ${label('sites', 'Sites')}` : `כל ה${label('sites', 'מבנים')}`);
     const tasksLbl = label('tasks', en ? 'Tasks' : 'משימות');
     setById('sag-tech-all', `${sIcon} ${allSitesLbl}`);
     setById('sag-tech-open', en ? `🔥 Active ${tasksLbl} Only` : `🔥 רק עם ${tasksLbl}`);
@@ -1645,7 +1645,7 @@ window.TenantEngine = (function () {
     setPh('usGardenSearch', en ? `Type ${siteShort}, city, or street...` : `הקלד שם ${siteShort}, יישוב או רחוב...`);
     setPh('usNotesInput', label('issuePlaceholder', en ? 'Task details...' : 'פירוט המשימה...'));
     setPh('ttuNoteInput', en ? `Note or details for ${label('worker', 'crew')}...` : `הערה או פרטים נוספים ל${label('worker', 'צוות')}...`);
-    setPh('brManualCheckpointNote', en ? `Short note (e.g. Before updating ${sitesLbl2})...` : `תיאור קצר (למשל: גיבוי לפני עדכון ${sitesLbl2})...`);
+    setPh('brManualCheckpointNote', en ? 'Short note...' : 'תיאור קצר...');
 
     // Update map header gradient to match brand color too
     const mapHdr = document.querySelector('#adminNationalMapCard > div:first-child');
@@ -2320,6 +2320,16 @@ window.TenantEngine = (function () {
     if (cp) cp.value = editDraftColor;
     const codeEl = document.getElementById('brandInviteCodeDisplay');
     if (codeEl) codeEl.textContent = activeOrg.invite_code || '—';
+    // v58: invite actions must not look active when there is no invite code
+    const hasInviteCode = Boolean(activeOrg.invite_code);
+    ['brandShareInviteBtn', 'brandCopyInviteBtn'].forEach((id) => {
+      const b = document.getElementById(id);
+      if (!b) return;
+      b.disabled = !hasInviteCode;
+      b.classList.toggle('opacity-40', !hasInviteCode);
+      b.classList.toggle('cursor-not-allowed', !hasInviteCode);
+      b.title = hasInviteCode ? '' : (getLang() === 'en' ? 'No invite code yet for this workspace' : 'אין עדיין קוד הזמנה לעסק זה');
+    });
     const langSel = document.getElementById('brandEditLangSelect');
     if (langSel) langSel.value = activeOrg.lang || getLang();
 

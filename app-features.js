@@ -678,7 +678,7 @@ function loadExternalScriptOnce(url) {
 let _modScannerLoaded = false;
 async function ensureScannerModuleLoaded() {
   if (_modScannerLoaded) return true;
-  await loadExternalScriptOnce('./mod-scanner.js?v=multiorder-v36');
+  await loadExternalScriptOnce('./mod-scanner.js?v=multiorder-v58');
   _modScannerLoaded = true;
   return true;
 }
@@ -838,6 +838,16 @@ async function initApp() {
 
     window.addEventListener('online', () => {
       requestBackgroundSync();
+    });
+
+    // v58: immediate offline feedback (was online-only)
+    window.addEventListener('offline', () => {
+      if (typeof updateOfflineQueueBanner === 'function') updateOfflineQueueBanner();
+      if (typeof setSyncState === 'function') {
+        setSyncState('offline', isEnUi()
+          ? 'No connection — work is saved on this device and will sync when reception returns.'
+          : 'אין קליטה — העבודה נשמרת במכשיר ותסתנכרן כשהקליטה תחזור.');
+      }
     });
   }
 }
@@ -1706,7 +1716,7 @@ function renderTeacherView() {
     if (myInstBar) {
       const labelTxt = pinnedGardens.length === 1
         ? gardenDisplayTitle(pinnedGardens[0])
-        : `${pinnedGardens.length} ${moLbl('sites', 'אתרים')} מוצמדים`;
+        : `${pinnedGardens.length} ${moLbl('sites', 'מבנים')} מוצמדים`;
       myInstBar.innerHTML = `
         <div class="bg-amber-50/90 border border-amber-300 rounded-2xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-1.5 font-extrabold text-amber-950 min-w-0">
@@ -2014,7 +2024,7 @@ let _modCardsLoaded = false;
 
 async function ensureCardsModuleLoaded() {
   if (_modCardsLoaded) return true;
-  await loadExternalScriptOnce('./mod-cards.js?v=multiorder-v36');
+  await loadExternalScriptOnce('./mod-cards.js?v=multiorder-v58');
   _modCardsLoaded = true;
   return true;
 }
@@ -2447,7 +2457,7 @@ function renderGroupedTickets(ticketList, isLeadMode = false, sortMode = 'priori
                       ` : '<span></span>'}
                       ${isManagerMode() ? `
                         <button type="button" onclick="openAddressModal('${escapeAttr(gardenIdForEdit)}', '${escapeAttr(gNode.label)}', '${escapeAttr(gNode.town)}')" class="shrink-0 bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold px-2.5 py-1.5 rounded-lg border border-slate-200">
-                          ✏️ עריכה / ${escapeHtml(moLbl('contactFileTitle', 'כרטיס אתר'))}
+                          ✏️ עריכה / ${escapeHtml(moLbl('contactFileTitle', 'כרטיס מבנה'))}
                         </button>
                       ` : ''}
                     </div>
@@ -3338,7 +3348,7 @@ let _modMapLoaded = false;
 
 async function ensureMapModuleLoaded() {
   if (_modMapLoaded) return true;
-  await loadExternalScriptOnce('./mod-map.js?v=multiorder-v36');
+  await loadExternalScriptOnce('./mod-map.js?v=multiorder-v58');
   _modMapLoaded = true;
   return true;
 }
@@ -4511,7 +4521,7 @@ function onWmrRegionChange(shouldRender = true) {
   const list = (regVal === 'ALL' ? gardensList : gardensList.filter(g => g.region === regVal))
     .slice()
     .sort((a, b) => String(gardenDisplayTitle(a) || '').localeCompare(String(gardenDisplayTitle(b) || ''), 'he'));
-  gSel.innerHTML = `<option value="ALL">${escapeHtml(moLbl('allSites', 'כל האתרים'))} (${list.length})</option>` +
+  gSel.innerHTML = `<option value="ALL">${escapeHtml(moLbl('allSites', 'כל המבנים'))} (${list.length})</option>` +
     list.map(g => `<option value="${escapeAttr(g.id)}">${escapeHtml(gardenNameWithAddressText(g))}</option>`).join('');
   if (shouldRender) renderMultiWhatsAppTicketsList();
 }
@@ -5413,7 +5423,7 @@ function renderSampleDataBanner() {
       ? `Showing sample demo data (${counts.sites} sites, ${counts.tickets} work orders). Any real items you add will stay safe when clearing.`
       : `מוצגים כרגע נתוני הדגמה (${counts.sites} מבנים, ${counts.tickets} קריאות). נתונים אמיתיים שתוסיף לא יימחקו בניקוי.`;
     host.innerHTML = `
-      <div class="bg-amber-50 border-2 border-amber-400 rounded-2xl p-3 sm:p-3.5 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
+      <div class="bg-amber-50 border-2 border-amber-400 rounded-2xl p-3 sm:p-3.5 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
         <div class="flex items-start gap-2.5 min-w-0 flex-1">
           <span class="text-xl leading-none shrink-0 mt-0.5">🧪</span>
           <div class="min-w-0">
@@ -5421,7 +5431,7 @@ function renderSampleDataBanner() {
             <div class="text-[11px] font-semibold text-amber-900 leading-snug mt-0.5">${escapeHtml(summaryTxt)}</div>
           </div>
         </div>
-        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+        <div class="flex flex-wrap items-center gap-1.5 shrink-0 w-full sm:w-auto">
           <button type="button" onclick="startSmartSpotlightTour()" class="bg-teal-700 hover:bg-teal-800 active:scale-95 text-white text-xs font-extrabold px-3 py-2 rounded-xl shadow-xs transition">
             🎯 ${en ? '30s Tour' : 'סיור מודרך'}
           </button>
@@ -5494,7 +5504,7 @@ async function loadSampleDemoData() {
     regionsList = [en ? 'Central District' : 'אזור מרכז'];
   }
   const reg = regionsList[0];
-  const defaultAssignee = (Array.isArray(staffList) && staffList[0]) ? staffList[0] : (en ? 'Alex (Demo Tech)' : 'אבי (טכנאי דוגמה)');
+  const defaultAssignee = (Array.isArray(staffList) && staffList[0]) ? staffList[0] : (en ? 'Alex (Demo Tech)' : 'אבי (איש שטח לדוגמה)');
 
   const demoSites = en ? [
     {
@@ -5881,7 +5891,7 @@ async function clearSampleDemoData() {
   }
   alert(en
     ? '✅ Sample data cleared! Your workspace is clean and ready for real sites.'
-    : '✅ נתוני ההדגמה נוקו! המערכת נקייה ומוכנה לאתרים האמיתיים שלך.');
+    : '✅ נתוני ההדגמה נוקו! המערכת נקייה ומוכנה למבנים האמיתיים שלך.');
 }
 
 
@@ -6099,7 +6109,7 @@ async function submitAppFeedbackForm(e) {
   }
 
   const verEl = document.querySelector('[data-app-version]');
-  const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v53)';
+  const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v58)';
   const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent.slice(0, 180) : '';
   const screenTxt = (typeof window !== 'undefined') ? `${window.innerWidth}x${window.innerHeight}` : '';
 
@@ -6179,7 +6189,7 @@ async function submitAppFeedbackForm(e) {
       sentCount++;
 
       const verEl = document.querySelector('[data-app-version]');
-      const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v53)';
+      const appVer = (verEl ? verEl.textContent : '1.5.0') + ' (v58)';
       const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent.slice(0, 180) : '';
       const screenTxt = `${window.innerWidth}x${window.innerHeight}`;
 
@@ -6242,7 +6252,7 @@ async function submitAppFeedbackForm(e) {
 let _modGuideLoaded = false;
 async function ensureGuideModuleLoaded() {
   if (_modGuideLoaded && window.MultiOrderGuide) return true;
-  await loadExternalScriptOnce('./mod-guide.js?v=multiorder-v52');
+  await loadExternalScriptOnce('./mod-guide.js?v=multiorder-v58');
   _modGuideLoaded = Boolean(window.MultiOrderGuide);
   return _modGuideLoaded;
 }
@@ -6387,7 +6397,7 @@ function syncAppMenuAccordionSummaries() {
   }
 
   setTxt('menuAccBizTitle', en ? 'Business & Settings' : 'ניהול עסק והגדרות');
-  setTxt('menuAccBizSub', en ? 'Plans, branding, sites, cloud, backup & PINs' : 'מנוי, מיתוג, אתרים, ענן, גיבוי וקודים');
+  setTxt('menuAccBizSub', en ? 'Plans, branding, sites, cloud, backup & PINs' : 'מנוי, מיתוג, מבנים, ענן, גיבוי וקודים');
 
   setTxt('menuAccHomeTitle', en ? 'Home Region & Alerts' : 'אזור בית והתראות');
   const regVal = (typeof homeRegion !== 'undefined' && homeRegion) ? homeRegion : '';

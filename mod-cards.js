@@ -154,7 +154,7 @@ function syncCompletionCardControlsUi(resetSummaryText = false) {
     if (contactPhone || contactName) {
       contactStrip.classList.remove('hidden');
       contactStrip.innerHTML = `
-        <div class="font-extrabold text-amber-950">👤 איש קשר (${escapeHtml(moLbl('contactFileTitle', 'כרטיס אתר'))}): ${escapeHtml(contactName || 'איש קשר')}${contactPhone ? ` • <span dir="ltr">${escapeHtml(contactPhone)}</span>` : ''}</div>
+        <div class="font-extrabold text-amber-950">👤 איש קשר (${escapeHtml(moLbl('contactFileTitle', 'כרטיס מבנה'))}): ${escapeHtml(contactName || 'איש קשר')}${contactPhone ? ` • <span dir="ltr">${escapeHtml(contactPhone)}</span>` : ''}</div>
       `;
     } else {
       contactStrip.classList.add('hidden');
@@ -183,7 +183,7 @@ function resolveCompletionCardSharedInstitution(ticketArray) {
   return {
     isSingleInstitution: isSingle,
     singleGarden: isSingle ? firstCtx.garden : null,
-    label: isSingle ? (firstCtx.displayName || ticketArray[0].kindergarten || getBrandCompanyName()) : (isEnUi() ? `Summary (${keySet.size} ${moLbl('sites', 'sites')})` : `סיכום מרוכז (${keySet.size} ${moLbl('sites', 'אתרים')})`),
+    label: isSingle ? (firstCtx.displayName || ticketArray[0].kindergarten || getBrandCompanyName()) : (isEnUi() ? `Summary (${keySet.size} ${moLbl('sites', 'sites')})` : `סיכום מרוכז (${keySet.size} ${moLbl('sites', 'מבנים')})`),
     addrLine: isSingle ? `${formatGardenAddressInline(firstCtx.garden, firstCtx.town, firstCtx.address)}${firstCtx.region ? (isEnUi() ? '  •  ' + firstCtx.region : '  •  אזור ' + firstCtx.region) : ''}` : `${getBrandCompanyName()} • ${ticketArray.length} ${moLbl('tasks', isEnUi() ? 'tasks' : 'משימות')}`,
     region: isSingle ? (firstCtx.region || '') : '',
     uniqueCount: keySet.size
