@@ -4,15 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>מחולל קריינות לסרטון הדרכה • MultiOrder</title>
-  <script src="./app-config.js"></script>
+  <script src="./app-config.js?v=multiorder-v36"></script>
+  <script src="./tenant-engine.js?v=multiorder-v36"></script>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; }
-    body { margin: 0; background: #f1f5f9; color: #0f172a; padding: 16px; }
-    .wrap { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; padding-bottom: 40px; }
-    .hero { background: linear-gradient(135deg, #0f766e, #115e59); color: #fff; border-radius: 20px; padding: 20px; box-shadow: 0 8px 24px rgba(15, 118, 110, 0.2); }
-    .hero h1 { margin: 0 0 6px; font-size: 20px; font-weight: 800; }
-    .hero p { margin: 0; font-size: 13.5px; opacity: 0.92; line-height: 1.5; }
-    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 18px; padding: 16px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04); }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; padding: 14px; }
+    .wrap { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; padding-bottom: 44px; }
+    .hero { background: linear-gradient(135deg, #0f766e, #115e59); color: #fff; border-radius: 20px; padding: 18px 20px; box-shadow: 0 8px 24px rgba(15, 118, 110, 0.2); }
+    .hero h1 { margin: 0 0 6px; font-size: 19px; font-weight: 800; }
+    .hero p { margin: 0; font-size: 13px; opacity: 0.92; line-height: 1.5; }
+    .conn-pill { margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 800; background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28); }
+    .conn-pill.bad { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 18px; padding: 15px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04); }
     .step-title { font-size: 14px; font-weight: 800; color: #0f766e; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
     .btn { border: none; border-radius: 14px; padding: 13px 16px; font-size: 14px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: opacity .15s, transform .1s; width: 100%; }
     .btn:active { transform: scale(0.99); }
@@ -21,7 +24,7 @@
     .btn-dark { background: #0f172a; color: #fff; }
     .btn-amber { background: #f59e0b; color: #0f172a; }
     .btn-light { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; width: auto; padding: 8px 12px; font-size: 12.5px; border-radius: 10px; }
-    .status-bar { margin-top: 10px; padding: 10px 12px; border-radius: 12px; font-size: 13px; font-weight: 700; display: none; line-height: 1.45; }
+    .status-bar { margin-top: 10px; padding: 10px 12px; border-radius: 12px; font-size: 13px; font-weight: 700; display: none; line-height: 1.5; white-space: pre-line; }
     .status-info { background: #eff6ff; color: #1e3a8a; border: 1px solid #bfdbfe; display: block; }
     .status-ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; display: block; }
     .status-err { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; display: block; }
@@ -32,6 +35,7 @@
     .scene-badge.busy { background: #fef3c7; color: #92400e; }
     .scene-badge.err { background: #fee2e2; color: #991b1b; }
     .scene-desc { font-size: 12px; color: #64748b; margin-bottom: 8px; }
+    .scene-err { display: none; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; font-size: 12px; font-weight: 700; line-height: 1.45; direction: rtl; }
     textarea { width: 100%; border: 1px solid #cbd5e1; border-radius: 12px; padding: 10px 12px; font-size: 14px; line-height: 1.55; resize: vertical; min-height: 82px; color: #0f172a; background: #f8fafc; }
     textarea:focus { outline: none; border-color: #0f766e; background: #fff; }
     .scene-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
@@ -45,20 +49,21 @@
   <div class="wrap">
     <div class="hero">
       <h1>🎙️ הכנת 6 קבצי קריינות לסרטון הדרכה</h1>
-      <p>לחיצה אחת יוצרת את כל 6 הסצנות בקול אנושי עמוק ונקי בעברית, מאפשרת לך להקשיב לכל סצנה, ואז להוריד קובץ ZIP אחד מוכן לשליחה למיוז.</p>
+      <p>לחיצה אחת יוצרת את כל 6 הסצנות בקול אנושי עמוק ונקי בעברית, מאפשרת להקשיב לכל סצנה, ואז להוריד ZIP אחד מוכן למיוז.</p>
+      <div id="connPill" class="conn-pill">בודק חיבור לשרת הקול...</div>
     </div>
 
-    <!-- שלב 1: יצירה -->
+    <!-- שלב 1 -->
     <div class="card">
       <div class="step-title"><span>1️⃣</span><span>צור את כל קבצי הקול בלחיצה אחת</span></div>
       <button id="btnGenerateAll" class="btn btn-primary" onclick="generateAllScenes()">
         🎙️ צור את 6 קבצי הקריינות עכשיו
       </button>
       <div id="globalStatus" class="status-bar"></div>
-      <div class="hint">טיפ: הקבצים נוצרים אחד אחרי השני עם הפסקה קטנה ביניהם כדי שלא תהיה עומס בשרת (לוקח כחצי דקה בסך הכל).</div>
+      <div class="hint">אם שרת הקול של גוגל עמוס לרגע, הדף ממתין אוטומטית כמה שניות ומנסה שוב לבד.</div>
     </div>
 
-    <!-- שלב 2: הורדה והעתקת הוראה למיוז -->
+    <!-- שלב 2 -->
     <div class="card">
       <div class="step-title"><span>2️⃣</span><span>הורד ושלח למיוז</span></div>
       <div class="grid-2">
@@ -72,7 +77,7 @@
       <div id="copyFeedback" class="hint"></div>
     </div>
 
-    <!-- 6 כרטיסיות הסצנות -->
+    <!-- 6 סצנות -->
     <div id="scenesHost" style="display:flex; flex-direction:column; gap:12px;"></div>
   </div>
 
@@ -116,11 +121,24 @@
       }
     ];
 
-    const generatedFiles = {}; // id -> { bytes: Uint8Array, mime: string, ext: string, url: string, provider: string }
+    const generatedFiles = {}; // id -> { bytes, mime, ext, url, provider }
     let isRunningBatch = false;
 
+    function getAppConfigSafe() {
+      let cfg = {};
+      try {
+        if (window.TenantEngine && typeof window.TenantEngine.getConfig === 'function') {
+          cfg = Object.assign({}, cfg, window.TenantEngine.getConfig() || {});
+        }
+      } catch (e) {}
+      if (window.MULTIORDER_CONFIG && typeof window.MULTIORDER_CONFIG === 'object') {
+        cfg = Object.assign({}, window.MULTIORDER_CONFIG, cfg);
+      }
+      return cfg;
+    }
+
     function getEndpointAndHeaders() {
-      const cfg = window.MULTIORDER_CONFIG || {};
+      const cfg = getAppConfigSafe();
       const sbBase = String(cfg.SUPABASE_URL || '').replace(/\/+$/, '');
       const endpoint = cfg.BORIS_API_ENDPOINT
         ? String(cfg.BORIS_API_ENDPOINT).trim()
@@ -131,20 +149,66 @@
         headers['apikey'] = anonKey;
         headers['Authorization'] = `Bearer ${anonKey}`;
       }
-      return { endpoint, headers };
+      return { endpoint, headers, hasAnon: Boolean(anonKey) };
     }
 
     function detectOrgKey() {
+      // 1) Official TenantEngine active org ID (real paid/enterprise org on this browser!)
+      try {
+        if (window.TenantEngine && typeof window.TenantEngine.getOrgId === 'function') {
+          const tid = String(window.TenantEngine.getOrgId() || '').trim();
+          if (tid && tid !== 'default' && !tid.startsWith('guest-')) return tid;
+        }
+        if (window.TenantEngine && typeof window.TenantEngine.getActiveOrg === 'function') {
+          const ao = window.TenantEngine.getActiveOrg();
+          if (ao && ao.id && !String(ao.id).startsWith('guest-')) return String(ao.id).trim();
+        }
+      } catch (e) {}
+
+      // 2) Deep scan localStorage for saved org objects/IDs
       try {
         for (let i = 0; i < localStorage.length; i++) {
           const k = localStorage.key(i) || '';
-          if (k.includes('active_org') || k.includes('activeOrg')) {
-            const v = String(localStorage.getItem(k) || '').trim();
-            if (v && v.length >= 4 && !v.startsWith('{') && !v.startsWith('[')) return v;
+          const raw = String(localStorage.getItem(k) || '').trim();
+          if (!raw) continue;
+          if (/active.*org|org.*id/i.test(k) && /^[A-Za-z0-9_-]{4,80}$/.test(raw) && raw !== 'default' && !raw.startsWith('guest-')) {
+            return raw;
+          }
+          if ((raw.startsWith('{') || raw.startsWith('[')) && raw.includes('plan')) {
+            try {
+              const parsed = JSON.parse(raw);
+              const arr = Array.isArray(parsed) ? parsed : [parsed];
+              const ent = arr.find((o) => o && o.id && !String(o.id).startsWith('guest-') && String(o.plan || '').toLowerCase() === 'enterprise');
+              if (ent) return String(ent.id);
+              const anyOrg = arr.find((o) => o && o.id && !String(o.id).startsWith('guest-') && /^[A-Za-z0-9_-]{4,80}$/.test(String(o.id)));
+              if (anyOrg) return String(anyOrg.id);
+            } catch (_) {}
           }
         }
       } catch (e) {}
+
       return 'default';
+    }
+
+    function updateConnectionBanner() {
+      const pill = document.getElementById('connPill');
+      if (!pill) return;
+      const isLocalFile = location.protocol === 'file:' || location.protocol === 'content:';
+      const { endpoint } = getEndpointAndHeaders();
+      const orgKey = detectOrgKey();
+
+      if (isLocalFile || !endpoint) {
+        pill.className = 'conn-pill bad';
+        pill.textContent = isLocalFile
+          ? '🔴 פתחת את הקובץ מהטלפון — צריך להעלות ל-GitHub ולפתוח מכתובת האתר'
+          : '🔴 לא נמצא app-config.js — ודא שהקובץ נמצא באותה תיקייה של index.html';
+        return;
+      }
+
+      pill.className = 'conn-pill';
+      pill.textContent = orgKey !== 'default'
+        ? `🟢 מחובר לשרת הקול • ארגון מזוהה: ${orgKey}`
+        : '🟡 מחובר לשרת הקול (מצב אורח / בדיקה)';
     }
 
     function base64ToUint8(b64) {
@@ -166,6 +230,18 @@
       if (!el) return;
       el.className = 'scene-badge ' + (cls || '');
       el.textContent = text;
+    }
+
+    function setSceneError(id, msg) {
+      const el = document.getElementById('err-' + id);
+      if (!el) return;
+      if (!msg) {
+        el.style.display = 'none';
+        el.textContent = '';
+      } else {
+        el.style.display = 'block';
+        el.textContent = '❌ ' + msg;
+      }
     }
 
     function updateZipButton() {
@@ -192,6 +268,7 @@
             <button type="button" class="btn btn-light" id="gen-${s.id}" onclick="generateSingleScene('${s.id}')">🎙️ צור סצנה זו</button>
             <button type="button" class="btn btn-light" id="dl-${s.id}" onclick="downloadSingleScene('${s.id}')" disabled>⬇️ הורד קובץ</button>
           </div>
+          <div class="scene-err" id="err-${s.id}"></div>
           <div id="audio-wrap-${s.id}"></div>
         </div>
       `).join('');
@@ -201,69 +278,204 @@
       return new Promise((r) => setTimeout(r, ms));
     }
 
-    async function callVoiceServer(text) {
+    function explainServerError(rawErr) {
+      const s = String(rawErr || '');
+      if (s.includes('INVALID_ORG_KEY') || s.includes('PREMIUM_REQUIRED') || s.includes('HTTP_403')) {
+        return `השרת חסם את הבקשה (${s}). פתח רגע את האפליקציה הראשית באותו דפדפן כדי שהארגון יהיה מחובר, או ודא שהעלית את boris-brain v2.2 ל-Supabase.`;
+      }
+      if (s.includes('RATE_LIMITED') || s.includes('429')) {
+        return `מגבלת עומס זמנית בשרת הקול (${s}). המתן כדקה ולחץ "צור סצנה זו" על מה שנשאר.`;
+      }
+      if (s.includes('TIMEOUT') || s.includes('AbortError')) {
+        return `השרת התעכב יותר מדי (${s}). מנסה פיצול למשפטים קצרים או נסה שוב.`;
+      }
+      if (s.includes('Failed to fetch') || s.includes('NetworkError')) {
+        return `אין תקשורת לשרת (${s}). ודא שפתחת דרך https://mmmiki10.github.io/multiorder/voiceover.html ולא כקובץ מקומי.`;
+      }
+      return s;
+    }
+
+    async function fetchTtsRaw(text, orgKey) {
       const { endpoint, headers } = getEndpointAndHeaders();
       if (!endpoint) {
-        throw new Error('לא נמצא חיבור לשרת הקול. ודא שהקובץ voiceover.html הועלה ל-GitHub באותה תיקייה של index.html ונפתח משם.');
+        const err = new Error('NO_ENDPOINT: לא נטען app-config.js — פתח את הדף מכתובת GitHub Pages (לא מקובץ מקומי בטלפון).');
+        err.fatal = true;
+        throw err;
       }
 
-      const orgKey = detectOrgKey();
-      for (let attempt = 0; attempt < 2; attempt++) {
-        const resp = await fetch(endpoint, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            mode: 'tts_only',
-            orgKey,
-            text: String(text || '').trim(),
-            lang: 'he',
-            persona: 'pro_manager',
-            fatigue: 0
-          })
-        });
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          mode: 'tts_only',
+          orgKey,
+          text: String(text || '').trim(),
+          lang: 'he',
+          persona: 'pro_manager',
+          fatigue: 0
+        })
+      });
 
-        let data = null;
-        try { data = await resp.json(); } catch (_) {}
+      let data = null;
+      try { data = await resp.json(); } catch (_) {}
 
-        if (resp.ok && data && data.ok && data.audioBase64) {
+      if (resp.ok && data && data.ok && data.audioBase64) {
+        return {
+          bytes: base64ToUint8(data.audioBase64),
+          mime: data.audioMime || 'audio/wav',
+          provider: data.voiceProvider || 'cloud'
+        };
+      }
+
+      const code = (data && (data.ttsError || data.error)) || ('HTTP_' + resp.status);
+      const err = new Error(code);
+      err.status = resp.status;
+      err.code = code;
+      if (resp.status === 403 || String(code).includes('INVALID_ORG_KEY') || String(code).includes('PREMIUM_REQUIRED')) {
+        err.fatal = true;
+      }
+      throw err;
+    }
+
+    // Parse PCM16 WAV payload so we can cleanly stitch sentences if a full paragraph ever times out
+    function parseWavPcm(wavBytes) {
+      if (wavBytes.length < 44) return null;
+      const dv = new DataView(wavBytes.buffer, wavBytes.byteOffset, wavBytes.byteLength);
+      if (dv.getUint32(0, false) !== 0x52494646) return null; // "RIFF"
+      const channels = dv.getUint16(22, true);
+      const sampleRate = dv.getUint32(24, true);
+      const bitsPerSample = dv.getUint16(34, true);
+      if (bitsPerSample !== 16) return null;
+      let pos = 12;
+      while (pos + 8 <= wavBytes.length) {
+        const chunkId = dv.getUint32(pos, false);
+        const chunkSize = dv.getUint32(pos + 4, true);
+        if (chunkId === 0x64617461) { // "data"
           return {
-            audioBase64: data.audioBase64,
-            audioMime: data.audioMime || 'audio/wav',
-            voiceProvider: data.voiceProvider || 'cloud'
+            sampleRate,
+            channels,
+            pcm: wavBytes.subarray(pos + 8, Math.min(wavBytes.length, pos + 8 + chunkSize))
           };
         }
-
-        const errMsg = (data && (data.error || data.ttsError)) || ('HTTP_' + resp.status);
-        if ((resp.status === 429 || String(errMsg).includes('429') || String(errMsg).includes('TIMEOUT')) && attempt === 0) {
-          await sleep(5000);
-          continue;
-        }
-        throw new Error(errMsg);
+        pos += 8 + chunkSize + (chunkSize % 2);
       }
-      throw new Error('השרת לא החזיר קובץ קול');
+      return null;
+    }
+
+    function stitchWavChunks(chunks, pauseMs = 280) {
+      const parsed = chunks.map((c) => parseWavPcm(c.bytes));
+      if (parsed.some((p) => !p)) return null;
+      const sr = parsed[0].sampleRate;
+      const ch = parsed[0].channels;
+      const pauseBytes = Math.round((sr * ch * 2 * pauseMs) / 1000);
+      const alignedPause = pauseBytes - (pauseBytes % (ch * 2));
+      let totalPcm = 0;
+      parsed.forEach((p, idx) => {
+        totalPcm += p.pcm.length;
+        if (idx < parsed.length - 1) totalPcm += alignedPause;
+      });
+      const out = new Uint8Array(44 + totalPcm);
+      const dv = new DataView(out.buffer);
+      const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) dv.setUint8(off + i, str.charCodeAt(i)); };
+      writeStr(0, 'RIFF');
+      dv.setUint32(4, 36 + totalPcm, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      dv.setUint32(16, 16, true);
+      dv.setUint16(20, 1, true);
+      dv.setUint16(22, ch, true);
+      dv.setUint32(24, sr, true);
+      dv.setUint32(28, sr * ch * 2, true);
+      dv.setUint16(32, ch * 2, true);
+      dv.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      dv.setUint32(40, totalPcm, true);
+
+      let cursor = 44;
+      parsed.forEach((p, idx) => {
+        out.set(p.pcm, cursor);
+        cursor += p.pcm.length;
+        if (idx < parsed.length - 1) cursor += alignedPause;
+      });
+      return out;
+    }
+
+    function splitIntoSentences(text) {
+      const parts = String(text || '')
+        .split(/(?<=[.!?])\s+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      return parts.length > 1 ? parts : [text];
+    }
+
+    async function callVoiceServerSmart(text, sceneId) {
+      const orgKey = detectOrgKey();
+      let lastErr = null;
+
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          return await fetchTtsRaw(text, orgKey);
+        } catch (err) {
+          lastErr = err;
+          if (err && err.fatal) throw err;
+          const msg = String((err && (err.code || err.message)) || '');
+
+          // If full paragraph timed out, split by sentences & stitch cleanly
+          if (msg.includes('TIMEOUT') || msg.includes('AbortError')) {
+            const sents = splitIntoSentences(text);
+            if (sents.length > 1) {
+              setSceneBadge(sceneId, 'מפצל למשפטים...', 'busy');
+              const chunks = [];
+              for (let k = 0; k < sents.length; k++) {
+                chunks.push(await fetchTtsRaw(sents[k], orgKey));
+                if (k < sents.length - 1) await sleep(1500);
+              }
+              const isMp3 = chunks.every((c) => String(c.mime).includes('mpeg') || String(c.mime).includes('mp3'));
+              if (isMp3) {
+                const total = chunks.reduce((a, c) => a + c.bytes.length, 0);
+                const merged = new Uint8Array(total);
+                let off = 0;
+                chunks.forEach((c) => { merged.set(c.bytes, off); off += c.bytes.length; });
+                return { bytes: merged, mime: 'audio/mpeg', provider: chunks[0].provider };
+              }
+              const stitched = stitchWavChunks(chunks);
+              if (stitched) return { bytes: stitched, mime: 'audio/wav', provider: chunks[0].provider };
+            }
+          }
+
+          if ((err.status === 429 || msg.includes('429') || msg.includes('RATE_LIMITED')) && attempt === 0) {
+            setSceneBadge(sceneId, 'ממתין 15 שנ׳...', 'busy');
+            setGlobalStatus('⏳ עומס זמני בשרת הקול — ממתין 15 שניות ומנסה שוב אוטומטית...', 'info');
+            await sleep(15000);
+            continue;
+          }
+          throw err;
+        }
+      }
+      throw lastErr || new Error('UNKNOWN_TTS_ERROR');
     }
 
     async function generateSingleScene(id) {
       const txtEl = document.getElementById('txt-' + id);
       const text = txtEl ? txtEl.value.trim() : '';
-      if (!text) return false;
+      if (!text) return { ok: false, fatal: false, error: 'טקסט ריק' };
 
       const genBtn = document.getElementById('gen-' + id);
       if (genBtn) genBtn.disabled = true;
+      setSceneError(id, '');
       setSceneBadge(id, 'מייצר קול...', 'busy');
 
       try {
-        const res = await callVoiceServer(text);
-        const bytes = base64ToUint8(res.audioBase64);
-        const isMp3 = String(res.audioMime || '').toLowerCase().includes('mpeg') || String(res.audioMime || '').toLowerCase().includes('mp3');
+        const res = await callVoiceServerSmart(text, id);
+        const isMp3 = String(res.mime || '').toLowerCase().includes('mpeg') || String(res.mime || '').toLowerCase().includes('mp3');
         const ext = isMp3 ? 'mp3' : 'wav';
-        const blob = new Blob([bytes], { type: res.audioMime || (isMp3 ? 'audio/mpeg' : 'audio/wav') });
+        const blob = new Blob([res.bytes], { type: res.mime || (isMp3 ? 'audio/mpeg' : 'audio/wav') });
 
         if (generatedFiles[id] && generatedFiles[id].url) {
           URL.revokeObjectURL(generatedFiles[id].url);
         }
         const url = URL.createObjectURL(blob);
-        generatedFiles[id] = { bytes, mime: blob.type, ext, url, provider: res.voiceProvider };
+        generatedFiles[id] = { bytes: res.bytes, mime: blob.type, ext, url, provider: res.provider };
 
         const wrap = document.getElementById('audio-wrap-' + id);
         if (wrap) {
@@ -272,13 +484,15 @@
         const dlBtn = document.getElementById('dl-' + id);
         if (dlBtn) dlBtn.disabled = false;
 
-        setSceneBadge(id, '✅ מוכן להשמעה', 'done');
+        setSceneBadge(id, `✅ מוכן (${res.provider})`, 'done');
         updateZipButton();
-        return true;
+        return { ok: true, fatal: false, error: '' };
       } catch (err) {
+        const rawMsg = (err && (err.code || err.message)) ? String(err.code || err.message) : String(err);
+        const friendly = explainServerError(rawMsg);
         setSceneBadge(id, 'שגיאה', 'err');
-        setGlobalStatus('שגיאה ביצירת ' + id + ': ' + (err && err.message ? err.message : err), 'err');
-        return false;
+        setSceneError(id, friendly);
+        return { ok: false, fatal: Boolean(err && err.fatal), error: friendly };
       } finally {
         if (genBtn) genBtn.disabled = false;
       }
@@ -291,21 +505,39 @@
       if (btnAll) btnAll.disabled = true;
 
       let okCount = 0;
+      let lastErrorMsg = '';
       for (let i = 0; i < SCENES.length; i++) {
         const s = SCENES[i];
+        if (generatedFiles[s.id]) {
+          okCount++;
+          continue;
+        }
         setGlobalStatus(`🎙️ מייצר ${s.title} (${i + 1} מתוך ${SCENES.length})...`, 'info');
-        const ok = await generateSingleScene(s.id);
-        if (ok) okCount++;
+        const res = await generateSingleScene(s.id);
+        if (res.ok) {
+          okCount++;
+        } else {
+          lastErrorMsg = res.error;
+          if (res.fatal) {
+            setGlobalStatus(`נעצר בסצנה ${i + 1}:\n${res.error}`, 'err');
+            if (btnAll) btnAll.disabled = false;
+            isRunningBatch = false;
+            return;
+          }
+        }
         if (i < SCENES.length - 1) {
-          setGlobalStatus(`⏳ ממתין 3 שניות לפני הסצנה הבאה (${i + 1}/${SCENES.length} הושלמו)...`, 'info');
-          await sleep(3000);
+          setGlobalStatus(`⏳ ממתין 4 שניות לפני הסצנה הבאה (${okCount}/${SCENES.length} מוכנים)...`, 'info');
+          await sleep(4000);
         }
       }
 
       if (okCount === SCENES.length) {
-        setGlobalStatus('✅ כל 6 קבצי הקריינות מוכנים! אפשר להקשיב לכל אחד, ואז ללחוץ על "הורד את כל 6 הקבצים (ZIP אחד למיוז)".', 'ok');
+        setGlobalStatus('✅ כל 6 קבצי הקריינות מוכנים! הקשב לכל אחד, ואז לחץ "הורד את כל 6 הקבצים (ZIP אחד למיוז)".', 'ok');
       } else {
-        setGlobalStatus(`נוצרו ${okCount} מתוך ${SCENES.length} סצנות. אפשר ללחוץ "צור סצנה זו" רק על מה שחסר.`, 'err');
+        setGlobalStatus(
+          `נוצרו ${okCount} מתוך ${SCENES.length} סצנות.\nסיבת השגיאה האחרונה: ${lastErrorMsg || 'לא ידועה'}`,
+          'err'
+        );
       }
 
       if (btnAll) btnAll.disabled = false;
@@ -331,7 +563,7 @@
       downloadBlob(new Blob([item.bytes], { type: item.mime }), `${id}.${item.ext}`);
     }
 
-    // ==================== PURE-JS STANDARD ZIP BUILDER (ZERO DEPENDENCIES) ====================
+    // ==================== PURE-JS STANDARD ZIP BUILDER ====================
     const CRC_TABLE = (() => {
       const t = new Uint32Array(256);
       for (let i = 0; i < 256; i++) {
@@ -367,7 +599,7 @@
         lv.setUint32(0, 0x04034b50, true);
         lv.setUint16(4, 20, true);
         lv.setUint16(6, 0, true);
-        lv.setUint16(8, 0, true); // store
+        lv.setUint16(8, 0, true);
         lv.setUint16(10, 0, true);
         lv.setUint16(12, 0, true);
         lv.setUint32(14, crc, true);
@@ -425,13 +657,10 @@
       const entries = [];
       for (const s of SCENES) {
         const item = generatedFiles[s.id];
-        if (item) {
-          entries.push({ name: `${s.id}.${item.ext}`, bytes: item.bytes });
-        }
+        if (item) entries.push({ name: `${s.id}.${item.ext}`, bytes: item.bytes });
       }
       if (!entries.length) return;
-      const zipBlob = buildZipBlob(entries);
-      downloadBlob(zipBlob, 'multiorder-voiceover-6-scenes.zip');
+      downloadBlob(buildZipBlob(entries), 'multiorder-voiceover-6-scenes.zip');
     }
 
     function copyMusePrompt() {
@@ -481,6 +710,7 @@ https://mmmiki10.github.io/multiorder/
     }
 
     renderScenes();
+    updateConnectionBanner();
   </script>
 </body>
 </html>
