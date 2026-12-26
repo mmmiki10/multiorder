@@ -256,6 +256,8 @@ let deletedTicketsTrash = [];
 let upcomingSchedule = [];
 let scheduleEditUnlocked = false;
 let scheduleBannerCollapsed = true;
+let expandedScheduleItemIds = new Set();
+let expandedScheduleSubGardenKeys = new Set();
 let workMaterialsCatalogExpanded = false;
 let customMaterialsList = [];
 let editingScheduleItemId = null;
@@ -12252,6 +12254,8 @@ function initUpcomingScheduleFormDefaults() {
   if (timeInp) timeInp.value = '';
   const notesInp = document.getElementById('usNotesInput');
   if (notesInp) notesInp.value = '';
+  const autoCb = document.getElementById('usAutoOpenTicketCheckbox');
+  if (autoCb) autoCb.checked = false;
 
   populateUsFormGardens();
   populateUsFormAssignees();
@@ -12531,9 +12535,9 @@ function syncUsAutoTicketBoxUi() {
   if (existingBanner) existingBanner.classList.add('hidden');
   if (cbLabel) cbLabel.classList.remove('hidden');
 
-  // Default ON when an institution is selected and no existing open ticket is checked; OFF when scheduling existing ticket(s)
+  // Default OFF so adding a site/garden to the schedule does not automatically open a ticket unless explicitly checked
   if (!usAutoTicketUserTouched) {
-    cb.checked = (usDraftTicketIds.size === 0);
+    cb.checked = false;
   }
 
   if (fieldsRow) fieldsRow.classList.toggle('hidden', !cb.checked);
@@ -12554,8 +12558,8 @@ function syncUsAutoTicketBoxUi() {
         : '✨ בשמירה תיפתח קריאה חדשה למוסד שנבחר ותקושר ללו״ז (סימון ״בוצע״ יסגור את שתיהן יחד).';
     } else {
       hint.textContent = usDraftTicketIds.size > 0
-        ? 'ℹ️ נבחרו כבר קריאות קיימות — סמן כאן רק אם ברצונך לפתוח בנוסף קריאה חדשה.'
-        : 'לא תיפתח קריאה במאגר — יישמר רק כמשימה בלו״ז.';
+        ? 'ℹ️ נבחרו כבר קריאות קיימות — סמן V כאן רק אם ברצונך לפתוח בנוסף קריאה חדשה.'
+        : 'לא תיפתח קריאה במאגר — יישמר בלו״ז בלבד (סמן V רק אם תרצה לפתוח גם קריאה חדשה).';
     }
   }
 
@@ -13087,15 +13091,83 @@ function openTicketFromUpcomingSchedule(ticketId) {
   }
 }
 
+function getScheduleTownGardens(townName, regionName = '') {
+  const tNorm = normalizeSearchText(townName || '');
+  if (!tNorm) return [];
+  const allSearchable = getAllSearchableGardens();
+  let matched = allSearchable.filter(g => normalizeSearchText(g.town || '') === tNorm);
+  if (regionName) {
+    const inReg = matched.filter(g => g.region === regionName);
+    if (inReg.length) matched = inReg;
+  }
+  return matched
+    .map(g => {
+      const activeTks = sortTicketsByMode(getActiveTicketsForGardenObj(g), 'priority_desc');
+      const urgentCount = activeTks.filter(t => t.priority === 'דחופה').length;
+      return { garden: g, title: gardenDisplayTitle(g), activeTickets: activeTks, urgentCount };
+    })
+    .sort((a, b) => {
+      if (b.urgentCount !== a.urgentCount) return b.urgentCount - a.urgentCount;
+      if (b.activeTickets.length !== a.activeTickets.length) return b.activeTickets.length - a.activeTickets.length;
+      return a.title.localeCompare(b.title, 'he');
+    });
+}
+
+function toggleScheduleItemExpand(itemId) {
+  if (!itemId) return;
+  if (expandedScheduleItemIds.has(itemId)) expandedScheduleItemIds.delete(itemId);
+  else expandedScheduleItemIds.add(itemId);
+  renderUpcomingScheduleTopBanner();
+  const usModal = document.getElementById('upcomingScheduleModal');
+  if (usModal && !usModal.classList.contains('hidden')) {
+    renderUpcomingScheduleModalList();
+  }
+}
+
+function toggleScheduleSubGardenExpand(subKey) {
+  if (!subKey) return;
+  if (expandedScheduleSubGardenKeys.has(subKey)) expandedScheduleSubGardenKeys.delete(subKey);
+  else expandedScheduleSubGardenKeys.add(subKey);
+  renderUpcomingScheduleTopBanner();
+  const usModal = document.getElementById('upcomingScheduleModal');
+  if (usModal && !usModal.classList.contains('hidden')) {
+    renderUpcomingScheduleModalList();
+  }
+}
+
+function openNewTicketFromUpcomingSchedule(gardenId, label, town, region) {
+  closeUpcomingScheduleModal();
+  if (typeof openNewTicketForGarden === 'function') {
+    openNewTicketForGarden(gardenId, label, town, region);
+  }
+}
+
 function buildScheduleItemCardHtml(item, options = {}) {
   const compact = Boolean(options.compact);
   const canEdit = Boolean(options.canEdit);
   const canOpenTicket = editMode !== 'teacher';
+  const en = isEnUi();
 
-  const gObj = item.gardenId ? gardensList.find(g => g.id === item.gardenId) : null;
+  const realGardenObj = item.gardenId ? gardensList.find(g => g.id === item.gardenId) : null;
+  const gObj = realGardenObj || (item.gardenId ? getAllSearchableGardens().find(g => g.id === item.gardenId) : null);
   const instTitle = gObj ? gardenDisplayTitle(gObj) : (item.gardenName || '');
   const nav = (gObj || instTitle || item.town) ? buildNavigationInfo(gObj, instTitle, (gObj && gObj.town) || item.town) : null;
-  const inRoute = (gObj && gObj.id) ? isGardenInDailyRoute(gObj.id) : false;
+  const inRoute = (realGardenObj && realGardenObj.id) ? isGardenInDailyRoute(realGardenObj.id) : false;
+  const canDailyRoute = (!window.BillingEngine || window.BillingEngine.hasFeature('daily_route'));
+
+  const isTownOnlyItem = !instTitle && Boolean(item.town);
+  const isItemExpanded = expandedScheduleItemIds.has(item.id);
+  const linkedIdsSet = new Set((item.ticketIds || []).map(x => String(x || '')));
+
+  // Town buildings list (when a whole town is scheduled)
+  const townGardens = (isTownOnlyItem && canOpenTicket) ? getScheduleTownGardens(item.town, item.region) : [];
+  const totalTownActiveTickets = townGardens.reduce((sum, x) => sum + x.activeTickets.length, 0);
+  const totalTownUrgentTickets = townGardens.reduce((sum, x) => sum + x.urgentCount, 0);
+
+  // Open tickets at a specific scheduled site (that aren't already shown in linkedTicketsHtml)
+  const siteExtraOpenTickets = (!isTownOnlyItem && canOpenTicket && gObj)
+    ? sortTicketsByMode(getActiveTicketsForGardenObj(gObj).filter(t => !linkedIdsSet.has(String(t.id))), 'priority_desc')
+    : [];
 
   const linkedTicketsHtml = (item.ticketIds && item.ticketIds.length)
     ? `<div class="space-y-1 mt-1.5">
@@ -13118,6 +13190,101 @@ function buildScheduleItemCardHtml(item, options = {}) {
       </div>`
     : '';
 
+  // Expanded buildings list for a scheduled town
+  let expandedTownHtml = '';
+  if (isTownOnlyItem && canOpenTicket && isItemExpanded) {
+    if (!townGardens.length) {
+      expandedTownHtml = `
+        <div class="mt-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[11px] font-semibold text-slate-500">
+          ${en ? `No sites registered under "${escapeHtml(item.town)}".` : `לא נמצאו מבנים רשומים תחת היישוב "${escapeHtml(item.town)}".`}
+        </div>`;
+    } else {
+      expandedTownHtml = `
+        <div class="mt-2 pt-2 border-t border-indigo-100 space-y-1.5">
+          <div class="flex items-center justify-between text-[10px] font-extrabold text-indigo-900 px-0.5">
+            <span>🏢 ${en ? `Buildings in ${escapeHtml(item.town)} (${townGardens.length})` : `מבנים ביישוב ${escapeHtml(item.town)} (${townGardens.length})`}</span>
+            <span class="text-slate-500">${en ? 'Tap a building to view open tickets' : 'לחץ על מבנה לצפייה בקריאות'}</span>
+          </div>
+          ${townGardens.map(entry => {
+            const g = entry.garden;
+            const subKey = `${item.id}::${g.id}`;
+            const subExpanded = expandedScheduleSubGardenKeys.has(subKey);
+            const gNav = buildNavigationInfo(g, entry.title, g.town);
+            const isRealG = Boolean(g.id && !String(g.id).startsWith('tk:'));
+            const gInRoute = isRealG ? isGardenInDailyRoute(g.id) : false;
+            const tkCount = entry.activeTickets.length;
+
+            let subTicketsHtml = '';
+            if (subExpanded) {
+              if (tkCount > 0) {
+                subTicketsHtml = `
+                  <div class="mt-1.5 pt-1.5 border-t border-slate-200/80 space-y-1">
+                    ${entry.activeTickets.map(tk => `
+                      <div onclick="event.stopPropagation(); openTicketFromUpcomingSchedule('${escapeAttr(tk.id)}')" class="cursor-pointer hover:bg-teal-50 flex items-center justify-between gap-1.5 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-[11px] transition">
+                        <div class="min-w-0 flex items-center gap-1.5">
+                          <span class="font-extrabold text-teal-800 shrink-0">${escapeHtml(tk.id)}</span>
+                          ${priorityBadge(tk.priority)}
+                          <span class="font-bold text-slate-900 truncate">${escapeHtml(tk.title)}</span>
+                        </div>
+                        <span class="shrink-0 text-[10px] font-extrabold text-amber-800">${escapeHtml(moStatusLbl(tk.status))}</span>
+                      </div>
+                    `).join('')}
+                  </div>`;
+              } else {
+                subTicketsHtml = `
+                  <div class="mt-1.5 pt-1.5 border-t border-slate-200/80 flex items-center justify-between gap-2 text-[11px]">
+                    <span class="font-semibold text-slate-500">${en ? 'No open tickets at this site.' : 'אין קריאות פתוחות במבנה זה.'}</span>
+                    ${canOpenTickets() ? `<button type="button" onclick="event.stopPropagation(); openNewTicketFromUpcomingSchedule('${escapeAttr(isRealG ? g.id : '')}', '${escapeAttr(entry.title)}', '${escapeAttr(g.town || item.town)}', '${escapeAttr(g.region || item.region)}')" class="shrink-0 bg-teal-700 hover:bg-teal-800 text-white text-[10px] font-extrabold px-2 py-1 rounded-lg transition">+ ${en ? 'New Ticket' : 'פתח קריאה'}</button>` : ''}
+                  </div>`;
+              }
+            }
+
+            return `
+              <div class="rounded-xl border ${entry.urgentCount > 0 ? 'border-rose-300 bg-rose-50/35' : (tkCount > 0 ? 'border-teal-200 bg-teal-50/35' : 'border-slate-200 bg-slate-50/80')} px-2.5 py-2">
+                <div onclick="event.stopPropagation(); toggleScheduleSubGardenExpand('${escapeAttr(subKey)}')" class="flex items-center justify-between gap-2 cursor-pointer select-none">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-xs font-extrabold text-slate-900">${moSiteIcon()} ${escapeHtml(entry.title)}</span>
+                      ${g.address ? `<span class="text-[10px] font-semibold text-slate-500 truncate">• ${escapeHtml(g.address)}</span>` : ''}
+                    </div>
+                    <div class="flex items-center gap-1.5 flex-wrap mt-1">
+                      <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${tkCount > 0 ? 'bg-teal-100 text-teal-900' : 'bg-slate-200/80 text-slate-600'}">${tkCount > 0 ? (en ? `${tkCount} open` : `${tkCount} פתוחות`) : (en ? 'No open tickets' : 'ללא פתוחות')}</span>
+                      ${entry.urgentCount > 0 ? `<span class="text-[10px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200 px-1.5 py-0.5 rounded-full">🔴 ${entry.urgentCount} ${en ? 'urgent' : (entry.urgentCount === 1 ? 'דחופה' : 'דחופות')}</span>` : ''}
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    ${gNav ? `<a href="${gNav.wazeUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="נווט ב-Waze" class="w-6 h-6 rounded-md bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 text-[11px] flex items-center justify-center">🧭</a>` : ''}
+                    ${(isRealG && canDailyRoute) ? `<button type="button" onclick="event.stopPropagation(); toggleGardenInDailyRoute('${escapeAttr(g.id)}'); renderUpcomingScheduleTopBanner(); renderUpcomingScheduleModalList();" title="${gInRoute ? `ב${moLbl('routeShort', 'מסלול')} היום` : `הוסף ל${moLbl('routeShort', 'מסלול')} היום`}" class="w-6 h-6 rounded-md border text-[11px] flex items-center justify-center ${gInRoute ? 'bg-teal-700 text-white border-teal-700' : 'bg-white hover:bg-teal-50 text-teal-900 border-slate-200'}">🚐</button>` : ''}
+                    <span class="w-6 h-6 rounded-md bg-white border border-slate-200 text-slate-700 text-[10px] font-extrabold flex items-center justify-center">${subExpanded ? '▼' : (en ? '▶' : '◀')}</span>
+                  </div>
+                </div>
+                ${subTicketsHtml}
+              </div>
+            `;
+          }).join('')}
+        </div>`;
+    }
+  }
+
+  // Expanded open tickets list for a specific scheduled site/garden
+  let expandedSiteOpenTicketsHtml = '';
+  if (!isTownOnlyItem && canOpenTicket && isItemExpanded && siteExtraOpenTickets.length > 0) {
+    expandedSiteOpenTicketsHtml = `
+      <div class="mt-2 pt-2 border-t border-indigo-100 space-y-1">
+        <div class="text-[10px] font-extrabold text-teal-900 px-0.5">📋 ${en ? `Open tickets at site (${siteExtraOpenTickets.length})` : `קריאות פתוחות במבנה (${siteExtraOpenTickets.length})`}:</div>
+        ${siteExtraOpenTickets.map(tk => `
+          <div onclick="event.stopPropagation(); openTicketFromUpcomingSchedule('${escapeAttr(tk.id)}')" class="cursor-pointer hover:bg-teal-50 flex items-center justify-between gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-[11px] transition">
+            <div class="min-w-0 flex items-center gap-1.5">
+              <span class="font-extrabold text-teal-800 shrink-0">${escapeHtml(tk.id)}</span>
+              ${priorityBadge(tk.priority)}
+              <span class="font-bold text-slate-900 truncate">${escapeHtml(tk.title)}</span>
+            </div>
+            <span class="shrink-0 text-[10px] font-extrabold text-amber-800">${escapeHtml(moStatusLbl(tk.status))}</span>
+          </div>
+        `).join('')}
+      </div>`;
+  }
+
   return `
     <div class="rounded-xl border-2 ${item.done ? 'bg-emerald-50/60 border-emerald-300 opacity-80' : 'bg-white border-indigo-200/90 shadow-2xs'} ${compact ? 'p-2.5' : 'p-3'} space-y-1.5">
       <div class="flex items-start justify-between gap-2">
@@ -13129,13 +13296,20 @@ function buildScheduleItemCardHtml(item, options = {}) {
             ${item.done ? '<span class="text-[10px] font-extrabold bg-emerald-600 text-white px-2 py-0.5 rounded-full">✅ בוצע</span>' : ''}
           </div>
           ${instTitle ? `
-            <div class="flex items-center gap-1.5 flex-wrap mt-1">
+            <div ${canOpenTicket && siteExtraOpenTickets.length > 0 ? `onclick="event.stopPropagation(); toggleScheduleItemExpand('${escapeAttr(item.id)}')" class="flex items-center gap-1.5 flex-wrap mt-1 cursor-pointer select-none"` : 'class="flex items-center gap-1.5 flex-wrap mt-1"'}>
               <span class="text-xs sm:text-sm font-extrabold ${item.done ? 'line-through text-slate-500' : 'text-slate-900'}">${moSiteIcon()} ${escapeHtml(instTitle)}</span>
               ${gardenAddressBadgeHtml(gObj, item.town, item.address)}
+              ${(canOpenTicket && siteExtraOpenTickets.length > 0) ? `<span class="text-[10px] font-extrabold bg-teal-100 hover:bg-teal-200 text-teal-900 border border-teal-300 px-2 py-0.5 rounded-full transition">📋 ${siteExtraOpenTickets.length} ${en ? 'open' : 'פתוחות'} ${isItemExpanded ? '▼' : (en ? '▶' : '◀')}</span>` : ''}
             </div>
           ` : (item.town ? `
-            <div class="flex items-center gap-1.5 flex-wrap mt-1">
-              <span class="text-xs sm:text-sm font-extrabold ${item.done ? 'line-through text-slate-500' : 'text-slate-900'}">🏘️ ${isEnUi() ? 'City:' : 'יישוב'} ${escapeHtml(item.town)}</span>
+            <div ${canOpenTicket ? `onclick="event.stopPropagation(); toggleScheduleItemExpand('${escapeAttr(item.id)}')" class="mt-1.5 flex items-center justify-between gap-2 bg-indigo-50/80 hover:bg-indigo-100/80 border border-indigo-200 rounded-xl px-2.5 py-1.5 cursor-pointer select-none transition"` : 'class="flex items-center gap-1.5 flex-wrap mt-1"'}>
+              <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                <span class="text-xs sm:text-sm font-extrabold ${item.done ? 'line-through text-slate-500' : 'text-indigo-950'}">🏘️ ${en ? 'City:' : 'יישוב'} ${escapeHtml(item.town)}</span>
+                ${canOpenTicket ? `<span class="text-[10px] font-extrabold bg-white text-indigo-900 border border-indigo-200 px-1.5 py-0.5 rounded-full">${townGardens.length} ${en ? 'sites' : 'מבנים'}</span>` : ''}
+                ${(canOpenTicket && totalTownActiveTickets > 0) ? `<span class="text-[10px] font-extrabold bg-teal-100 text-teal-900 border border-teal-200 px-1.5 py-0.5 rounded-full">${totalTownActiveTickets} ${en ? 'open' : 'פתוחות'}</span>` : ''}
+                ${(canOpenTicket && totalTownUrgentTickets > 0) ? `<span class="text-[10px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200 px-1.5 py-0.5 rounded-full">🔴 ${totalTownUrgentTickets}</span>` : ''}
+              </div>
+              ${canOpenTicket ? `<span class="text-xs font-extrabold text-indigo-800 shrink-0">${isItemExpanded ? '▼' : (en ? '▶' : '◀')}</span>` : ''}
             </div>
           ` : '')}
           ${item.notes ? `<div class="text-xs font-bold ${item.done ? 'line-through text-slate-500' : 'text-slate-700'} mt-1">📝 ${escapeHtml(item.notes)}</div>` : ''}
@@ -13144,10 +13318,13 @@ function buildScheduleItemCardHtml(item, options = {}) {
 
         <div class="flex items-center gap-1 shrink-0">
           ${(canOpenTicket && nav) ? `<a href="${nav.wazeUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="נווט ב-Waze" class="w-7 h-7 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 text-xs font-extrabold flex items-center justify-center">🧭</a>` : ''}
-          ${(canOpenTicket && gObj && gObj.id) ? `<button type="button" onclick="event.stopPropagation(); toggleGardenInDailyRoute('${escapeAttr(gObj.id)}'); renderUpcomingScheduleTopBanner(); renderUpcomingScheduleModalList();" title="${inRoute ? `ב${moLbl('routeShort', 'מסלול')} היום` : `הוסף ל${moLbl('routeShort', 'מסלול')} היום`}" class="w-7 h-7 rounded-lg border text-xs font-extrabold flex items-center justify-center ${inRoute ? 'bg-teal-700 text-white border-teal-700' : 'bg-slate-50 hover:bg-teal-50 text-teal-900 border-slate-200'}">🚐</button>` : ''}
+          ${(canOpenTicket && realGardenObj && realGardenObj.id && canDailyRoute) ? `<button type="button" onclick="event.stopPropagation(); toggleGardenInDailyRoute('${escapeAttr(realGardenObj.id)}'); renderUpcomingScheduleTopBanner(); renderUpcomingScheduleModalList();" title="${inRoute ? `ב${moLbl('routeShort', 'מסלול')} היום` : `הוסף ל${moLbl('routeShort', 'מסלול')} היום`}" class="w-7 h-7 rounded-lg border text-xs font-extrabold flex items-center justify-center ${inRoute ? 'bg-teal-700 text-white border-teal-700' : 'bg-slate-50 hover:bg-teal-50 text-teal-900 border-slate-200'}">🚐</button>` : ''}
           ${(canOpenTicket || canEdit) ? `<button type="button" onclick="event.stopPropagation(); toggleUpcomingScheduleItemDone('${escapeAttr(item.id)}')" title="${item.done ? 'החזר לפעיל' : 'סמן כבוצע'}" class="w-7 h-7 rounded-lg border text-xs font-extrabold flex items-center justify-center ${item.done ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'}">✓</button>` : ''}
         </div>
       </div>
+
+      ${expandedTownHtml}
+      ${expandedSiteOpenTicketsHtml}
 
       ${canEdit ? `
         <div class="flex items-center justify-end gap-1.5 pt-1.5 border-t border-slate-100">

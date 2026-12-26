@@ -3612,18 +3612,18 @@
             <div id="usExistingAutoTicketBanner" class="hidden text-[11px] font-extrabold text-teal-950 bg-white border border-teal-300 rounded-lg px-2.5 py-2 leading-snug"></div>
 
             <label id="usAutoOpenTicketLabel" class="flex items-start gap-2 cursor-pointer select-none">
-              <input id="usAutoOpenTicketCheckbox" type="checkbox" checked onchange="onUsAutoTicketCheckboxChange()" class="mt-0.5 w-4 h-4 accent-emerald-700 shrink-0 cursor-pointer" />
+              <input id="usAutoOpenTicketCheckbox" type="checkbox" onchange="onUsAutoTicketCheckboxChange()" class="mt-0.5 w-4 h-4 accent-emerald-700 shrink-0 cursor-pointer" />
               <div class="min-w-0 flex-1">
                 <div class="text-xs font-extrabold text-emerald-950">📋 פתח אוטומטית <span data-lbl="taskShort">משימה</span> במאגר עבור תכנון זה</div>
                 <div id="usAutoTicketHint" class="text-[11px] font-semibold text-emerald-900/90 leading-snug mt-0.5">
-                  בשמירה תיפתח משימה ותקושר ללו״ז (סימון ״בוצע״ יסגור את שתיהן יחד).
+                  לא תיפתח קריאה במאגר — יישמר בלו״ז בלבד (סמן V רק אם תרצה לפתוח גם קריאה חדשה).
                 </div>
               </div>
             </label>
 
             <div id="usAutoTicketDupHint" class="hidden bg-amber-100/90 border border-amber-300 text-amber-950 rounded-lg px-2.5 py-1.5 text-[11px] font-bold leading-snug"></div>
 
-            <div id="usAutoTicketFieldsRow" class="grid grid-cols-2 gap-2 pt-1 border-t border-emerald-200/80">
+            <div id="usAutoTicketFieldsRow" class="hidden grid grid-cols-2 gap-2 pt-1 border-t border-emerald-200/80">
               <div>
                 <label for="usAutoTicketCategory" class="block text-[10px] font-extrabold text-emerald-950 mb-0.5">קטגוריה:</label>
                 <select id="usAutoTicketCategory" onchange="usAutoTicketCatTouched = true" class="w-full bg-white border border-emerald-300 rounded-lg px-2 py-1.5 text-xs font-bold text-slate-900 outline-none">
@@ -4041,11 +4041,11 @@
 
   <script src="app-config.js?v=multiorder-v36"></script>
   <script src="i18n.js?v=multiorder-v36"></script>
-  <script src="tenant-engine.js?v=multiorder-v54"></script>
-  <script src="billing-engine.js?v=multiorder-v54"></script>
-  <script src="app-core.js?v=multiorder-v54"></script>
-  <script src="app-features.js?v=multiorder-v54"></script>
-  <script src="boris.js?v=multiorder-v54"></script>
+  <script src="tenant-engine.js?v=multiorder-v55"></script>
+  <script src="billing-engine.js?v=multiorder-v55"></script>
+  <script src="app-core.js?v=multiorder-v55"></script>
+  <script src="app-features.js?v=multiorder-v55"></script>
+  <script src="boris.js?v=multiorder-v55"></script>
 
   <!-- ==================== FLOATING DOUBLE-SWIPE / BACK EXIT TOAST ==================== -->
   <div id="exitAppToastBar" class="hidden fixed bottom-24 left-4 right-4 z-[80] max-w-sm mx-auto pointer-events-none">
