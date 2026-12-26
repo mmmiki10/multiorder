@@ -2319,7 +2319,7 @@ function completeGateLogin(targetMode, enteredPin = '') {
   resetAllCollapsibleStatesToMinimized();
   isAuthenticatedSession = true;
   editMode = targetMode;
-  scheduleEditUnlocked = (editMode === 'manager') || hasSavedSchedulePinUnlock();
+  scheduleEditUnlocked = false;
   try {
     orgSessionRemove(SESSION_MANUAL_LOCK_KEY);
     orgSessionSet(SESSION_AUTH_KEY, '1');
@@ -2347,7 +2347,7 @@ function initEditModeState() {
   if (window.TenantEngine && window.TenantEngine.isGuestMode && window.TenantEngine.isGuestMode()) {
     isAuthenticatedSession = true;
     editMode = 'manager';
-    scheduleEditUnlocked = true;
+    scheduleEditUnlocked = false;
     applyGateVisibility();
     updateEditModeUi();
     return;
@@ -2393,7 +2393,7 @@ function initEditModeState() {
     if (savedAuth && (savedMode === 'manager' || savedMode === 'teacher' || savedMode === 'view')) {
       isAuthenticatedSession = true;
       editMode = savedMode;
-      scheduleEditUnlocked = (editMode === 'manager') || hasSavedSchedulePinUnlock();
+      scheduleEditUnlocked = false;
       if (persisted && persisted.mode === editMode && persisted.pin === getExpectedPinForEditMode(editMode)) {
         rememberUnlockedRole(editMode, persisted.pin);
       } else if (!isRoleDirectlyRemembered(editMode)) {
@@ -2402,7 +2402,7 @@ function initEditModeState() {
     } else if (persisted && persisted.pin === getExpectedPinForEditMode(persisted.mode)) {
       isAuthenticatedSession = true;
       editMode = persisted.mode;
-      scheduleEditUnlocked = (editMode === 'manager') || hasSavedSchedulePinUnlock();
+      scheduleEditUnlocked = false;
       orgSessionSet(SESSION_AUTH_KEY, '1');
       orgSessionSet(SESSION_EDIT_MODE_KEY, editMode);
       rememberUnlockedRole(editMode, persisted.pin);
@@ -2410,7 +2410,7 @@ function initEditModeState() {
       // Business owner already signed in with Google/Email -> enter workspace directly without PIN friction
       isAuthenticatedSession = true;
       editMode = 'manager';
-      scheduleEditUnlocked = true;
+      scheduleEditUnlocked = false;
       orgSessionSet(SESSION_AUTH_KEY, '1');
       orgSessionSet(SESSION_EDIT_MODE_KEY, 'manager');
       savePersistentAuth('manager', currentManagerPin);
@@ -2872,7 +2872,7 @@ function completePinUnlock(targetMode, enteredPin = '', rememberDirect = true) {
   resetAllCollapsibleStatesToMinimized();
   isAuthenticatedSession = true;
   editMode = targetMode;
-  scheduleEditUnlocked = (editMode === 'manager') || hasSavedSchedulePinUnlock();
+  scheduleEditUnlocked = false;
   try {
     orgSessionRemove(SESSION_MANUAL_LOCK_KEY);
     orgSessionSet(SESSION_AUTH_KEY, '1');
@@ -11956,7 +11956,6 @@ function hasSavedSchedulePinUnlock() {
 
 function openSchedulePinModal(afterUnlockFn = null) {
   if (isManagerMode() || hasSavedSchedulePinUnlock()) {
-    scheduleEditUnlocked = true;
     updateUpcomingScheduleMenuUi();
     if (typeof afterUnlockFn === 'function') afterUnlockFn();
     else openUpcomingScheduleModal(true);
@@ -11977,7 +11976,6 @@ function closeSchedulePinModal() {
 }
 
 function completeSchedulePinUnlock(enteredPin = '') {
-  scheduleEditUnlocked = true;
   const pinToStore = String(enteredPin || getActiveScheduleEditPin()).trim();
   try {
     orgStorageSet(STORAGE_KEY_PERSISTENT_SCHEDULE_UNLOCK, pinToStore);
@@ -12049,22 +12047,19 @@ function lockScheduleEditMode(clearSavedAuth = false) {
 
 function openUpcomingScheduleFromMenu() {
   if (window.BillingEngine && !window.BillingEngine.canUseFeature('upcoming_schedule', true)) return;
-  scheduleEditUnlocked = isManagerMode() || hasSavedSchedulePinUnlock();
-  if (editMode === 'teacher' && !scheduleEditUnlocked) {
-    openSchedulePinModal();
+  if (editMode === 'teacher' && !hasSavedSchedulePinUnlock()) {
+    openSchedulePinModal(() => openUpcomingScheduleModal(false));
     return;
   }
-  openUpcomingScheduleModal(scheduleEditUnlocked);
+  openUpcomingScheduleModal(false);
 }
 
 function openUpcomingScheduleEditFlow() {
   if (isManagerMode() || hasSavedSchedulePinUnlock()) {
-    scheduleEditUnlocked = true;
     openUpcomingScheduleModal(true);
     return;
   }
   openSchedulePinModal(() => {
-    scheduleEditUnlocked = true;
     openUpcomingScheduleModal(true);
   });
 }
@@ -12093,14 +12088,15 @@ function handleScheduleEditToggleBtn() {
 
 function openUpcomingScheduleModal(ensureEditMode = false) {
   if (window.BillingEngine && !window.BillingEngine.canUseFeature('upcoming_schedule', true)) return;
-  if (isManagerMode() || hasSavedSchedulePinUnlock()) {
-    scheduleEditUnlocked = true;
-  } else if (ensureEditMode) {
-    openSchedulePinModal(() => {
+  if (ensureEditMode) {
+    if (isManagerMode() || hasSavedSchedulePinUnlock()) {
       scheduleEditUnlocked = true;
-      openUpcomingScheduleModal(true);
-    });
-    return;
+    } else {
+      openSchedulePinModal(() => {
+        openUpcomingScheduleModal(true);
+      });
+      return;
+    }
   } else {
     scheduleEditUnlocked = false;
   }
@@ -12115,7 +12111,9 @@ function openUpcomingScheduleModal(ensureEditMode = false) {
 
 function closeUpcomingScheduleModal() {
   document.getElementById('upcomingScheduleModal')?.classList.add('hidden');
+  scheduleEditUnlocked = false;
   editingScheduleItemId = null;
+  syncUpcomingScheduleModalModeUi();
   renderUpcomingScheduleTopBanner();
   flushPendingSyncIfIdle();
 }
@@ -12148,7 +12146,7 @@ function syncUpcomingScheduleModalModeUi() {
       toggleBtn.className = 'bg-indigo-700 hover:bg-indigo-800 text-white text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl shadow-xs transition';
     }
     if (formBox) formBox.classList.add('hidden');
-    if (listRegFilter) listRegFilter.classList.toggle('hidden', !(editMode === 'teacher' && isScheduleAuthorized));
+    if (listRegFilter) listRegFilter.classList.toggle('hidden', !(isManagerMode() || (editMode === 'teacher' && isScheduleAuthorized)));
   }
 }
 
@@ -12795,7 +12793,11 @@ async function submitUpcomingScheduleItem(e) {
 
 function startEditUpcomingScheduleItem(itemId) {
   if (!scheduleEditUnlocked) {
-    openSchedulePinModal(() => startEditUpcomingScheduleItem(itemId));
+    openSchedulePinModal(() => {
+      scheduleEditUnlocked = true;
+      syncUpcomingScheduleModalModeUi();
+      startEditUpcomingScheduleItem(itemId);
+    });
     return;
   }
   const item = upcomingSchedule.find(x => x.id === itemId);
@@ -13059,7 +13061,11 @@ function removeDeletedTicketFromUpcomingSchedule(ticketId) {
 async function deleteUpcomingScheduleItem(itemId) {
   if (window.BillingEngine && !window.BillingEngine.canWrite()) return;
   if (!scheduleEditUnlocked) {
-    openSchedulePinModal(() => deleteUpcomingScheduleItem(itemId));
+    openSchedulePinModal(() => {
+      scheduleEditUnlocked = true;
+      syncUpcomingScheduleModalModeUi();
+      deleteUpcomingScheduleItem(itemId);
+    });
     return;
   }
   const it = upcomingSchedule.find(x => x.id === itemId);
@@ -13346,7 +13352,7 @@ function renderUpcomingScheduleModalList() {
   let itemsToShow = [];
   let scopeHint = '';
 
-  if (scheduleEditUnlocked || (editMode === 'teacher' && hasSavedSchedulePinUnlock())) {
+  if (scheduleEditUnlocked || isManagerMode() || (editMode === 'teacher' && hasSavedSchedulePinUnlock())) {
     const regFilter = document.getElementById('usListRegionFilter')?.value || 'ALL';
     itemsToShow = upcomingSchedule
       .filter(it => (includePast || (it.date && it.date >= today)) && (regFilter === 'ALL' || it.region === regFilter))
@@ -13491,7 +13497,7 @@ function shareUpcomingScheduleWhatsApp() {
   const includePast = Boolean(document.getElementById('usIncludePastCheckbox')?.checked);
   const today = getIsoDateWithOffset(0);
   let items = [];
-  if (scheduleEditUnlocked || (editMode === 'teacher' && hasSavedSchedulePinUnlock())) {
+  if (scheduleEditUnlocked || isManagerMode() || (editMode === 'teacher' && hasSavedSchedulePinUnlock())) {
     const regFilter = document.getElementById('usListRegionFilter')?.value || 'ALL';
     items = upcomingSchedule.filter(it => (includePast || it.date >= today) && (regFilter === 'ALL' || it.region === regFilter));
   } else {

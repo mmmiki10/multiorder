@@ -1450,7 +1450,10 @@ window.BorisAssistant = (function () {
     if (window.BillingEngine && window.BillingEngine.canScheduleDate && !window.BillingEngine.canScheduleDate(dateVal, !silentSuccess)) {
       return false;
     }
-    if (typeof scheduleEditUnlocked !== 'undefined' && !scheduleEditUnlocked && getCurrentRoleKey() !== 'manager') {
+    const hasSchedAuth = (typeof scheduleEditUnlocked !== 'undefined' && scheduleEditUnlocked)
+      || (typeof hasSavedSchedulePinUnlock === 'function' && hasSavedSchedulePinUnlock())
+      || getCurrentRoleKey() === 'manager';
+    if (!hasSchedAuth) {
       if (!silentSuccess && typeof openSchedulePinModal === 'function') openSchedulePinModal();
       return false;
     }
