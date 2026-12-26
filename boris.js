@@ -2837,7 +2837,8 @@ window.BorisAssistant = (function () {
       ? upcomingSchedule.filter(it => it && (!it.date || it.date >= todayIso)).slice(0, 35).map(it => ({
           id: it.id,
           date: it.date || '',
-          gardenName: it.gardenName || '',
+          gardenName: it.gardenName || (it.town ? `יישוב ${it.town}` : ''),
+          town: it.town || '',
           timeSlot: it.timeSlot || '',
           notes: it.notes || '',
           done: Boolean(it.done)
@@ -5033,7 +5034,7 @@ window.BorisAssistant = (function () {
               </select>
             </div>
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">${en ? 'Reassign Crew:' : 'שיוך לטכנאי:'}</label>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">${en ? 'Reassign Crew:' : 'שיוך לאיש שטח:'}</label>
               <select id="borisUpdAssignSel" class="w-full bg-stone-50 border border-stone-300 rounded-xl px-2 py-2 text-xs font-bold text-slate-900 outline-none">
                 <option value="">${en ? '(No change)' : '(ללא שינוי)'}</option>
                 ${staffArr.map(p => `<option value="${escA(p)}" ${d.assignedTo === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}

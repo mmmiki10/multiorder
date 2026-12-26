@@ -413,7 +413,7 @@ window.MultiOrderGuide = (function () {
       short_en: 'Store address, gate code, contact phone & permanent building notes for every site.',
       steps_he: [
         'פתח מהתפריט ← "אזורים ואתרים" כדי לנהל אתרים, אזורים, מנהלי אזור ואנשי צוות.',
-        'הוסף לכל אתר קוד שער, טלפון איש קשר והערות מבנה שמוצגות מיד לטכנאי בשטח.',
+        'הוסף לכל אתר קוד שער, טלפון איש קשר והערות מבנה שמוצגות מיד לאיש השטח.',
         'אפשר לייבא רשימה של עשרות אתרים בבת אחת (ייבוא מרוכז) בלי להקליד אחד אחד.'
       ],
       steps_en: [
@@ -436,12 +436,12 @@ window.MultiOrderGuide = (function () {
       roles: ['manager'],
       title_he: '3 תפקידים, קודי גישה, מיתוג והזמנת צוות',
       title_en: '3 Roles, PIN Codes, Custom Branding & Team Invite',
-      short_he: 'הפרדת הרשאות בין מנהל, טכנאי ואחראי אתר + לוגו, צבע מותג וקישור חיבור לצוות.',
+      short_he: 'הפרדת הרשאות בין מנהל, איש שטח ואחראי/ת מבנה + לוגו, צבע מותג וקישור חיבור לצוות.',
       short_en: 'Role separation for Managers, Techs & Site Contacts + custom logo, brand color & 1-link invite.',
       steps_he: [
         'פתח מהתפריט ← "מיתוג והזמנת צוות" כדי להעלות לוגו, לבחור צבע ראשי ולקבל קישור הזמנה.',
-        'שלח את קישור ההזמנה לצוות או לאחראי אתרים — הם מתחברים בקוד תפקיד בלי לפתוח חשבון.',
-        'בתפריט ← "קודי גישה" תוכל להחליף בכל רגע את קוד המנהל, איש השטח או אחראי האתר.'
+        'שלח את קישור ההזמנה לצוות או לאחראי/ות מבנה — הם מתחברים בקוד תפקיד בלי לפתוח חשבון.',
+        'בתפריט ← "קודי גישה" תוכל להחליף בכל רגע את קוד המנהל, איש השטח או אחראי/ת המבנה.'
       ],
       steps_en: [
         'Open Menu → "Branding & Team Invite" to set your logo, brand color, and get an invite link.',
@@ -488,7 +488,7 @@ window.MultiOrderGuide = (function () {
       cat: 'field',
       icon: '📋',
       roles: ['teacher', 'manager'],
-      title_he: 'מוקד אחראי אתר והצמדת מבנים',
+      title_he: 'מוקד אחראי/ת מבנה והצמדת מבנים',
       title_en: 'Site Contact Portal & Pinned Buildings',
       short_he: 'מסך פשוט ונקי למנהלות/אחראי מבנים לפתיחת קריאות ומעקב בזמן אמת אחרי הטיפול.',
       short_en: 'Clean, focused view for building managers to log issues and track live repair status.',
@@ -502,7 +502,7 @@ window.MultiOrderGuide = (function () {
         'Log new issues with photos from the bottom button and track live status updates.',
         'Pull a clean defect summary for your building anytime.'
       ],
-      tip_he: 'אחראי אתר רואה רק את המבנים שהצמיד ולא יכול למחוק בטעות נתונים של שאר הארגון.',
+      tip_he: 'אחראי/ת מבנה רואה רק את המבנים שהצמיד/ה ולא יכול/ה למחוק בטעות נתונים של שאר הארגון.',
       tip_en: 'Site contacts only see their pinned sites and cannot accidentally alter org-wide data.',
       actionLabel_he: 'פתח מבנים מוצמדים',
       actionLabel_en: 'Open Pinned Sites',
@@ -715,7 +715,7 @@ window.MultiOrderGuide = (function () {
 
     const roleLabel = role === 'manager'
       ? (en ? 'Area Manager' : 'מנהל אזור')
-      : (role === 'teacher' ? (en ? 'Site Contact' : 'אחראי אתר') : (en ? 'Field Tech' : 'איש שטח'));
+      : (role === 'teacher' ? (en ? 'Site Contact' : 'אחראי/ת מבנה') : (en ? 'Field Tech' : 'איש שטח'));
 
     const isEmptyWorkspace = role === 'manager' &&
       (!Array.isArray(window.gardensList) ? (typeof gardensList !== 'undefined' && gardensList.length === 0) : window.gardensList.length === 0) &&

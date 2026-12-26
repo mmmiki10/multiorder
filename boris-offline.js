@@ -210,12 +210,12 @@ window.BorisOfflineEngine = (function () {
       if (hasAnyPhrase(low, fin, ['מצב ענן', 'סטטוס ענן', 'cloud status'])) return { intent: 'nav_action', target: 'cloud_status' };
       if (hasAnyPhrase(low, fin, ['אזורים', 'ניהול אזורים', 'regions'])) return { intent: 'nav_action', target: 'regions' };
       if (hasAnyPhrase(low, fin, ['מנהלים', 'מנהלי אזור', 'managers'])) return { intent: 'nav_action', target: 'managers' };
-      if (hasAnyPhrase(low, fin, ['צוות', 'עובדים', 'טכנאים', 'staff', 'crew'])) return { intent: 'nav_action', target: 'staff' };
+      if (hasAnyPhrase(low, fin, ['צוות', 'עובדים', 'אנשי שטח', 'טכנאים', 'staff', 'crew'])) return { intent: 'nav_action', target: 'staff' };
       if (hasAnyPhrase(low, fin, ['אתרים', 'גנים', 'מבנים', 'מוסדות', 'sites'])) return { intent: 'nav_action', target: 'sites' };
       if (hasAnyPhrase(low, fin, ['המוצמדים', 'מועדפים', 'my sites'])) return { intent: 'nav_action', target: 'my_sites' };
       if (hasAnyPhrase(low, fin, ['תפריט', 'הגדרות', 'menu'])) return { intent: 'nav_action', target: 'menu' };
       if (hasAnyPhrase(low, fin, ['תמונת מצב', 'דשבורד', 'מנהל', 'dashboard', 'admin'])) return { intent: 'app_action', appAction: 'switch_role', targetRole: 'admin' };
-      if (hasAnyPhrase(low, fin, ['מסך טכנאי', 'קריאות פתוחות', 'tech view'])) return { intent: 'app_action', appAction: 'switch_role', targetRole: 'tech' };
+      if (hasAnyPhrase(low, fin, ['מסך איש שטח', 'מסך טכנאי', 'קריאות פתוחות', 'tech view'])) return { intent: 'app_action', appAction: 'switch_role', targetRole: 'tech' };
       if (hasAnyPhrase(low, fin, ['אזור ויישוב', 'אחראי', 'lead view'])) return { intent: 'app_action', appAction: 'switch_role', targetRole: 'lead' };
     }
 
@@ -391,7 +391,7 @@ window.BorisOfflineEngine = (function () {
       'תעביר לבטיפול', 'שים בבטיפול', 'סמן בבטיפול', 'עדכן לבטיפול', 'תתחיל טיפול',
       'ממתין לחלק', 'תשים ממתין לחלק', 'סמן ממתין לחלק', 'תעדכן שממתין לחלק',
       'שנה דחיפות', 'תשנה דחיפות', 'תהפוך לדחופה', 'תהפוך לדחוף', 'תעלה דחיפות', 'שים דחוף על', 'תוריד דחיפות',
-      'תשייך את', 'שייך את', 'תעביר לטכנאי', 'תעביר לעובד', 'תחליף טכנאי', 'תוסיף הערה לקריאה', 'תעדכן הערה ב', 'תעדכן קריאה', 'עדכן את הקריאה',
+      'תשייך את', 'שייך את', 'תעביר לאיש שטח', 'תעביר לטכנאי', 'תעביר לעובד', 'תחליף איש שטח', 'תחליף טכנאי', 'תוסיף הערה לקריאה', 'תעדכן הערה ב', 'תעדכן קריאה', 'עדכן את הקריאה',
       'set status', 'change priority', 'reassign', 'update ticket', 'waiting on parts', 'in progress'
     ])) {
       scores.update_ticket += 75;
@@ -1063,7 +1063,7 @@ window.BorisOfflineEngine = (function () {
 
     if (intent === 'transfer_ticket') {
       if (role === 'teacher') {
-        return { raw: original, cleaned, intent, blockedByRole: true, roleMessage: isEn() ? 'Transferring tickets is for Techs and Managers.' : 'העברת קריאה בין אתרים זמינה לטכנאים ומנהלים בלבד.' };
+        return { raw: original, cleaned, intent, blockedByRole: true, roleMessage: isEn() ? 'Transferring tickets is for Techs and Managers.' : 'העברת קריאה בין אתרים זמינה לאנשי שטח ומנהלים בלבד.' };
       }
       const matchedSites = findMultipleSitesInText(cleaned, sitesPool);
       const srcGarden = matchedSites[0] || null;

@@ -5494,7 +5494,7 @@ async function loadSampleDemoData() {
     regionsList = [en ? 'Central District' : 'אזור מרכז'];
   }
   const reg = regionsList[0];
-  const defaultAssignee = (Array.isArray(staffList) && staffList[0]) ? staffList[0] : (en ? 'Alex (Demo Tech)' : 'אבי (טכנאי דוגמה)');
+  const defaultAssignee = (Array.isArray(staffList) && staffList[0]) ? staffList[0] : (en ? 'Alex (Demo Tech)' : 'אבי (איש שטח דוגמה)');
 
   const demoSites = en ? [
     {

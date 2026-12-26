@@ -4803,7 +4803,7 @@ function computeLightStateFingerprint() {
   const mdSig = materialsDictionary.map(r => `${r.id}|${r.label}|${(r.keywords || []).join(',')}|${(r.materials || []).join(',')}`).join('~') + '::' + customMaterialsList.join('|');
   const shSig = shoppingItems.map(s => `${s.id}|${s.name}|${s.qty}|${s.category}|${s.gardenId || ''}|${s.ticketId || ''}|${s.status}`).join('~');
   const trSig = deletedTicketsTrash.map(x => `${x.id}|${x.deleted_at || ''}`).join('~');
-  const usSig = upcomingSchedule.map(x => `${x.id}|${x.date}|${x.region}|${x.gardenId}|${x.assignedTo}|${(x.ticketIds || []).join(',')}|${x.autoCreatedTicketId || ''}|${x.done ? 1 : 0}|${x.timeSlot || ''}|${x.notes || ''}`).join('~');
+  const usSig = upcomingSchedule.map(x => `${x.id}|${x.date}|${x.region}|${x.gardenId}|${x.town || ''}|${x.assignedTo}|${(x.ticketIds || []).join(',')}|${x.autoCreatedTicketId || ''}|${x.done ? 1 : 0}|${x.timeSlot || ''}|${x.notes || ''}`).join('~');
   const pSig = `${currentManagerPin}|${currentTeacherPin}|${currentTechPin}|${currentSchedulePin}|${archiveClosedCount}`;
   return `${tickets.length}#${tSig}##${gardensList.length}#${gSig}##${rSig}##${mSig}##${sSig}##${tmSig}##${mdSig}##${shSig}##${trSig}##${usSig}##${pSig}`;
 }
@@ -12278,12 +12278,18 @@ function onUsFormRegionChange() {
   syncUsAutoTicketBoxUi();
 }
 
-function populateUsFormGardens(preferredGardenId = '') {
+function parseUsTownSelectValue(val) {
+  const s = String(val || '').trim();
+  return s.startsWith('town:') ? s.slice(5).trim() : '';
+}
+
+function populateUsFormGardens(preferredGardenId = '', preferredTown = '') {
   const sel = document.getElementById('usGardenSelect');
   if (!sel) return;
   const regVal = document.getElementById('usRegionSelect')?.value || '';
   const q = (document.getElementById('usGardenSearch')?.value || '').trim();
-  const prevVal = preferredGardenId || sel.value;
+  const prevVal = preferredGardenId || (preferredTown ? `town:${preferredTown}` : sel.value);
+  const en = isEnUi();
 
   const allSearchable = getAllSearchableGardens();
   let list = regVal ? allSearchable.filter(g => g.region === regVal) : allSearchable.slice();
@@ -12294,17 +12300,56 @@ function populateUsFormGardens(preferredGardenId = '') {
   }
   list = list.slice().sort((a, b) => gardenDisplayTitle(a).localeCompare(gardenDisplayTitle(b), 'he'));
 
-  sel.innerHTML = `<option value="">-- עבודה כללית באזור (ללא מוסד ספציפי) --</option>` +
-    list.map(g => `<option value="${escapeAttr(g.id)}">${moSiteIcon()} ${escapeHtml(gardenNameWithAddressText(g))}${g.region && g.region !== regVal ? ' [' + escapeHtml(g.region) + ']' : ''}</option>`).join('');
+  const townCounts = new Map();
+  list.forEach(g => {
+    const t = String(g.town || '').trim();
+    if (!t || t === 'כללי' || t === 'ללא יישוב') return;
+    townCounts.set(t, (townCounts.get(t) || 0) + 1);
+  });
+  let townsList = Array.from(townCounts.keys()).sort((a, b) => a.localeCompare(b, 'he'));
+  if (q) {
+    const matchingTowns = townsList.filter(t => matchesSmartSearch(t, q));
+    if (matchingTowns.length) townsList = matchingTowns;
+  }
+
+  let html = `<option value="">${en ? '-- General Regional Work (No Specific Site) --' : '-- עבודה כללית באזור (ללא מוסד ספציפי) --'}</option>`;
+  if (townsList.length) {
+    const townGroupLbl = en ? '🏘️ Entire City / Town (No Specific Site)' : '🏘️ יישוב שלם (ללא מוסד ספציפי)';
+    html += `<optgroup label="${escapeAttr(townGroupLbl)}">` +
+      townsList.map(t => {
+        const cnt = townCounts.get(t) || 0;
+        const lbl = en ? `🏘️ City: ${t} (${cnt} sites)` : `🏘️ יישוב: ${t} (${cnt} אתרים)`;
+        return `<option value="${escapeAttr('town:' + t)}">${escapeHtml(lbl)}</option>`;
+      }).join('') +
+      `</optgroup>`;
+  }
+  if (list.length) {
+    const siteGroupLbl = en ? '📍 Specific Sites / Buildings' : '📍 מוסדות / אתרים ספציפיים';
+    html += `<optgroup label="${escapeAttr(siteGroupLbl)}">` +
+      list.map(g => `<option value="${escapeAttr(g.id)}">${moSiteIcon()} ${escapeHtml(gardenNameWithAddressText(g))}${g.region && g.region !== regVal ? ' [' + escapeHtml(g.region) + ']' : ''}</option>`).join('') +
+      `</optgroup>`;
+  }
+  sel.innerHTML = html;
 
   if (preferredGardenId && list.some(g => g.id === preferredGardenId)) {
     sel.value = preferredGardenId;
-  } else if (q && list.length > 0) {
-    sel.value = list[0].id;
+  } else if (preferredTown && townsList.includes(preferredTown)) {
+    sel.value = `town:${preferredTown}`;
+  } else if (q) {
+    const qNorm = normalizeSearchText(q);
+    const exactTown = townsList.find(t => normalizeSearchText(t) === qNorm);
+    const titleMatched = list.some(g => matchesSmartSearch(gardenDisplayTitle(g), q));
+    if (exactTown || (townsList.length === 1 && !titleMatched)) {
+      sel.value = `town:${exactTown || townsList[0]}`;
+    } else if (list.length > 0) {
+      sel.value = list[0].id;
+    } else {
+      sel.value = '';
+    }
     renderUsFormTicketsPicker();
     syncUsAutoTicketBoxUi();
     return;
-  } else if (prevVal && list.some(g => g.id === prevVal)) {
+  } else if (prevVal && Array.from(sel.options).some(o => o.value === prevVal)) {
     sel.value = prevVal;
   } else {
     sel.value = '';
@@ -12346,12 +12391,21 @@ function populateUsFormAssignees(preferredAssignee = '') {
 }
 
 function onUsFormGardenChange() {
-  const gId = document.getElementById('usGardenSelect')?.value || '';
+  const rawVal = document.getElementById('usGardenSelect')?.value || '';
+  const selectedTown = parseUsTownSelectValue(rawVal);
+  const gId = selectedTown ? '' : rawVal;
   if (gId) {
     const g = getAllSearchableGardens().find(x => x.id === gId);
     const regSel = document.getElementById('usRegionSelect');
     if (g && g.region && regSel && regSel.value !== g.region && Array.from(regSel.options).some(o => o.value === g.region)) {
       regSel.value = g.region;
+      populateUsFormAssignees();
+    }
+  } else if (selectedTown) {
+    const sample = getAllSearchableGardens().find(x => String(x.town || '').trim() === selectedTown && x.region);
+    const regSel = document.getElementById('usRegionSelect');
+    if (sample && regSel && regSel.value !== sample.region && Array.from(regSel.options).some(o => o.value === sample.region)) {
+      regSel.value = sample.region;
       populateUsFormAssignees();
     }
   }
@@ -12424,7 +12478,8 @@ function syncUsAutoTicketBoxUi() {
   const detectedBox = document.getElementById('usDetectedGardenHint');
   if (!box || !cb) return;
 
-  const gId = (document.getElementById('usGardenSelect')?.value || '').trim();
+  const rawUsSelVal = (document.getElementById('usGardenSelect')?.value || '').trim();
+  const gId = parseUsTownSelectValue(rawUsSelVal) ? '' : rawUsSelVal;
   const notesVal = (document.getElementById('usNotesInput')?.value || '').trim();
   const existingItem = editingScheduleItemId ? upcomingSchedule.find(x => x.id === editingScheduleItemId) : null;
   const linkedAutoTk = (existingItem && existingItem.autoCreatedTicketId)
@@ -12529,7 +12584,8 @@ function renderUsFormTicketsPicker() {
   const wrap = document.getElementById('usTicketsPickerWrap');
   const listEl = document.getElementById('usTicketsPickerList');
   const countEl = document.getElementById('usTicketsPickerCount');
-  const gId = document.getElementById('usGardenSelect')?.value || '';
+  const rawPickerVal = (document.getElementById('usGardenSelect')?.value || '').trim();
+  const gId = parseUsTownSelectValue(rawPickerVal) ? '' : rawPickerVal;
   if (!wrap || !listEl) return;
 
   if (!gId) {
@@ -12585,7 +12641,10 @@ async function submitUpcomingScheduleItem(e) {
 
   const dateVal = (document.getElementById('usDateInput')?.value || '').trim();
   const regionVal = (document.getElementById('usRegionSelect')?.value || '').trim();
-  const gardenId = (document.getElementById('usGardenSelect')?.value || '').trim();
+  const rawSelectVal = (document.getElementById('usGardenSelect')?.value || '').trim();
+  const selectedTownFromDropdown = parseUsTownSelectValue(rawSelectVal);
+  const gardenId = selectedTownFromDropdown ? '' : rawSelectVal;
+  const searchTownVal = (document.getElementById('usGardenSearch')?.value || '').trim();
   const assigneeVal = (document.getElementById('usAssigneeSelect')?.value || '').trim();
   const timeSlotVal = (document.getElementById('usTimeSlotInput')?.value || '').trim();
   const notesVal = (document.getElementById('usNotesInput')?.value || '').trim();
@@ -12600,10 +12659,11 @@ async function submitUpcomingScheduleItem(e) {
   }
 
   const gObj = gardenId ? getAllSearchableGardens().find(x => x.id === gardenId) : null;
+  const freeTownVal = selectedTownFromDropdown || (!gObj ? searchTownVal : '');
   const selectedIds = Array.from(usDraftTicketIds);
 
-  if (!gObj && !selectedIds.length && !notesVal) {
-    alert('נא לבחור מוסד, קריאה או להזין פירוט עבודה.');
+  if (!gObj && !freeTownVal && !selectedIds.length && !notesVal) {
+    alert('נא לבחור יישוב, מוסד, קריאה או להזין פירוט עבודה.');
     document.getElementById('usNotesInput')?.focus();
     return;
   }
@@ -12622,7 +12682,7 @@ async function submitUpcomingScheduleItem(e) {
   }
 
   await flushPreviousUndoIfPending();
-  const labelTarget = gObj ? gardenDisplayTitle(gObj) : (notesVal || regionVal);
+  const labelTarget = gObj ? gardenDisplayTitle(gObj) : (freeTownVal ? `יישוב ${freeTownVal}` : (notesVal || regionVal));
   let actionLabel = isEditing
     ? `עודכן בלו״ז: ${labelTarget}`
     : `נוסף ללו״ז (${formatHebrewScheduleDayHeader(dateVal)}): ${labelTarget}`;
@@ -12633,7 +12693,7 @@ async function submitUpcomingScheduleItem(e) {
   const resolvedGardenKey = gObj
     ? (gObj._fromTicket && gObj._rawKindergarten && !gObj.address ? gObj._rawKindergarten : gardenTicketKey(gObj))
     : '';
-  const resolvedTown = (gObj && gObj.town) || 'כללי';
+  const resolvedTown = (gObj && gObj.town) || freeTownVal || 'כללי';
 
   const ticketTitles = {};
   selectedIds.forEach(tid => {
@@ -12703,7 +12763,7 @@ async function submitUpcomingScheduleItem(e) {
     region: resolvedRegion,
     gardenId: gObj ? gObj.id : '',
     gardenName: gObj ? gardenDisplayTitle(gObj) : '',
-    town: gObj ? (gObj.town || '') : '',
+    town: gObj ? (gObj.town || '') : freeTownVal,
     address: gObj ? (gObj.address || '') : '',
     ticketIds: selectedIds,
     ticketTitles: { ...(existingItem ? existingItem.ticketTitles : {}), ...ticketTitles },
@@ -12756,9 +12816,14 @@ function startEditUpcomingScheduleItem(itemId) {
   if (regSel && item.region && Array.from(regSel.options).some(o => o.value === item.region)) {
     regSel.value = item.region;
   }
+  const editTown = (!item.gardenId && item.town) ? item.town : '';
   const searchInp = document.getElementById('usGardenSearch');
   if (searchInp) searchInp.value = '';
-  populateUsFormGardens(item.gardenId || '');
+  populateUsFormGardens(item.gardenId || '', editTown);
+  const gSel = document.getElementById('usGardenSelect');
+  if (editTown && gSel && !gSel.value && searchInp) {
+    searchInp.value = editTown;
+  }
   populateUsFormAssignees(item.assignedTo || '');
   renderUsFormTicketsPicker();
 
@@ -12778,7 +12843,7 @@ async function toggleUpcomingScheduleItemDone(itemId) {
   await flushPreviousUndoIfPending();
   const it = upcomingSchedule[idx];
   const nextDone = !it.done;
-  const titleTxt = it.gardenName || it.notes || it.region;
+  const titleTxt = it.gardenName || (it.town ? `יישוב ${it.town}` : '') || it.notes || it.region;
   let label = nextDone ? `סומן כבוצע בלו״ז: ${titleTxt}` : `הוחזר לפעיל בלו״ז: ${titleTxt}`;
   const snap = cloneStateSnapshot(label);
 
@@ -12995,7 +13060,7 @@ async function deleteUpcomingScheduleItem(itemId) {
   }
   const it = upcomingSchedule.find(x => x.id === itemId);
   if (!it) return;
-  const titleTxt = it.gardenName || it.notes || it.region;
+  const titleTxt = it.gardenName || (it.town ? `יישוב ${it.town}` : '') || it.notes || it.region;
   const hasLinked = (it.ticketIds && it.ticketIds.length > 0) || Boolean(it.autoCreatedTicketId);
   const confirmMsg = hasLinked
     ? `למחוק מהלו״ז את "${titleTxt}" (${formatHebrewScheduleDayHeader(it.date)})?\n(הקריאה המקושרת במאגר הקריאות תישאר שמורה)`
@@ -13029,7 +13094,7 @@ function buildScheduleItemCardHtml(item, options = {}) {
 
   const gObj = item.gardenId ? gardensList.find(g => g.id === item.gardenId) : null;
   const instTitle = gObj ? gardenDisplayTitle(gObj) : (item.gardenName || '');
-  const nav = (gObj || instTitle) ? buildNavigationInfo(gObj, instTitle, (gObj && gObj.town) || item.town) : null;
+  const nav = (gObj || instTitle || item.town) ? buildNavigationInfo(gObj, instTitle, (gObj && gObj.town) || item.town) : null;
   const inRoute = (gObj && gObj.id) ? isGardenInDailyRoute(gObj.id) : false;
 
   const linkedTicketsHtml = (item.ticketIds && item.ticketIds.length)
@@ -13068,7 +13133,11 @@ function buildScheduleItemCardHtml(item, options = {}) {
               <span class="text-xs sm:text-sm font-extrabold ${item.done ? 'line-through text-slate-500' : 'text-slate-900'}">${moSiteIcon()} ${escapeHtml(instTitle)}</span>
               ${gardenAddressBadgeHtml(gObj, item.town, item.address)}
             </div>
-          ` : ''}
+          ` : (item.town ? `
+            <div class="flex items-center gap-1.5 flex-wrap mt-1">
+              <span class="text-xs sm:text-sm font-extrabold ${item.done ? 'line-through text-slate-500' : 'text-slate-900'}">🏘️ ${isEnUi() ? 'City:' : 'יישוב'} ${escapeHtml(item.town)}</span>
+            </div>
+          ` : '')}
           ${item.notes ? `<div class="text-xs font-bold ${item.done ? 'line-through text-slate-500' : 'text-slate-700'} mt-1">📝 ${escapeHtml(item.notes)}</div>` : ''}
           ${linkedTicketsHtml}
         </div>
@@ -13268,7 +13337,7 @@ function shareUpcomingScheduleWhatsApp() {
     lines.push(`*📆 ${formatHebrewScheduleDayHeader(dateKey)}:*`);
     dayItems.forEach((it, idx) => {
       const gObj = it.gardenId ? gardensList.find(g => g.id === it.gardenId) : null;
-      const instTxt = gObj ? gardenNameWithAddressText(gObj) : (it.gardenName || `אזור ${it.region}`);
+      const instTxt = gObj ? gardenNameWithAddressText(gObj) : (it.gardenName || (it.town ? `יישוב ${it.town}` : `אזור ${it.region}`));
       const meta = [it.timeSlot ? `⏰ ${it.timeSlot}` : '', it.assignedTo ? `👷 ${it.assignedTo}` : ''].filter(Boolean).join(' • ');
       lines.push(`${idx + 1}. ${it.done ? '✅ ' : ''}*${instTxt}*${meta ? ' (' + meta + ')' : ''}`);
       if (it.ticketIds && it.ticketIds.length) {

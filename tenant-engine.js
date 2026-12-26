@@ -32,7 +32,7 @@ window.TenantEngine = (function () {
   const BUILTIN_TEMPLATES = {
     maintenance: {
       id: 'maintenance',
-      version: 2,
+      version: 3,
       name_he: 'תחזוקה ותפעול מבנים',
       name_en: 'Facility Maintenance',
       icon: '🛠️',
@@ -48,9 +48,9 @@ window.TenantEngine = (function () {
         tasks: 'קריאות',
         taskShort: 'קריאה',
         taskNew: 'פתיחת קריאת תחזוקה חדשה',
-        worker: 'טכנאי',
-        workers: 'טכנאים ואנשי שטח',
-        requester: 'אחראי אתר',
+        worker: 'איש שטח',
+        workers: 'אנשי שטח',
+        requester: 'אחראי/ת מבנה',
         manager: 'מנהל אזור',
         managers: 'מנהלי אזור',
         items: 'חלקים וחומרים',
@@ -63,7 +63,7 @@ window.TenantEngine = (function () {
         shoppingTitle: 'רשימת קניות והצטיידות',
         shoppingShort: 'הצטיידות',
         contactFileTitle: 'תיק אתר / מבנה',
-        contactNameLabel: 'שם איש קשר / אחראי אתר:',
+        contactNameLabel: 'שם איש קשר / אחראי/ת מבנה:',
         gateCodeLabel: '🔑 קוד שער / כניסה:',
         siteNotesLabel: '📝 הערות קבועות למבנה (לוח חשמל, שיבר מים, דוד וכו׳):',
         summaryNotesLabel: 'סיכום ביצוע:',
@@ -164,7 +164,7 @@ window.TenantEngine = (function () {
         modalTitle: 'כרטיס סגירת עבודה ממותג',
         modalSub: 'תמונה מעוצבת עם הלוגו ושם החברה שלך לקריאה בודדת או לרשימת קריאות'
       },
-      csvHeaders: ['מזהה', 'אזור', 'יישוב', 'אתר/מבנה', 'כתובת', 'תחום', 'תקלה', 'דחיפות', 'סטטוס', 'טכנאי', 'תאריך פתיחה', 'ימים פתוחה', 'תאריך סגירה', 'נסגר על ידי', 'חומרים', 'הערות']
+      csvHeaders: ['מזהה', 'אזור', 'יישוב', 'אתר/מבנה', 'כתובת', 'תחום', 'תקלה', 'דחיפות', 'סטטוס', 'איש שטח', 'תאריך פתיחה', 'ימים פתוחה', 'תאריך סגירה', 'נסגר על ידי', 'חומרים', 'הערות']
     },
 
     custom: {
@@ -772,11 +772,16 @@ window.TenantEngine = (function () {
         categories: getCategories()
       };
     }
+    const mergedHeLabels = { ...(base.labels || {}), ...(tpl.labels || {}), ...((activeOrg && activeOrg.custom_labels) || {}) };
+    if (mergedHeLabels.worker === 'טכנאי') mergedHeLabels.worker = 'איש שטח';
+    if (mergedHeLabels.workers === 'טכנאים ואנשי שטח' || mergedHeLabels.workers === 'טכנאים') mergedHeLabels.workers = 'אנשי שטח';
+    if (mergedHeLabels.requester === 'אחראי אתר') mergedHeLabels.requester = 'אחראי/ת מבנה';
+    if (mergedHeLabels.contactNameLabel === 'שם איש קשר / אחראי אתר:') mergedHeLabels.contactNameLabel = 'שם איש קשר / אחראי/ת מבנה:';
     return {
       ...base,
       ...tpl,
       display_name: tpl.name_he || base.name_he,
-      labels: { ...(base.labels || {}), ...(tpl.labels || {}), ...((activeOrg && activeOrg.custom_labels) || {}) },
+      labels: mergedHeLabels,
       statuses: { ...(base.statuses || {}), ...(tpl.statuses || {}) },
       photos: { ...(base.photos || {}), ...(tpl.photos || {}) },
       scanner: { ...(base.scanner || {}), ...(tpl.scanner || {}) },
@@ -1039,7 +1044,9 @@ window.TenantEngine = (function () {
             name_en: row.name_en || builtin.name_en,
             icon: row.icon || builtin.icon,
             default_color: row.default_color || builtin.default_color,
-            labels: { ...builtin.labels, ...(cfg.labels || {}) },
+            labels: ((builtin.version || 1) > (row.version || 1))
+              ? { ...(cfg.labels || {}), ...builtin.labels }
+              : { ...builtin.labels, ...(cfg.labels || {}) },
             statuses: { ...builtin.statuses, ...(cfg.statuses || {}) },
             photos: { ...builtin.photos, ...(cfg.photos || {}) },
             categories: (Array.isArray(cfg.categories) && cfg.categories.length) ? cfg.categories : builtin.categories

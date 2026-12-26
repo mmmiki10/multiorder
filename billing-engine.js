@@ -159,7 +159,7 @@ window.BillingEngine = (function () {
 
   const FEATURE_NAMES = {
     cloud_sync: { he: 'סנכרון ענן וגיבוי אוטומטי בין מכשירים', en: 'Cloud Sync & Multi-Device Backup', minPlan: 'starter' },
-    requester_portal: { he: 'פורטל אחראי אתרים ולקוחות', en: 'Site Contact / Client Portal', minPlan: 'business' },
+    requester_portal: { he: 'פורטל אחראי/ות מבנה ולקוחות', en: 'Site Contact / Client Portal', minPlan: 'business' },
     branding: { he: 'מיתוג אישי (לוגו וצבעי מותג) וחיבור צוות', en: 'Custom Branding (Logo & Colors) & Team Invite', minPlan: 'business' },
     completion_cards: { he: 'כרטיסי סגירה ממותגים לוואטסאפ', en: 'Branded WhatsApp Completion Cards', minPlan: 'business' },
     daily_route: { he: 'סבב יומי וצ׳ק-ליסט העמסה לרכב', en: 'Daily Service Route & Load Checklist', minPlan: 'business' },
@@ -602,7 +602,7 @@ window.BillingEngine = (function () {
         ok: false,
         message: en
           ? 'The Site Contact Portal is included in Business & Teams or Premium plans. Ask your manager to upgrade.'
-          : 'פורטל אחראי אתרים פתוח החל מחבילת "עסקים וצוותים". פנה למנהל לשדרוג.'
+          : 'פורטל אחראי/ות מבנה פתוח החל מחבילת "עסקים וצוותים". פנה למנהל לשדרוג.'
       };
     }
 
@@ -611,7 +611,7 @@ window.BillingEngine = (function () {
         ok: false,
         message: en
           ? `The ${st.plan.name_en} plan is for 1 owner only. Upgrade to Business & Teams to connect field technicians.`
-          : `חבילת ${st.plan.name_he} מיועדת למשתמש אחד (בעל העסק). שדרג לחבילת "עסקים וצוותים" כדי לחבר טכנאים וצוות.`
+          : `חבילת ${st.plan.name_he} מיועדת למשתמש אחד (בעל העסק). שדרג לחבילת "עסקים וצוותים" כדי לחבר אנשי שטח וצוות.`
       };
     }
 
@@ -2035,7 +2035,7 @@ window.BillingEngine = (function () {
           plan: PLANS.business,
           highlight: true,
           bullets_he: [
-            '👥 עד 8 טכנאים ואנשי צוות + פורטל אחראי אתרים',
+            '👥 עד 8 אנשי שטח וצוות + פורטל אחראי/ות מבנה',
             '📍 עד 100 אתרים / מבנים • עד 5 אזורים',
             '📅 תכנון לו״ז עד שבוע קדימה (7 ימים)',
             '🎨 מיתוג אישי, כרטיסי וואטסאפ, סבב יומי, מפה, סורק דוחות ו-CSV'
@@ -2050,7 +2050,7 @@ window.BillingEngine = (function () {
         {
           plan: PLANS.enterprise,
           bullets_he: [
-            '♾️ ללא הגבלת אתרים, מבנים, טכנאים ואזורים',
+            '♾️ ללא הגבלת אתרים, מבנים, אנשי שטח ואזורים',
             '📅 תכנון לו״ז ללא הגבלת ימים קדימה',
             '🗺️ מפת שליטה ארצית מלאה ומנהלי אזורים',
             '👷 העוזר האישי בוריס (פקודות קול וטקסט בשטח — שם מותאם אישית)',
